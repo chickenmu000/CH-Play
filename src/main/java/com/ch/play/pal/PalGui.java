@@ -41,6 +41,7 @@ public final class PalGui implements InventoryHolder {
     private final Map<Integer, Action> actions = new HashMap<>();
     private int pageNo;
     private UUID releaseArmed;
+    private UUID selected;
     private long releaseAt;
 
     public PalGui(CHPlay plugin, Page page, Player viewer, PalType type) {
@@ -49,7 +50,7 @@ public final class PalGui implements InventoryHolder {
         this.viewer = viewer;
         this.type = type;
         String title = switch (page) {
-            case BOX -> "&8펠 상자";
+            case BOX -> "&8펠 보관함";
             case TYPES -> "&8펠 관리";
             case TYPE -> "&8펠 - " + Text.plainName(type.name);
             case SPHERES -> "&8펠 관리 - 스피어";
@@ -114,65 +115,165 @@ public final class PalGui implements InventoryHolder {
 
     // ------------------------------------------------------------------ 펠 상자
 
+    private static final int[] WORK_SLOTS = {5, 6, 7, 14, 15, 16};
+    private static final int PER_PAGE = 18; // 27~44
+
     private void renderBox() {
-        List<OwnedPal> pals = plugin.palStorage().get(viewer.getUniqueId());
-        int per = 45;
-        int pages = Math.max(1, (pals.size() + per - 1) / per);
+        UUID me = viewer.getUniqueId();
+        PalStorage store = plugin.palStorage();
+        List<OwnedPal> pals = store.get(me);
+        int cap = store.capacity(me);
+        int shown = Math.max(cap + (cap < store.max() ? 1 : 0), pals.size()); // 칸 + 다음에 열 잠긴 칸
+        shown = Math.max(shown, Math.min(store.max(), cap + 4));
+        int pages = Math.max(1, (shown + PER_PAGE - 1) / PER_PAGE);
         pageNo = Math.max(0, Math.min(pageNo, pages - 1));
-        SimpleDateFormat df = new SimpleDateFormat("yyyy.MM.dd");
-        for (int i = 0; i < per; i++) {
-            int idx = pageNo * per + i;
-            if (idx >= pals.size()) break;
-            OwnedPal pal = pals.get(idx);
-            plugin.stations().fixPal(pal);
-            boolean working = pal.station != null && !pal.station.isEmpty();
-            PalType t = plugin.pals().type(pal.type);
-            String name = pal.nick.isEmpty() ? (t == null ? pal.type : t.name) : "&f" + pal.nick;
-            boolean armed = pal.id.equals(releaseArmed) && System.currentTimeMillis() - releaseAt < 3000;
-            List<String> lore = new ArrayList<>();
-            lore.add("&7종류: &f" + (t == null ? "&c없어진 종류 (" + pal.type + ")" : Text.plainName(t.name)));
-            if (t != null) lore.add("&7작업: &f" + t.worksText());
-            lore.add("&7잡은 날: &f" + df.format(new Date(pal.caughtAt)));
-            if (working) lore.add("&a일하는 중: &f" + plugin.stations().stationName(pal.station));
-            double hg = plugin.stations().hungerOf(pal);
-            lore.add("&7배고픔: " + com.ch.play.station.StationService.bar((int) hg) + " &f" + (int) Math.ceil(hg) + "/100");
-            lore.add("");
-            lore.add("&e좌클릭: 이름 바꾸기");
-            lore.add(armed ? "&c&l한 번 더 쉬프트+우클릭하면 놓아줘요" : "&c쉬프트+우클릭: 놓아주기");
-            set(i, named(icon(t), name, lore), (p, c) -> {
-                if (c == ClickType.SHIFT_RIGHT && working) {
-                    plugin.msg(p, "&c일하는 펠은 놓아줄 수 없어요. 작업장에서 먼저 빼 주세요.");
-                    return;
-                }
-                if (c == ClickType.SHIFT_RIGHT) {
-                    if (pal.id.equals(releaseArmed) && System.currentTimeMillis() - releaseAt < 3000) {
-                        pals.remove(pal);
-                        plugin.palStorage().save(p.getUniqueId());
-                        plugin.msg(p, "&7" + Text.plainName(name) + " 을(를) 놓아줬어요.");
-                        releaseArmed = null;
-                    } else {
-                        releaseArmed = pal.id;
-                        releaseAt = System.currentTimeMillis();
-                    }
-                    render();
-                } else if (c.isLeftClick()) {
-                    ask(p, "&f새 이름을 입력하세요. &7(- = 원래 이름)", text -> {
-                        pal.nick = text.trim().equals("-") ? "" : text.trim();
-                        plugin.palStorage().save(p.getUniqueId());
-                    });
-                }
-            });
+
+        OwnedPal sel = null;
+        for (OwnedPal o : pals) if (o.id.equals(selected)) sel = o;
+        if (sel == null && !pals.isEmpty()) {
+            sel = pals.get(0);
+            selected = sel.id;
         }
-        if (pals.isEmpty()) {
-            inventory.setItem(22, Text.item(Material.SNOWBALL, "&7잡은 펠이 없어요", List.of(
+
+        ItemStack pane = Text.item(Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
+        for (int i = 0; i < 27; i++) inventory.setItem(i, pane);
+        ItemStack line = Text.item(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
+        for (int i = 45; i < 54; i++) inventory.setItem(i, line);
+
+        // ---- 위: 고른 펠 정보
+        if (sel == null) {
+            inventory.setItem(10, Text.item(Material.SNOWBALL, "&7잡은 펠이 없어요", List.of(
                     "&7야생 펠을 보고 &fQ 꾹&7 → 확률 보기",
                     "&fQ 한 번 더&7 → 스피어 던지기, &f우클릭&7 → 취소",
                     "&7체력이 적을수록 잘 잡혀요.")));
+        } else {
+            OwnedPal pal = sel;
+            PalType t = plugin.pals().type(pal.type);
+            plugin.stations().fixPal(pal);
+            boolean working = pal.station != null && !pal.station.isEmpty();
+            String name = pal.nick.isEmpty() ? (t == null ? "&c" + pal.type : t.name) : "&f" + pal.nick;
+            List<String> il = new ArrayList<>();
+            il.add("&7종류: &f" + (t == null ? "&c없어진 종류" : Text.plainName(t.name)));
+            il.add("&7희귀도: " + (t == null ? "&7?" : t.rarityText()));
+            il.add("");
+            il.add("&e클릭: 이름 바꾸기");
+            ItemStack big = icon(t);
+            big = named(big, name, il);
+            ItemMeta bm = big.getItemMeta();
+            bm.setEnchantmentGlintOverride(true);
+            big.setItemMeta(bm);
+            set(10, big, (p, c) -> ask(p, "&f새 이름을 입력하세요. &7(- = 원래 이름)", text -> {
+                pal.nick = text.trim().equals("-") ? "" : text.trim();
+                plugin.palStorage().save(p.getUniqueId());
+            }));
+
+            int r = t == null ? 1 : Math.max(1, Math.min(6, t.rarity));
+            Material[] rm = {Material.WHITE_DYE, Material.WHITE_DYE, Material.LIME_DYE, Material.LIGHT_BLUE_DYE, Material.BLUE_DYE, Material.PURPLE_DYE, Material.ORANGE_DYE};
+            inventory.setItem(1, Text.item(rm[r], t == null ? "&7?" : t.rarityText(), List.of("&7희귀도")));
+            inventory.setItem(2, Text.item(Material.NAME_TAG, name, List.of("&7" + (t == null ? pal.type : Text.plainName(t.name)))));
+
+            String desc = t == null || t.description == null || t.description.isEmpty() ? "&8설명이 없어요." : "&6" + t.description;
+            SimpleDateFormat df = new SimpleDateFormat("yyyy/MM/dd HH:mm:ss");
+            inventory.setItem(19, Text.item(Material.PAPER, desc, List.of("&7포획일: &f" + df.format(new Date(pal.caughtAt)))));
+
+            double hg = plugin.stations().hungerOf(pal);
+            inventory.setItem(20, Text.item(Material.BREAD, "&e배고픔 " + com.ch.play.station.StationService.bar((int) hg) + " &f" + (int) Math.ceil(hg) + "/100",
+                    List.of(working ? "&a일하는 중: &f" + plugin.stations().stationName(pal.station) : "&7쉬는 중 &8(작업장을 우클릭해서 배치)")));
+
+            if (t != null) inventory.setItem(11, Text.item(Material.ENDER_EYE, "&d필요 스피어", List.of(
+                    "&f" + plugin.pals().sphereNameForTier(t.requiredTier()) + " 이상 &8(등급 " + t.requiredTier() + ")")));
+
+            boolean armed = pal.id.equals(releaseArmed) && System.currentTimeMillis() - releaseAt < 3000;
+            set(22, Text.item(Material.BARRIER, armed ? "&c&l한 번 더 누르면 놓아줘요" : "&c놓아주기",
+                    List.of(working ? "&7일하는 펠은 작업장에서 먼저 빼 주세요." : "&7쉬프트+우클릭 두 번")), (p, c) -> {
+                if (c != ClickType.SHIFT_RIGHT) return;
+                if (working) {
+                    plugin.msg(p, "&c일하는 펠은 놓아줄 수 없어요. 작업장에서 먼저 빼 주세요.");
+                    return;
+                }
+                if (pal.id.equals(releaseArmed) && System.currentTimeMillis() - releaseAt < 3000) {
+                    pals.remove(pal);
+                    plugin.palStorage().save(p.getUniqueId());
+                    plugin.msg(p, "&7" + Text.plainName(name) + " 을(를) 놓아줬어요.");
+                    releaseArmed = null;
+                    selected = null;
+                } else {
+                    releaseArmed = pal.id;
+                    releaseAt = System.currentTimeMillis();
+                }
+                render();
+            });
+
+            // 오른쪽: 작업 레벨
+            WorkType[] all = WorkType.values();
+            for (int i = 0; i < all.length && i < WORK_SLOTS.length; i++) {
+                WorkType w = all[i];
+                int lv = t == null ? 0 : t.works.getOrDefault(w, 0);
+                ItemStack it = Text.item(lv > 0 ? w.icon : Material.LIGHT_GRAY_DYE, (lv > 0 ? "&f" : "&8") + w.korean + (lv > 0 ? "  &eLv " + lv : ""),
+                        List.of(lv > 0 ? "&7" + w.korean + " 작업장에서 일할 수 있어요." : "&8이 작업은 못 해요."));
+                it.setAmount(Math.max(1, lv));
+                inventory.setItem(WORK_SLOTS[i], it);
+            }
         }
-        if (pageNo > 0) set(48, Text.item(Material.ARROW, "&7◀ 이전 쪽", List.of()), (p, c) -> { pageNo--; render(); });
-        if (pageNo < pages - 1) set(50, Text.item(Material.ARROW, "&7다음 쪽 ▶", List.of()), (p, c) -> { pageNo++; render(); });
-        inventory.setItem(49, Text.item(Material.BOOK, "&f펠 " + pals.size() + "마리", List.of(
-                "&7내 땅의 작업장을 우클릭해서 배치해요.")));
+
+        // ---- 아래: 보관함 칸
+        int firstLocked = cap;
+        for (int i = 0; i < PER_PAGE; i++) {
+            int idx = pageNo * PER_PAGE + i;
+            int slot = 27 + i;
+            if (idx < pals.size()) {
+                OwnedPal pal = pals.get(idx);
+                PalType t = plugin.pals().type(pal.type);
+                String name = pal.nick.isEmpty() ? (t == null ? "&c" + pal.type : t.name) : "&f" + pal.nick;
+                boolean working = pal.station != null && !pal.station.isEmpty();
+                ItemStack it = named(icon(t), name, List.of(
+                        "&7" + (t == null ? "?" : t.rarityText()) + (working ? " &a· 일하는 중" : ""),
+                        "", "&e클릭: 정보 보기"));
+                if (pal.id.equals(selected)) {
+                    ItemMeta m = it.getItemMeta();
+                    m.setEnchantmentGlintOverride(true);
+                    it.setItemMeta(m);
+                }
+                set(slot, it, (p, c) -> {
+                    selected = pal.id;
+                    render();
+                });
+            } else if (idx < cap) {
+                inventory.setItem(slot, Text.item(Material.LIGHT_GRAY_STAINED_GLASS_PANE, "&7빈 칸", List.of()));
+            } else if (idx < store.max()) {
+                int n = idx - store.base(); // 몇 번째로 늘리는 칸인지
+                double price = store.price(n);
+                boolean next = idx == firstLocked;
+                set(slot, Text.item(Material.IRON_BARS, "&7잠긴 칸", List.of(
+                        "&6" + Text.money(price) + " 골드",
+                        "", next ? "&e클릭: 골드로 열기" : "&8앞 칸부터 열 수 있어요")), next ? (p, c) -> buySlot(p, n, price) : null);
+            }
+        }
+        if (pageNo > 0) set(45, Text.item(Material.ARROW, "&7◀ 이전", List.of()), (p, c) -> { pageNo--; render(); });
+        if (pageNo < pages - 1) set(53, Text.item(Material.ARROW, "&7다음 ▶", List.of()), (p, c) -> { pageNo++; render(); });
+        inventory.setItem(49, Text.item(Material.CHEST, "&f펠 보관함 &e" + pals.size() + "/" + cap, List.of(
+                "&7최대 " + store.max() + "칸까지 골드로 늘릴 수 있어요.",
+                "&7가득 차면 펠을 잡을 수 없어요.")));
+    }
+
+    private void buySlot(Player p, int n, double price) {
+        PalStorage store = plugin.palStorage();
+        if (store.capacity(p.getUniqueId()) >= store.max()) return;
+        if (store.extra(p.getUniqueId()) != n) return;
+        if (price > 0) {
+            if (!plugin.economy().ok()) {
+                plugin.msg(p, "&c경제 플러그인(Vault)이 없어요.");
+                return;
+            }
+            if (plugin.economy().balance(p) < price || !plugin.economy().withdraw(p, price)) {
+                plugin.msg(p, "&c골드가 부족해요. &7(" + Text.money(price) + " 골드)");
+                return;
+            }
+        }
+        store.addSlot(p.getUniqueId());
+        p.playSound(p.getLocation(), org.bukkit.Sound.BLOCK_CHEST_OPEN, 0.6f, 1.2f);
+        plugin.msg(p, "&a펠 보관함 칸을 늘렸어요. &7(" + store.capacity(p.getUniqueId()) + "칸)");
+        render();
     }
 
     // ------------------------------------------------------------------ 펠 종류 목록
@@ -290,6 +391,21 @@ public final class PalGui implements InventoryHolder {
                 render();
             });
         }
+
+        ItemStack rar = Text.item(Material.AMETHYST_SHARD, "&e희귀도 " + t.rarityText(), List.of(
+                "&7펠 보관함에 보여요.", "&8일반 · 고급 · 희귀 · 레어 · 에픽 · 전설", "", "&e좌클릭: 올리기  &e우클릭: 내리기"));
+        rar.setAmount(Math.max(1, t.rarity));
+        set(20, rar, (p, c) -> {
+            t.rarity = Math.max(1, Math.min(6, t.rarity + (c.isRightClick() ? -1 : 1)));
+            plugin.pals().saveTypes();
+            render();
+        });
+        set(24, Text.item(Material.WRITABLE_BOOK, "&e설명", List.of(
+                t.description == null || t.description.isEmpty() ? "&8없음" : "&6" + t.description, "", "&e클릭: 입력 (- = 지우기)")),
+                (p, c) -> ask(p, "&f펠 설명을 입력하세요. &7(예: 귀엽습니다.  - = 지우기)", text -> {
+                    t.description = text.trim().equals("-") ? "" : text.trim();
+                    plugin.pals().saveTypes();
+                }));
 
         int need = t.requiredTier();
         ItemStack gb = Text.item(Material.ENDER_EYE, "&d필요 스피어 등급 &f" + need + (t.grade == 0 ? " &7(자동)" : ""), List.of(

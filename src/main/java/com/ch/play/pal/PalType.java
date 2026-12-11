@@ -25,6 +25,18 @@ public final class PalType {
     public double capture = 20;
     public ItemStack icon;
     public int grade = 0;
+    /** 희귀도 1~6 (일반 · 고급 · 희귀 · 레어 · 에픽 · 전설) */
+    public int rarity = 1;
+    /** 펠 설명 (펠 상자에 보여요) */
+    public String description = "";
+
+    public static final String[] RARITY = {"", "일반", "고급", "희귀", "레어", "에픽", "전설"};
+    public static final String[] RARITY_COLOR = {"&f", "&f", "&a", "&b", "&9", "&d", "&6"};
+
+    public String rarityText() {
+        int r = Math.max(1, Math.min(6, rarity));
+        return RARITY_COLOR[r] + RARITY[r];
+    }
 
     /** 잡으려면 필요한 스피어 등급 */
     public int requiredTier() {

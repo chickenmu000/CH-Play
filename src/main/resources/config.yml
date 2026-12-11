@@ -26,3 +26,14 @@ world-copies: {}
 
 # 원본 월드의 월드가드 구역도 복사 월드에 똑같이 맞출지 (/rg 명령 뒤 2초 후 자동, 복사 월드의 구역은 덮어써요)
 copy-worldguard: true
+
+# 펠 보관함 칸
+pal-box:
+  # 처음 칸 수
+  base: 6
+  # 골드로 늘릴 수 있는 최대 칸 수
+  max: 36
+  # 첫 번째로 늘리는 칸 가격, 칸마다 곱해지는 배수, 한 칸 최고 가격 (0 = 제한 없음)
+  price: 1000
+  price-multiplier: 2
+  max-price: 100000

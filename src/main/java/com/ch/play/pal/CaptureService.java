@@ -110,6 +110,11 @@ public final class CaptureService {
             p.sendActionBar(Text.c("&7너무 멀거나 가려져 있어요."));
             return;
         }
+        if (plugin.palStorage().full(p.getUniqueId())) {
+            p.sendActionBar(Text.c("&c펠 보관함이 가득 찼어요. &7(/펠 에서 골드로 칸을 늘릴 수 있어요)"));
+            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1f);
+            return;
+        }
         // 등급이 되는 스피어 1개 쓰기
         int slot = sphereSlot(p, t);
         PalRegistry.Sphere sphere = sphereAt(p, slot);

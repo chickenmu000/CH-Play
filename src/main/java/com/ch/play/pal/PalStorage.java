@@ -13,6 +13,7 @@ public final class PalStorage {
 
     private final CHPlay plugin;
     private final Map<UUID, List<OwnedPal>> cache = new HashMap<>();
+    private final Map<UUID, Integer> extra = new HashMap<>();
 
     public PalStorage(CHPlay plugin) {
         this.plugin = plugin;
@@ -31,6 +32,7 @@ public final class PalStorage {
         File f = file(player);
         if (!f.exists()) return out;
         YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
+        extra.put(player, y.getInt("extra-slots", 0));
         ConfigurationSection ps = y.getConfigurationSection("pals");
         if (ps == null) return out;
         for (String k : ps.getKeys(false)) {
@@ -52,6 +54,7 @@ public final class PalStorage {
         List<OwnedPal> list = cache.get(player);
         if (list == null) return;
         YamlConfiguration y = new YamlConfiguration();
+        y.set("extra-slots", extra.getOrDefault(player, 0));
         for (OwnedPal p : list) {
             String b = "pals." + p.id + ".";
             y.set(b + "type", p.type);
@@ -71,6 +74,41 @@ public final class PalStorage {
     public void unload(UUID player) {
         save(player);
         cache.remove(player);
+        extra.remove(player);
+    }
+
+    // ------------------------------------------------------------------ 보관함 칸 (골드로 늘리기)
+
+    public int base() { return Math.max(1, plugin.getConfig().getInt("pal-box.base", 6)); }
+    public int max() { return Math.max(base(), plugin.getConfig().getInt("pal-box.max", 36)); }
+
+    public int extra(UUID player) {
+        get(player);
+        return extra.getOrDefault(player, 0);
+    }
+
+    /** 보관함 칸 수 */
+    public int capacity(UUID player) {
+        return Math.min(max(), base() + extra(player));
+    }
+
+    public boolean full(UUID player) {
+        return get(player).size() >= capacity(player);
+    }
+
+    /** n 번째로 늘리는 칸의 가격 (0부터) */
+    public double price(int n) {
+        double start = plugin.getConfig().getDouble("pal-box.price", 1000);
+        double mult = plugin.getConfig().getDouble("pal-box.price-multiplier", 2);
+        double cap = plugin.getConfig().getDouble("pal-box.max-price", 100000);
+        double v = start * Math.pow(Math.max(1, mult), n);
+        return cap > 0 ? Math.min(cap, v) : v;
+    }
+
+    public void addSlot(UUID player) {
+        get(player);
+        extra.merge(player, 1, Integer::sum);
+        save(player);
     }
 
     public void saveAll() {

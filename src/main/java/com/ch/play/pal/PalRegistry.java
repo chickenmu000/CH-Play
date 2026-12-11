@@ -95,6 +95,8 @@ public final class PalRegistry {
             t.workMob = s.getString("work-mob", "");
             t.capture = s.getDouble("capture", 20);
             t.grade = s.getInt("grade", 0);
+            t.rarity = Math.max(1, Math.min(6, s.getInt("rarity", 1)));
+            t.description = s.getString("description", "");
             t.icon = s.getItemStack("icon");
             ConfigurationSection ws = s.getConfigurationSection("works");
             if (ws != null) {
@@ -169,6 +171,8 @@ public final class PalRegistry {
             s.set("work-mob", t.workMob);
             s.set("capture", t.capture);
             s.set("grade", t.grade);
+            s.set("rarity", t.rarity);
+            s.set("description", t.description);
             if (t.icon != null) s.set("icon", t.icon);
             for (Map.Entry<WorkType, Integer> e : t.works.entrySet()) s.set("works." + e.getKey().korean, e.getValue());
         }
