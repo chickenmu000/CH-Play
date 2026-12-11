@@ -1,0 +1,436 @@
+package com.ch.play.station;
+
+import com.ch.play.CHPlay;
+import com.ch.play.Mythic;
+import com.ch.play.Text;
+import com.ch.play.land.Plot;
+import com.ch.play.pal.OwnedPal;
+import com.ch.play.pal.PalType;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.*;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * 설치된 작업장 (stations.yml) · 1초마다 생산
+ *
+ * 속도 = 배치된 펠마다 (1 + (작업 레벨 - 1) × 0.15) 를 더한 값
+ * 근처(32칸)에 아무도 없으면 1/10 속도로 계산만 하고, 펠 몹 · 글씨도 치워요.
+ * 보관함(5칸)이 가득 차면 생산을 멈추고 "가득 찼어요" 를 띄워요.
+ */
+public final class StationService {
+
+    public static final int STORAGE = 5;
+    private static final double NEAR = 32;
+
+    private final CHPlay plugin;
+    private final Map<String, Station> stations = new LinkedHashMap<>();
+    private final NamespacedKey workerKey;
+    private BukkitTask task;
+    private int saveTimer;
+    private boolean dirty;
+
+    public StationService(CHPlay plugin) {
+        this.plugin = plugin;
+        this.workerKey = new NamespacedKey(plugin, "worker");
+    }
+
+    public Collection<Station> all() { return stations.values(); }
+    public Station get(String key) { return key == null ? null : stations.get(key); }
+    public Station at(Block b) { return b == null ? null : stations.get(Station.key(b)); }
+
+    /** 작업장 펠 몹 · 글씨인지 (야생 펠로 치지 않아요) */
+    public boolean isWorker(Entity e) {
+        return e != null && e.getPersistentDataContainer().has(workerKey, PersistentDataType.BYTE);
+    }
+
+    private StationRegistry reg() { return plugin.stationTypes(); }
+
+    public static double speed(int level) {
+        return 1 + (Math.max(1, level) - 1) * 0.15;
+    }
+
+    public int level(Station.Worker w, StationType t) {
+        PalType pt = plugin.pals().type(w.type());
+        return pt == null || t == null ? 0 : pt.works.getOrDefault(t.work, 0);
+    }
+
+    public int countIn(Plot plot) {
+        int n = 0;
+        for (Station s : stations.values()) if (plot.world.equals(s.world) && plot.contains(s.x, s.z)) n++;
+        return n;
+    }
+
+    // ------------------------------------------------------------------ 설치 · 철거
+
+    public Station place(StationType t, Block b, Player p) {
+        Station st = new Station(t.id, b.getWorld().getName(), b.getX(), b.getY(), b.getZ(), p.getUniqueId());
+        stations.put(st.key, st);
+        save();
+        return st;
+    }
+
+    /** 작업장을 없애요. 펠은 주인 상자로 돌아가고, drop 이면 작업장 아이템 · 보관함을 떨어뜨려요. */
+    public void remove(Station st, boolean drop) {
+        despawn(st);
+        for (Station.Worker w : new ArrayList<>(st.workers)) release(w);
+        st.workers.clear();
+        stations.remove(st.key);
+        Location c = st.center();
+        if (drop && c != null) {
+            StationType t = reg().type(st.typeId);
+            if (t != null) c.getWorld().dropItemNaturally(c, reg().item(t, 1));
+            for (ItemStack it : st.storage) if (it != null && !it.getType().isAir()) c.getWorld().dropItemNaturally(c, it);
+        }
+        Arrays.fill(st.storage, null);
+        save();
+    }
+
+    // ------------------------------------------------------------------ 펠 배치
+
+    /** 배치 가능하면 null, 아니면 이유 */
+    public String canAssign(Station st, OwnedPal pal) {
+        StationType t = reg().type(st.typeId);
+        if (t == null) return "&c없어진 작업장 종류예요.";
+        if (st.workers.size() >= t.slots) return "&c펠 칸이 꽉 찼어요.";
+        if (pal.station != null && !pal.station.isEmpty()) return "&c이미 다른 작업장에서 일하고 있어요.";
+        PalType pt = plugin.pals().type(pal.type);
+        int lv = pt == null ? 0 : pt.works.getOrDefault(t.work, 0);
+        if (lv < t.level) return "&c" + t.work.korean + " " + t.level + "레벨 이상인 펠만 배치할 수 있어요.";
+        return null;
+    }
+
+    public boolean assign(Station st, OwnedPal pal, UUID owner) {
+        if (canAssign(st, pal) != null) return false;
+        pal.station = st.key;
+        st.workers.add(new Station.Worker(pal.id, owner, pal.type));
+        plugin.palStorage().save(owner);
+        save();
+        return true;
+    }
+
+    public void unassign(Station st, Station.Worker w) {
+        st.workers.remove(w);
+        Entity m = st.mobs.remove(w.pal());
+        if (m != null) m.remove();
+        release(w);
+        save();
+    }
+
+    /** 펠을 주인 상자로 돌려보내요 (주인이 없으면 파일만 고쳐요) */
+    private void release(Station.Worker w) {
+        List<OwnedPal> list = plugin.palStorage().get(w.owner());
+        for (OwnedPal p : list) if (p.id.equals(w.pal())) p.station = "";
+        if (Bukkit.getPlayer(w.owner()) == null) plugin.palStorage().unload(w.owner());
+        else plugin.palStorage().save(w.owner());
+    }
+
+    /** 작업장이 없어진 펠은 풀어줘요 */
+    public void fixPal(OwnedPal p) {
+        if (p.station != null && !p.station.isEmpty()) {
+            Station st = stations.get(p.station);
+            boolean there = false;
+            if (st != null) for (Station.Worker w : st.workers) if (w.pal().equals(p.id)) there = true;
+            if (!there) p.station = "";
+        }
+    }
+
+    public String stationName(String key) {
+        Station st = stations.get(key);
+        StationType t = st == null ? null : reg().type(st.typeId);
+        return t == null ? "작업장" : Text.plainName(t.name);
+    }
+
+    // ------------------------------------------------------------------ 보관함
+
+    private static boolean fits(ItemStack[] storage, ItemStack it) {
+        for (ItemStack s : storage) {
+            if (s == null || s.getType().isAir()) return true;
+            if (s.isSimilar(it) && s.getAmount() < s.getMaxStackSize()) return true;
+        }
+        return false;
+    }
+
+    private static void add(ItemStack[] storage, ItemStack it) {
+        int left = it.getAmount();
+        for (ItemStack s : storage) {
+            if (left <= 0) return;
+            if (s != null && s.isSimilar(it) && s.getAmount() < s.getMaxStackSize()) {
+                int put = Math.min(left, s.getMaxStackSize() - s.getAmount());
+                s.setAmount(s.getAmount() + put);
+                left -= put;
+            }
+        }
+        for (int i = 0; i < storage.length && left > 0; i++) {
+            if (storage[i] == null || storage[i].getType().isAir()) {
+                ItemStack c = it.clone();
+                int put = Math.min(left, c.getMaxStackSize());
+                c.setAmount(put);
+                storage[i] = c;
+                left -= put;
+            }
+        }
+    }
+
+    private static boolean full(Station st, StationType t) {
+        if (t.products.isEmpty()) return false;
+        for (StationType.Product p : t.products) if (p.item != null && fits(st.storage, p.item)) return false;
+        return true;
+    }
+
+    /** 보관함이 바뀌었을 때 (꺼냈을 때) */
+    public void changed(Station st) {
+        StationType t = reg().type(st.typeId);
+        st.full = t != null && full(st, t);
+        dirty = true;
+    }
+
+    private void produce(Station st, StationType t) {
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        for (StationType.Product p : t.products) {
+            if (p.item == null || p.item.getType().isAir()) continue;
+            if (r.nextDouble() * 100 >= p.chance) continue;
+            add(st.storage, p.item.clone());
+        }
+        st.full = full(st, t);
+    }
+
+    // ------------------------------------------------------------------ 1초마다
+
+    public void start() {
+        stop();
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20, 20);
+    }
+
+    public void stop() {
+        if (task != null) task.cancel();
+        task = null;
+        for (Station st : stations.values()) despawn(st);
+    }
+
+    private void tick() {
+        List<Station> dead = new ArrayList<>();
+        for (Station st : stations.values()) {
+            Plot plot = plugin.plots().at(st.world, st.x, st.z);
+            if (plot == null || !plot.owned() || !plot.member(st.owner)) {
+                dead.add(st);
+                continue;
+            }
+            StationType t = reg().type(st.typeId);
+            World w = st.bukkitWorld();
+            boolean loaded = w != null && w.isChunkLoaded(st.x >> 4, st.z >> 4);
+            st.active = loaded && playerNear(w, st);
+
+            double rate = 0;
+            if (t != null) for (Station.Worker wk : st.workers) {
+                int lv = level(wk, t);
+                if (lv >= t.level) rate += speed(lv);
+            }
+            if (!st.active) rate /= 10.0;
+            st.rate = rate;
+
+            if (t != null && rate > 0) {
+                if (st.full) st.full = full(st, t);
+                if (!st.full) {
+                    st.progress += rate;
+                    int guard = 0;
+                    while (st.progress >= t.seconds() && guard++ < 50) {
+                        produce(st, t);
+                        st.progress -= t.seconds();
+                        if (st.full) {
+                            st.progress = Math.min(st.progress, t.seconds());
+                            break;
+                        }
+                    }
+                    dirty = true;
+                }
+            }
+            if (st.active) show(st, t, w);
+            else despawn(st);
+        }
+        for (Station st : dead) {
+            plugin.getLogger().info("땅이 없어져서 작업장을 치웠어요: " + st.key);
+            World w = st.bukkitWorld();
+            if (w != null) {
+                Block b = w.getBlockAt(st.x, st.y, st.z);
+                StationType t = reg().type(st.typeId);
+                if (t != null && b.getType() == t.block) b.setType(org.bukkit.Material.AIR);
+            }
+            remove(st, true);
+        }
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.getOpenInventory().getTopInventory().getHolder() instanceof StationGui g) g.refresh();
+        }
+        if (++saveTimer >= 60) {
+            saveTimer = 0;
+            if (dirty) save();
+        }
+    }
+
+    private static boolean playerNear(World w, Station st) {
+        double cx = st.x + 0.5, cy = st.y + 0.5, cz = st.z + 0.5;
+        for (Player p : w.getPlayers()) {
+            Location l = p.getLocation();
+            double dx = l.getX() - cx, dy = l.getY() - cy, dz = l.getZ() - cz;
+            if (dx * dx + dy * dy + dz * dz <= NEAR * NEAR) return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ 글씨 · 펠 몹
+
+    public String status(Station st, StationType t) {
+        if (t == null) return "&c없어진 작업장 종류";
+        if (st.full) return "&c&l가득 찼어요!";
+        if (st.workers.isEmpty()) return "&7펠을 배치하세요";
+        if (st.rate <= 0) return "&c일할 수 있는 펠이 없어요";
+        int pct = (int) Math.floor(st.progress * 100 / t.seconds());
+        return "&a작업 중 " + bar(pct) + " &f" + pct + "%";
+    }
+
+    public static String bar(int pct) {
+        int n = Math.max(0, Math.min(10, pct / 10));
+        return "&a" + "■".repeat(n) + "&8" + "■".repeat(10 - n);
+    }
+
+    private void show(Station st, StationType t, World w) {
+        String text = (t == null ? "&c?" : t.name) + "\n"
+                + "&7펠 " + st.workers.size() + "/" + (t == null ? 0 : t.slots) + "\n"
+                + status(st, t);
+        if (st.display == null || !st.display.isValid()) {
+            Location l = new Location(w, st.x + 0.5, st.y + 1.45, st.z + 0.5);
+            st.display = w.spawn(l, TextDisplay.class, d -> {
+                d.setPersistent(false);
+                d.setBillboard(Display.Billboard.CENTER);
+                d.setAlignment(TextDisplay.TextAlignment.CENTER);
+                d.setShadowed(true);
+                d.getPersistentDataContainer().set(workerKey, PersistentDataType.BYTE, (byte) 1);
+            });
+        }
+        st.display.text(Text.c(text));
+
+        // 빠진 펠의 몹 치우기
+        Set<UUID> ids = new HashSet<>();
+        for (Station.Worker wk : st.workers) ids.add(wk.pal());
+        st.mobs.entrySet().removeIf(e -> {
+            if (!ids.contains(e.getKey()) || !e.getValue().isValid()) {
+                if (e.getValue().isValid()) e.getValue().remove();
+                return true;
+            }
+            return false;
+        });
+        if (!Mythic.available()) return;
+        List<Location> spots = null;
+        for (int i = 0; i < st.workers.size(); i++) {
+            Station.Worker wk = st.workers.get(i);
+            if (st.mobs.containsKey(wk.pal())) continue;
+            PalType pt = plugin.pals().type(wk.type());
+            if (pt == null || pt.workMob() == null || pt.workMob().isEmpty()) continue;
+            if (spots == null) spots = spots(w, st);
+            Location at = spots.get(i % spots.size());
+            Entity m = Mythic.spawn(pt.workMob(), at);
+            if (m == null) continue;
+            m.setPersistent(false);
+            m.getPersistentDataContainer().set(workerKey, PersistentDataType.BYTE, (byte) 1);
+            m.setInvulnerable(true);
+            if (m instanceof LivingEntity le) {
+                le.setAI(false);
+                le.setRemoveWhenFarAway(false);
+                le.setCollidable(false);
+            }
+            m.teleport(at);
+            st.mobs.put(wk.pal(), m);
+        }
+    }
+
+    private static final int[][] AROUND = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}};
+
+    /** 작업장 옆에 펠이 설 자리 (작업장을 바라보게) */
+    private static List<Location> spots(World w, Station st) {
+        List<Location> out = new ArrayList<>();
+        Vector center = new Vector(st.x + 0.5, st.y + 0.5, st.z + 0.5);
+        for (int[] d : AROUND) {
+            Block feet = w.getBlockAt(st.x + d[0], st.y, st.z + d[1]);
+            if (!feet.isPassable() || !feet.getRelative(0, 1, 0).isPassable() || !feet.getRelative(0, -1, 0).getType().isSolid()) continue;
+            Location l = feet.getLocation().add(0.5, 0, 0.5);
+            l.setDirection(center.clone().subtract(l.toVector()));
+            out.add(l);
+        }
+        if (out.isEmpty()) out.add(new Location(w, st.x + 0.5, st.y + 1, st.z + 0.5));
+        return out;
+    }
+
+    private void despawn(Station st) {
+        if (st.display != null && st.display.isValid()) st.display.remove();
+        st.display = null;
+        for (Entity e : st.mobs.values()) if (e.isValid()) e.remove();
+        st.mobs.clear();
+    }
+
+    // ------------------------------------------------------------------ 저장
+
+    public void load() {
+        stations.clear();
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "stations.yml"));
+        ConfigurationSection root = y.getConfigurationSection("stations");
+        if (root == null) return;
+        for (String k : root.getKeys(false)) {
+            ConfigurationSection s = root.getConfigurationSection(k);
+            if (s == null) continue;
+            try {
+                Station st = new Station(s.getString("type", ""), s.getString("world", ""), s.getInt("x"), s.getInt("y"), s.getInt("z"),
+                        UUID.fromString(s.getString("owner", "")));
+                st.progress = s.getDouble("progress", 0);
+                for (String line : s.getStringList("pals")) {
+                    String[] a = line.split("\\|", 3);
+                    if (a.length == 3) st.workers.add(new Station.Worker(UUID.fromString(a[0]), UUID.fromString(a[1]), a[2]));
+                }
+                for (int i = 0; i < STORAGE; i++) st.storage[i] = s.getItemStack("storage." + i);
+                StationType t = plugin.stationTypes().type(st.typeId);
+                st.full = t != null && full(st, t);
+                stations.put(st.key, st);
+            } catch (IllegalArgumentException e) {
+                plugin.getLogger().warning("작업장 불러오기 실패: " + k);
+            }
+        }
+    }
+
+    public void save() {
+        dirty = false;
+        YamlConfiguration y = new YamlConfiguration();
+        int i = 0;
+        for (Station st : stations.values()) {
+            String b = "stations." + (i++) + ".";
+            y.set(b + "type", st.typeId);
+            y.set(b + "world", st.world);
+            y.set(b + "x", st.x);
+            y.set(b + "y", st.y);
+            y.set(b + "z", st.z);
+            y.set(b + "owner", st.owner.toString());
+            y.set(b + "progress", st.progress);
+            List<String> pals = new ArrayList<>();
+            for (Station.Worker w : st.workers) pals.add(w.pal() + "|" + w.owner() + "|" + w.type());
+            y.set(b + "pals", pals);
+            for (int s = 0; s < STORAGE; s++) if (st.storage[s] != null) y.set(b + "storage." + s, st.storage[s]);
+        }
+        try {
+            plugin.getDataFolder().mkdirs();
+            y.save(new File(plugin.getDataFolder(), "stations.yml"));
+        } catch (IOException e) {
+            plugin.getLogger().warning("stations.yml 저장 실패: " + e.getMessage());
+        }
+    }
+}

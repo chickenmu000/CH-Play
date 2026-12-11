@@ -7,6 +7,8 @@ public final class OwnedPal {
     public final UUID id;
     public final String type;
     public String nick = "";
+    /** 일하는 작업장 (없으면 "") */
+    public String station = "";
     public final long caughtAt;
 
     public OwnedPal(UUID id, String type, long caughtAt) {

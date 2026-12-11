@@ -6,3 +6,6 @@ max-plots: 1
 # 땅이 아닌 곳(길 등)도 아무것도 못 하게 막을 월드 이름 (거주구역 월드)
 # 예) protected-worlds: [residence]
 protected-worlds: []
+
+# 땅 하나에 설치할 수 있는 작업장 수 (0 = 제한 없음)
+stations-per-plot: 8

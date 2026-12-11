@@ -124,6 +124,8 @@ public final class PalGui implements InventoryHolder {
             int idx = pageNo * per + i;
             if (idx >= pals.size()) break;
             OwnedPal pal = pals.get(idx);
+            plugin.stations().fixPal(pal);
+            boolean working = pal.station != null && !pal.station.isEmpty();
             PalType t = plugin.pals().type(pal.type);
             String name = pal.nick.isEmpty() ? (t == null ? pal.type : t.name) : "&f" + pal.nick;
             boolean armed = pal.id.equals(releaseArmed) && System.currentTimeMillis() - releaseAt < 3000;
@@ -131,10 +133,15 @@ public final class PalGui implements InventoryHolder {
             lore.add("&7종류: &f" + (t == null ? "&c없어진 종류 (" + pal.type + ")" : Text.plainName(t.name)));
             if (t != null) lore.add("&7작업: &f" + t.worksText());
             lore.add("&7잡은 날: &f" + df.format(new Date(pal.caughtAt)));
+            if (working) lore.add("&a일하는 중: &f" + plugin.stations().stationName(pal.station));
             lore.add("");
             lore.add("&e좌클릭: 이름 바꾸기");
             lore.add(armed ? "&c&l한 번 더 쉬프트+우클릭하면 놓아줘요" : "&c쉬프트+우클릭: 놓아주기");
             set(i, named(icon(t), name, lore), (p, c) -> {
+                if (c == ClickType.SHIFT_RIGHT && working) {
+                    plugin.msg(p, "&c일하는 펠은 놓아줄 수 없어요. 작업장에서 먼저 빼 주세요.");
+                    return;
+                }
                 if (c == ClickType.SHIFT_RIGHT) {
                     if (pal.id.equals(releaseArmed) && System.currentTimeMillis() - releaseAt < 3000) {
                         pals.remove(pal);
@@ -163,7 +170,7 @@ public final class PalGui implements InventoryHolder {
         if (pageNo > 0) set(48, Text.item(Material.ARROW, "&7◀ 이전 쪽", List.of()), (p, c) -> { pageNo--; render(); });
         if (pageNo < pages - 1) set(50, Text.item(Material.ARROW, "&7다음 쪽 ▶", List.of()), (p, c) -> { pageNo++; render(); });
         inventory.setItem(49, Text.item(Material.BOOK, "&f펠 " + pals.size() + "마리", List.of(
-                "&7작업장 배치는 다음 업데이트에서 열려요.")));
+                "&7내 땅의 작업장을 우클릭해서 배치해요.")));
     }
 
     // ------------------------------------------------------------------ 펠 종류 목록

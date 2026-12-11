@@ -39,6 +39,21 @@ public final class GuiListener implements Listener {
             }
             return;
         }
+        if (h instanceof com.ch.play.station.StationMenu menu) {
+            int raw = e.getRawSlot();
+            if (raw >= e.getView().getTopInventory().getSize()) {
+                if (e.isShiftClick() || e.getClick() == org.bukkit.event.inventory.ClickType.DOUBLE_CLICK) e.setCancelled(true);
+                return;
+            }
+            e.setCancelled(true);
+            if (raw < 0 || !(e.getWhoClicked() instanceof Player p)) return;
+            try {
+                menu.click(p, raw, e.getClick());
+            } catch (RuntimeException ex) {
+                plugin.msg(p, "&c처리 중 오류: " + ex.getMessage());
+            }
+            return;
+        }
         if (!(h instanceof BuyGui) && !(h instanceof LandAdminGui)) return;
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p)) return;
@@ -55,6 +70,7 @@ public final class GuiListener implements Listener {
     @EventHandler
     public void onDrag(InventoryDragEvent e) {
         InventoryHolder h = e.getView().getTopInventory().getHolder();
-        if (h instanceof BuyGui || h instanceof LandAdminGui || h instanceof com.ch.play.pal.PalGui) e.setCancelled(true);
+        if (h instanceof BuyGui || h instanceof LandAdminGui || h instanceof com.ch.play.pal.PalGui
+                || h instanceof com.ch.play.station.StationMenu) e.setCancelled(true);
     }
 }

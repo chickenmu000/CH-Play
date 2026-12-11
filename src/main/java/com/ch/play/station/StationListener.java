@@ -1,0 +1,143 @@
+package com.ch.play.station;
+
+import com.ch.play.CHPlay;
+import com.ch.play.Text;
+import com.ch.play.land.Plot;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.*;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+
+/** 작업장 설치 · 우클릭 · 부수기 · 보호 */
+public final class StationListener implements Listener {
+
+    private final CHPlay plugin;
+
+    public StationListener(CHPlay plugin) {
+        this.plugin = plugin;
+    }
+
+    private StationService svc() { return plugin.stations(); }
+
+    private boolean member(Player p, Block b) {
+        if (p.hasPermission("chplay.admin.bypass")) return true;
+        Plot plot = plugin.plots().at(b.getLocation());
+        return plot != null && plot.member(p.getUniqueId());
+    }
+
+    // ------------------------------------------------------------------ 설치
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlaceCheck(BlockPlaceEvent e) {
+        StationType t = plugin.stationTypes().typeOf(e.getItemInHand());
+        if (t == null) return;
+        Player p = e.getPlayer();
+        Block b = e.getBlockPlaced();
+        Plot plot = plugin.plots().at(b.getLocation());
+        if (plot == null || !plot.owned() || !plot.member(p.getUniqueId())) {
+            e.setCancelled(true);
+            p.sendActionBar(Text.c("&c작업장은 내 땅 안에만 설치할 수 있어요."));
+            return;
+        }
+        int max = plugin.getConfig().getInt("stations-per-plot", 8);
+        if (max > 0 && svc().countIn(plot) >= max) {
+            e.setCancelled(true);
+            plugin.msg(p, "&c땅 하나에 작업장은 " + max + "개까지예요.");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent e) {
+        StationType t = plugin.stationTypes().typeOf(e.getItemInHand());
+        if (t == null) return;
+        Block b = e.getBlockPlaced();
+        if (b.getType() != t.block) b.setType(t.block);
+        svc().place(t, b, e.getPlayer());
+        plugin.msg(e.getPlayer(), "&a" + Text.plainName(t.name) + " 을(를) 설치했어요. &7우클릭해서 펠을 배치하세요.");
+    }
+
+    // ------------------------------------------------------------------ 우클릭
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInteract(PlayerInteractEvent e) {
+        if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null) return;
+        Station st = svc().at(e.getClickedBlock());
+        if (st == null) return;
+        Player p = e.getPlayer();
+        // 웅크리고 블록을 들고 있으면 옆에 블록 놓기
+        if (p.isSneaking() && e.getItem() != null && e.getItem().getType().isBlock()) return;
+        e.setCancelled(true);
+        if (e.getHand() != EquipmentSlot.HAND) return;
+        if (!member(p, e.getClickedBlock())) {
+            p.sendActionBar(Text.c("&c다른 사람의 작업장이에요."));
+            return;
+        }
+        new StationGui(plugin, st, p, StationGui.Page.MAIN).open(p);
+    }
+
+    // ------------------------------------------------------------------ 부수기
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent e) {
+        Station st = svc().at(e.getBlock());
+        if (st == null) return;
+        if (!member(e.getPlayer(), e.getBlock())) {
+            e.setCancelled(true);
+            return;
+        }
+        e.setDropItems(false);
+        e.setExpToDrop(0);
+        svc().remove(st, true);
+        plugin.msg(e.getPlayer(), "&7작업장을 회수했어요. 배치된 펠은 펠 상자로 돌아갔어요.");
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPiston(BlockPistonExtendEvent e) {
+        for (Block b : e.getBlocks()) if (svc().at(b) != null) {
+            e.setCancelled(true);
+            return;
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPiston(BlockPistonRetractEvent e) {
+        for (Block b : e.getBlocks()) if (svc().at(b) != null) {
+            e.setCancelled(true);
+            return;
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onExplode(EntityExplodeEvent e) {
+        e.blockList().removeIf(b -> svc().at(b) != null);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onExplode(BlockExplodeEvent e) {
+        e.blockList().removeIf(b -> svc().at(b) != null);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBurn(BlockBurnEvent e) {
+        if (svc().at(e.getBlock()) != null) e.setCancelled(true);
+    }
+
+    // ------------------------------------------------------------------ 일하는 펠
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDamage(EntityDamageEvent e) {
+        if (svc().isWorker(e.getEntity())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onTouch(PlayerInteractEntityEvent e) {
+        if (svc().isWorker(e.getRightClicked())) e.setCancelled(true);
+    }
+}

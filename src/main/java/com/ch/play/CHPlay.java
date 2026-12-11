@@ -2,6 +2,7 @@ package com.ch.play;
 
 import com.ch.play.land.*;
 import com.ch.play.pal.*;
+import com.ch.play.station.*;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -31,6 +32,8 @@ public final class CHPlay extends JavaPlugin {
     private CaptureService capture;
     private PalListener palListener;
     private String channel;
+    private StationRegistry stationTypes;
+    private StationService stations;
 
     public static CHPlay get() { return instance; }
 
@@ -65,6 +68,20 @@ public final class CHPlay extends JavaPlugin {
             }
         }
 
+        // 3단계 작업장
+        stationTypes = new StationRegistry(this);
+        stationTypes.load();
+        stations = new StationService(this);
+        stations.load();
+        getServer().getPluginManager().registerEvents(new StationListener(this), this);
+        PluginCommand sc = getCommand("작업장관리");
+        if (sc != null) {
+            StationCommands scmd = new StationCommands(this);
+            sc.setExecutor(scmd);
+            sc.setTabCompleter(scmd);
+        }
+        stations.start();
+
         LandCommands lc = new LandCommands(this);
         for (String n : new String[]{"거주구역", "땅"}) {
             PluginCommand pc = getCommand(n);
@@ -77,7 +94,8 @@ public final class CHPlay extends JavaPlugin {
             economy.hook();
             getLogger().info("Vault 경제 " + (economy.ok() ? "연결" : "없음 (땅 가격 골드는 안 써요)"));
         });
-        getLogger().info("CH-Play 켜짐 (땅 " + plots.all().size() + "개, 펠 " + pals.types().size() + "종, 클라 모드 "
+        getLogger().info("CH-Play 켜짐 (땅 " + plots.all().size() + "개, 펠 " + pals.types().size() + "종, 작업장 "
+                + stations.all().size() + "개, 클라 모드 "
                 + (channel == null ? "연결 안 됨 - 스피어는 우클릭으로" : "연결") + ")");
     }
 
@@ -85,7 +103,11 @@ public final class CHPlay extends JavaPlugin {
     public void onDisable() {
         for (Player p : Bukkit.getOnlinePlayers()) {
             Object h = p.getOpenInventory().getTopInventory().getHolder();
-            if (h instanceof BuyGui || h instanceof LandAdminGui || h instanceof PalGui) p.closeInventory();
+            if (h instanceof BuyGui || h instanceof LandAdminGui || h instanceof PalGui || h instanceof StationMenu) p.closeInventory();
+        }
+        if (stations != null) {
+            stations.stop();
+            stations.save();
         }
         if (plots != null) plots.save();
         if (palStorage != null) palStorage.saveAll();
@@ -102,6 +124,8 @@ public final class CHPlay extends JavaPlugin {
     public PalStorage palStorage() { return palStorage; }
     public CaptureService capture() { return capture; }
     public PalListener palListener() { return palListener; }
+    public StationRegistry stationTypes() { return stationTypes; }
+    public StationService stations() { return stations; }
 
     /** 땅 밖에서도 아무것도 못 하게 막는 월드 (거주구역 월드) */
     public boolean protectedWorld(World w) {

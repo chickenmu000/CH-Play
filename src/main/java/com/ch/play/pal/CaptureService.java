@@ -44,6 +44,7 @@ public final class CaptureService {
     /** 잡을 수 있는 야생 펠이면 그 종류 */
     public PalType wildType(Entity e) {
         if (!(e instanceof LivingEntity le) || e instanceof Player || le.isDead() || shaking.contains(e.getUniqueId())) return null;
+        if (plugin.stations() != null && plugin.stations().isWorker(e)) return null;
         return reg().byMob(Mythic.type(e));
     }
 
