@@ -1,0 +1,4 @@
+target/
+*.iml
+.idea/
+CH-RPGcore.jar

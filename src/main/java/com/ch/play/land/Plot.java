@@ -1,0 +1,75 @@
+package com.ch.play.land;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * 땅 한 칸. 관리자가 정한 범위(x·z, 위아래 전체).
+ * 주인이 없으면 땅문서로 살 수 있어요.
+ */
+public final class Plot {
+
+    public final int id;
+    public final String world;
+    public final int minX, minZ, maxX, maxZ;
+    public double price;
+
+    public UUID owner;
+    public String ownerName = "";
+    public final Set<UUID> trusted = new LinkedHashSet<>();
+    /** 주인이 정한 집 위치 (없으면 가운데 땅 위) */
+    public Location home;
+
+    public Plot(int id, String world, int x1, int z1, int x2, int z2, double price) {
+        this.id = id;
+        this.world = world;
+        this.minX = Math.min(x1, x2);
+        this.maxX = Math.max(x1, x2);
+        this.minZ = Math.min(z1, z2);
+        this.maxZ = Math.max(z1, z2);
+        this.price = price;
+    }
+
+    public boolean contains(Location l) {
+        return l != null && l.getWorld() != null && l.getWorld().getName().equals(world)
+                && contains(l.getBlockX(), l.getBlockZ());
+    }
+
+    public boolean contains(int x, int z) {
+        return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+    }
+
+    public boolean overlaps(String w, int x1, int z1, int x2, int z2) {
+        if (!world.equals(w)) return false;
+        return Math.min(x1, x2) <= maxX && Math.max(x1, x2) >= minX && Math.min(z1, z2) <= maxZ && Math.max(z1, z2) >= minZ;
+    }
+
+    public int sizeX() { return maxX - minX + 1; }
+    public int sizeZ() { return maxZ - minZ + 1; }
+
+    public boolean owned() { return owner != null; }
+
+    /** 주인이거나 같이 쓰는 사람 */
+    public boolean member(UUID id) {
+        return id != null && (id.equals(owner) || trusted.contains(id));
+    }
+
+    /** 집 (없으면 가운데 가장 높은 블록 위) */
+    public Location spawn() {
+        if (home != null && home.getWorld() != null) return home.clone();
+        World w = Bukkit.getWorld(world);
+        if (w == null) return null;
+        int cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+        int y = w.getHighestBlockYAt(cx, cz) + 1;
+        return new Location(w, cx + 0.5, y, cz + 0.5);
+    }
+
+    public String label() {
+        return "#" + id;
+    }
+}

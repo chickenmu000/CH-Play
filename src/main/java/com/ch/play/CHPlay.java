@@ -1,0 +1,85 @@
+package com.ch.play;
+
+import com.ch.play.land.*;
+import org.bukkit.Bukkit;
+import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.List;
+
+/**
+ * CH-Play: 거주구역 · (다음 단계) 펠 · 채광 · 채집 · 낚시 · 벌목 · 제작
+ *
+ * 1단계 거주구역
+ *   관리자가 범위를 땅으로 만들고(/거주구역), 플레이어는 땅문서를 들고 빈 땅을 우클릭해서 사요.
+ */
+public final class CHPlay extends JavaPlugin {
+
+    private static CHPlay instance;
+
+    private PlotManager plots;
+    private Deed deed;
+    private LandListener land;
+    private ChatInput chat;
+    private final Economy economy = new Economy();
+
+    public static CHPlay get() { return instance; }
+
+    @Override
+    public void onEnable() {
+        instance = this;
+        saveDefaultConfig();
+        plots = new PlotManager(this);
+        plots.load();
+        deed = new Deed(this);
+        land = new LandListener(this);
+        chat = new ChatInput(this);
+        getServer().getPluginManager().registerEvents(land, this);
+        getServer().getPluginManager().registerEvents(chat, this);
+        getServer().getPluginManager().registerEvents(new GuiListener(this), this);
+
+        LandCommands lc = new LandCommands(this);
+        for (String n : new String[]{"거주구역", "땅"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(lc);
+                pc.setTabCompleter(lc);
+            }
+        }
+        Bukkit.getScheduler().runTask(this, () -> {
+            economy.hook();
+            getLogger().info("Vault 경제 " + (economy.ok() ? "연결" : "없음 (땅 가격 골드는 안 써요)"));
+        });
+        getLogger().info("CH-Play 켜짐 (땅 " + plots.all().size() + "개)");
+    }
+
+    @Override
+    public void onDisable() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            Object h = p.getOpenInventory().getTopInventory().getHolder();
+            if (h instanceof BuyGui || h instanceof LandAdminGui) p.closeInventory();
+        }
+        if (plots != null) plots.save();
+        instance = null;
+    }
+
+    public PlotManager plots() { return plots; }
+    public Deed deed() { return deed; }
+    public LandListener land() { return land; }
+    public ChatInput chat() { return chat; }
+    public Economy economy() { return economy; }
+
+    /** 땅 밖에서도 아무것도 못 하게 막는 월드 (거주구역 월드) */
+    public boolean protectedWorld(World w) {
+        if (w == null) return false;
+        List<String> list = getConfig().getStringList("protected-worlds");
+        return list.contains(w.getName());
+    }
+
+    public void msg(CommandSender to, String text) {
+        to.sendMessage(Text.c("&6[거주구역] &f" + text));
+    }
+}

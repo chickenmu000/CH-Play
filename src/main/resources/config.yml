@@ -1,0 +1,8 @@
+# CH-Play 설정
+
+# 한 사람이 가질 수 있는 땅 수 (0 = 제한 없음)
+max-plots: 1
+
+# 땅이 아닌 곳(길 등)도 아무것도 못 하게 막을 월드 이름 (거주구역 월드)
+# 예) protected-worlds: [residence]
+protected-worlds: []

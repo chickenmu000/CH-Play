@@ -1,0 +1,39 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: CH-RPGcore 최신 jar 받기 (컴파일용)
+        run: |
+          curl -fsSL -o CH-RPGcore.jar https://github.com/chickenmu000/-CH-RPGcore/releases/download/latest/CH-RPGcore.jar
+          mvn -B -q org.apache.maven.plugins:maven-install-plugin:3.1.2:install-file -Dfile=CH-RPGcore.jar -DgroupId=com.ch -DartifactId=CH-RPGcore -Dversion=latest -Dpackaging=jar
+
+      - name: 빌드
+        run: mvn -B -q package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CH-Play
+          path: target/CH-Play.jar
+      - name: 최신 빌드 릴리스에 올리기
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: 최신 빌드
+          body: main 에 올라올 때마다 자동으로 갱신돼요. CH-Play.jar = 서버 plugins 폴더 (거주구역 · 펠 · 생활 콘텐츠).
+          make_latest: true
+          files: target/CH-Play.jar
