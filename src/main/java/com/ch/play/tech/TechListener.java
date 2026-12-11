@@ -37,7 +37,11 @@ public final class TechListener implements Listener {
         int gain = plugin.tech().reward(p, level);
         if (gain <= 0) return;
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1.5f);
-        p.sendMessage(Text.c("&b[기술] &f기술 포인트 &b+" + gain + " &7(지금 " + plugin.tech().data(p).points + ") &8- /기술"));
+        p.showTitle(net.kyori.adventure.title.Title.title(
+                Text.c("&e&l레벨 업!"),
+                Text.c("&b기술포인트 " + gain + "포인트 획득!"),
+                net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(200), java.time.Duration.ofMillis(2000), java.time.Duration.ofMillis(500))));
+        p.sendMessage(Text.c("&b기술포인트 " + gain + "포인트 획득! &7(지금 " + plugin.tech().data(p).points + "포인트) &8- /기술"));
     }
 
     @EventHandler
