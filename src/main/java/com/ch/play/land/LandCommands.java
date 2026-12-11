@@ -163,6 +163,18 @@ public final class LandCommands implements TabExecutor {
                 plugin.msg(sender, "땅 " + plot.label() + " 바닥: " + (plot.floor == null ? "제한 없음"
                         : plot.floor + " &7(부수기 " + (plot.floor + 1) + "부터, 쌓기 " + (plot.floor + plugin.land().buildHeight()) + "까지)"));
             }
+            case "월드복사" -> {
+                if (plugin.copies().all().isEmpty()) {
+                    plugin.msg(sender, "&7config.yml 의 world-copies 에 원본 월드와 복사 월드를 적어 주세요.");
+                    return;
+                }
+                plugin.reloadConfig();
+                plugin.copies().load();
+                plugin.plots().save();
+                int n = plugin.copies().syncWorldGuard();
+                plugin.msg(sender, "&a채널 월드를 맞췄어요. &7" + plugin.copies().all()
+                        + (n >= 0 ? " · 월드가드 구역 " + n + "개" : " · 월드가드 복사 안 함"));
+            }
             case "정보" -> {
                 if (p == null) return;
                 Plot plot = plugin.plots().at(p.getLocation());
@@ -171,6 +183,7 @@ public final class LandCommands implements TabExecutor {
             }
             case "리로드" -> {
                 plugin.reloadConfig();
+                plugin.copies().load();
                 plugin.plots().load();
                 plugin.msg(sender, "다시 불러왔어요.");
             }
@@ -307,7 +320,7 @@ public final class LandCommands implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (command.getName().equals("거주구역")) {
-            if (args.length == 1) out.addAll(List.of("관리", "도구", "생성", "나누기", "삭제", "초기화", "가격", "땅문서", "땅문서모양", "바닥", "정보", "리로드"));
+            if (args.length == 1) out.addAll(List.of("관리", "도구", "생성", "나누기", "삭제", "초기화", "가격", "땅문서", "땅문서모양", "바닥", "월드복사", "정보", "리로드"));
             else if (args.length == 3 && args[0].equals("땅문서")) Bukkit.getOnlinePlayers().forEach(pl -> out.add(pl.getName()));
         } else {
             if (args.length == 1) out.addAll(List.of("이동", "집설정", "초대", "추방", "포기"));

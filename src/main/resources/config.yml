@@ -16,3 +16,13 @@ tech-points-per-level: 3
 # 땅 높이 제한: 땅을 만들 때 도구로 찍은 블록 높이가 바닥이에요.
 # 바닥 이하는 부술 수 없고, 바닥에서 이 칸 수 위까지만 쌓을 수 있어요.
 build-height: 10
+
+# 채널 월드: 원본 월드에 만든 땅(범위 · 가격 · 바닥)을 복사 월드에도 같은 자리로 자동으로 만들어요.
+# 땅 주인은 월드마다 따로예요. 땅은 원본 월드에서만 만들고 고치세요.
+# 예)
+# world-copies:
+#   residence_a: [residence_b, residence_c, residence_d]
+world-copies: {}
+
+# 원본 월드의 월드가드 구역도 복사 월드에 똑같이 맞출지 (/rg 명령 뒤 2초 후 자동, 복사 월드의 구역은 덮어써요)
+copy-worldguard: true

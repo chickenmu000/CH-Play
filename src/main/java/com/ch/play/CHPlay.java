@@ -24,6 +24,7 @@ public final class CHPlay extends JavaPlugin {
     private static CHPlay instance;
 
     private PlotManager plots;
+    private WorldCopies copies;
     private Deed deed;
     private LandListener land;
     private ChatInput chat;
@@ -47,6 +48,9 @@ public final class CHPlay extends JavaPlugin {
         saveDefaultConfig();
         plots = new PlotManager(this);
         plots.load();
+        copies = new WorldCopies(this);
+        copies.load();
+        getServer().getPluginManager().registerEvents(copies, this);
         deed = new Deed(this);
         land = new LandListener(this);
         chat = new ChatInput(this);
@@ -112,6 +116,12 @@ public final class CHPlay extends JavaPlugin {
                 pc.setTabCompleter(lc);
             }
         }
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (copies.all().isEmpty()) return;
+            plots.save();
+            int n = copies.syncWorldGuard();
+            getLogger().info("채널 월드 복사: " + copies.all() + (n >= 0 ? ", 월드가드 구역 " + n + "개" : ""));
+        }, 100L);
         Bukkit.getScheduler().runTask(this, () -> {
             economy.hook();
             getLogger().info("Vault 경제 " + (economy.ok() ? "연결" : "없음 (땅 가격 골드는 안 써요)"));
@@ -143,6 +153,7 @@ public final class CHPlay extends JavaPlugin {
     }
 
     public PlotManager plots() { return plots; }
+    public WorldCopies copies() { return copies; }
     public Deed deed() { return deed; }
     public LandListener land() { return land; }
     public ChatInput chat() { return chat; }
@@ -161,7 +172,9 @@ public final class CHPlay extends JavaPlugin {
     public boolean protectedWorld(World w) {
         if (w == null) return false;
         List<String> list = getConfig().getStringList("protected-worlds");
-        return list.contains(w.getName());
+        if (list.contains(w.getName())) return true;
+        String src = copies == null ? null : copies.sourceOf(w.getName());
+        return src != null && list.contains(src);
     }
 
     public void msg(CommandSender to, String text) {

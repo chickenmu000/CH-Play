@@ -123,7 +123,18 @@ public final class PlotManager {
         rebuildIndex();
     }
 
+    private boolean syncing;
+
     public void save() {
+        // 채널 월드: 원본 월드 땅을 복사 월드에 맞춰요
+        if (!syncing && plugin.copies() != null) {
+            syncing = true;
+            try {
+                plugin.copies().syncPlots();
+            } finally {
+                syncing = false;
+            }
+        }
         YamlConfiguration y = new YamlConfiguration();
         y.set("next-id", nextId);
         for (Plot p : plots.values()) {
