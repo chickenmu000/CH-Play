@@ -82,14 +82,33 @@ public final class LandListener implements Listener {
 
     /** 이 자리에서 블록을 부수고 놓고 쓸 수 있는지 */
     public boolean allowed(Player p, Location l) {
+        return allowed(p, l, Perm.BUILD);
+    }
+
+    /** 이 자리에서 이 권한으로 할 수 있는지 (마을 권한 · 방문자 권한) */
+    public boolean allowed(Player p, Location l, Perm perm) {
         if (p.hasPermission("chplay.admin.bypass")) return true;
         Plot plot = plots().at(l);
-        if (plot != null) return plot.member(p.getUniqueId());
+        if (plot != null) return plot.can(p.getUniqueId(), perm);
         return !plugin.protectedWorld(l.getWorld());
+    }
+
+    /** 블록을 우클릭할 때 필요한 권한 */
+    public static Perm permFor(Block b) {
+        Material m = b.getType();
+        String n = m.name();
+        if (n.endsWith("_DOOR") || n.endsWith("_TRAPDOOR") || n.endsWith("_FENCE_GATE") || n.endsWith("_BUTTON")
+                || m == Material.LEVER || m == Material.BELL || n.endsWith("_PRESSURE_PLATE")) return Perm.DOOR;
+        if (b.getState() instanceof org.bukkit.inventory.InventoryHolder) return Perm.CONTAINER;
+        return Perm.BUILD;
     }
 
     public int buildHeight() {
         return Math.max(0, plugin.getConfig().getInt("build-height", 10));
+    }
+
+    public int buildHeight(Plot plot) {
+        return plot != null && plot.height != null ? plot.height : buildHeight();
     }
 
     /** 높이 제한에 걸리면 이유, 아니면 null. place = 놓기 (false = 부수기) */
@@ -99,7 +118,7 @@ public final class LandListener implements Listener {
         if (plot == null || plot.floor == null) return null;
         int y = l.getBlockY();
         if (y <= plot.floor) return place ? "&c바닥 아래에는 놓을 수 없어요." : "&c바닥은 부술 수 없어요.";
-        if (place && y > plot.floor + buildHeight()) return "&c바닥에서 " + buildHeight() + "칸 위까지만 쌓을 수 있어요.";
+        if (place && y > plot.floor + buildHeight(plot)) return "&c바닥에서 " + buildHeight(plot) + "칸 위까지만 쌓을 수 있어요.";
         return null;
     }
 
@@ -116,8 +135,9 @@ public final class LandListener implements Listener {
 
     private void deny(Player p, Location l) {
         Plot plot = plots().at(l);
-        String msg = plot == null ? "&c여기는 건드릴 수 없어요." : plot.owned()
-                ? "&c" + plot.ownerName + "님의 땅이에요." : "&c빈 땅이에요. 땅문서로 사면 쓸 수 있어요.";
+        String msg = plot == null ? "&c여기는 건드릴 수 없어요." : !plot.owned() ? "&c빈 땅이에요. 땅문서로 사면 쓸 수 있어요."
+                : plot.member(p.getUniqueId()) ? "&c마을 권한이 없어요. &7(촌장에게 부탁하세요)"
+                : plot.village ? "&c" + plot.name + " 마을이에요." : "&c" + plot.ownerName + "님의 땅이에요.";
         p.sendActionBar(Text.c(msg));
     }
 
@@ -178,17 +198,19 @@ public final class LandListener implements Listener {
 
         // 보호
         if (e.getAction() == org.bukkit.event.block.Action.PHYSICAL) {
-            if (e.getClickedBlock() != null && !allowed(p, e.getClickedBlock().getLocation())) e.setCancelled(true);
+            if (e.getClickedBlock() == null) return;
+            Material m = e.getClickedBlock().getType();
+            Perm need = m == Material.FARMLAND || m == Material.TURTLE_EGG ? Perm.BUILD : Perm.DOOR;
+            if (!allowed(p, e.getClickedBlock().getLocation(), need)) e.setCancelled(true);
             return;
         }
         if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null) return;
         Location l = e.getClickedBlock().getLocation();
-        if (allowed(p, l)) return;
-        if (e.getClickedBlock().getType().isInteractable()) {
+        if (e.getClickedBlock().getType().isInteractable() && !allowed(p, l, permFor(e.getClickedBlock()))) {
             e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
             deny(p, l);
         }
-        if (hand != null && usesOnBlock(hand.getType())) {
+        if (hand != null && usesOnBlock(hand.getType()) && !allowed(p, l, Perm.BUILD)) {
             e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
             deny(p, l);
         }
@@ -302,7 +324,7 @@ public final class LandListener implements Listener {
                 e.setCancelled(true);
                 return;
             }
-            if (to != null && to.floor != null && (dest.getY() <= to.floor || dest.getY() > to.floor + buildHeight()
+            if (to != null && to.floor != null && (dest.getY() <= to.floor || dest.getY() > to.floor + buildHeight(to)
                     || b.getY() <= to.floor)) {
                 e.setCancelled(true);
                 return;
@@ -338,6 +360,11 @@ public final class LandListener implements Listener {
         if (prev != null && prev == id) return;
         if (plot == null) {
             if (prev != null && prev != -1) p.sendActionBar(Text.c("&7거주구역 땅을 벗어났어요"));
+            return;
+        }
+        if (plot.village) {
+            boolean mine = plot.member(p.getUniqueId());
+            p.sendActionBar(Text.c((mine ? "&a" : "&f") + plot.name + " &7마을 &8(촌장 " + plot.ownerName + ")" + (mine ? "" : " &7- 방문 중")));
             return;
         }
         if (!plot.owned()) {
@@ -381,7 +408,7 @@ public final class LandListener implements Listener {
                     // 관리자 도구: 바닥이 정해진 땅 = 초록 (바닥 위 + 쌓기 한계 높이), 안 정해진 땅 = 회색
                     if (pl.floor != null) {
                         outline(p, pl.minX, pl.minZ, pl.maxX + 1, pl.maxZ + 1, Color.fromRGB(0x3DDC5A), pl.floor + 1.1);
-                        outline(p, pl.minX, pl.minZ, pl.maxX + 1, pl.maxZ + 1, Color.fromRGB(0xA8F0B4), pl.floor + buildHeight() + 1.0);
+                        outline(p, pl.minX, pl.minZ, pl.maxX + 1, pl.maxZ + 1, Color.fromRGB(0xA8F0B4), pl.floor + buildHeight(pl) + 1.0);
                     } else {
                         outline(p, pl.minX, pl.minZ, pl.maxX + 1, pl.maxZ + 1, Color.fromRGB(0x9A9A9A), l.getY() + 0.3);
                     }

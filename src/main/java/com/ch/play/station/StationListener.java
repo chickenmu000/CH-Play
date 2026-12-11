@@ -29,7 +29,7 @@ public final class StationListener implements Listener {
     private boolean member(Player p, Block b) {
         if (p.hasPermission("chplay.admin.bypass")) return true;
         Plot plot = plugin.plots().at(b.getLocation());
-        return plot != null && plot.member(p.getUniqueId());
+        return plot != null && plot.can(p.getUniqueId(), com.ch.play.land.Perm.STATION);
     }
 
     // ------------------------------------------------------------------ 설치
@@ -76,7 +76,7 @@ public final class StationListener implements Listener {
         e.setCancelled(true);
         if (e.getHand() != EquipmentSlot.HAND) return;
         if (!member(p, e.getClickedBlock())) {
-            p.sendActionBar(Text.c("&c다른 사람의 작업장이에요."));
+            p.sendActionBar(Text.c("&c작업장을 쓸 권한이 없어요."));
             return;
         }
         new StationGui(plugin, st, p, StationGui.Page.MAIN).open(p);
@@ -88,7 +88,7 @@ public final class StationListener implements Listener {
     public void onBreak(BlockBreakEvent e) {
         Station st = svc().at(e.getBlock());
         if (st == null) return;
-        if (!member(e.getPlayer(), e.getBlock())) {
+        if (!member(e.getPlayer(), e.getBlock()) || !plugin.land().allowed(e.getPlayer(), e.getBlock().getLocation())) {
             e.setCancelled(true);
             return;
         }

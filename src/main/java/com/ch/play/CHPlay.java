@@ -25,6 +25,7 @@ public final class CHPlay extends JavaPlugin {
 
     private PlotManager plots;
     private WorldCopies copies;
+    private VillageService villages;
     private Deed deed;
     private LandListener land;
     private ChatInput chat;
@@ -52,6 +53,20 @@ public final class CHPlay extends JavaPlugin {
         copies = new WorldCopies(this);
         copies.load();
         getServer().getPluginManager().registerEvents(copies, this);
+        villages = new VillageService(this);
+        getServer().getPluginManager().registerEvents(new VillageListener(this), this);
+        VillageCommands vc = new VillageCommands(this);
+        for (String n : new String[]{"마을", "마을목록", "마을관리"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(vc);
+                pc.setTabCompleter(vc);
+            }
+        }
+        Bukkit.getScheduler().runTask(this, () -> {
+            World vw = villages.world();
+            getLogger().info("마을 월드: " + (vw == null ? "만들지 못함" : vw.getName()) + " (마을 " + villages.all().size() + "개)");
+        });
         deed = new Deed(this);
         land = new LandListener(this);
         chat = new ChatInput(this);
@@ -156,6 +171,13 @@ public final class CHPlay extends JavaPlugin {
 
     public PlotManager plots() { return plots; }
     public WorldCopies copies() { return copies; }
+    public VillageService villages() { return villages; }
+
+    /** Multiverse 등에서 -g CH-Play 로 마을 월드(하늘 월드)를 만들 때 */
+    @Override
+    public org.bukkit.generator.ChunkGenerator getDefaultWorldGenerator(String worldName, String id) {
+        return new VoidGenerator();
+    }
     public Deed deed() { return deed; }
     public LandListener land() { return land; }
     public ChatInput chat() { return chat; }
@@ -174,6 +196,7 @@ public final class CHPlay extends JavaPlugin {
     /** 땅 밖에서도 아무것도 못 하게 막는 월드 (거주구역 월드) */
     public boolean protectedWorld(World w) {
         if (w == null) return false;
+        if (villages != null && villages.isVillageWorld(w)) return true;
         List<String> list = getConfig().getStringList("protected-worlds");
         if (list.contains(w.getName())) return true;
         String src = copies == null ? null : copies.sourceOf(w.getName());

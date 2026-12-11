@@ -87,6 +87,7 @@ public final class PlotManager {
         plots.clear();
         YamlConfiguration y = YamlConfiguration.loadConfiguration(file());
         nextId = y.getInt("next-id", 1);
+        villageNext = y.getInt("village-next", 0);
         ConfigurationSection ps = y.getConfigurationSection("plots");
         if (ps != null) {
             for (String k : ps.getKeys(false)) {
@@ -116,6 +117,19 @@ public final class PlotManager {
                 }
                 p.home = s.getLocation("home");
                 if (s.isInt("floor")) p.floor = s.getInt("floor");
+                if (s.isInt("height")) p.height = s.getInt("height");
+                p.village = s.getBoolean("village", false);
+                p.name = s.getString("name", "");
+                p.open = s.getBoolean("open", true);
+                p.created = s.getLong("created", 0);
+                if (s.isList("visitor")) p.visitor = Perm.parse(s.getStringList("visitor"));
+                ConfigurationSection pm = s.getConfigurationSection("perms");
+                if (pm != null) for (String k2 : pm.getKeys(false)) {
+                    try {
+                        p.perms.put(UUID.fromString(k2), Perm.parse(pm.getStringList(k2)));
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
                 plots.put(id, p);
                 nextId = Math.max(nextId, id + 1);
             }
@@ -124,6 +138,8 @@ public final class PlotManager {
     }
 
     private boolean syncing;
+    /** 다음 마을 자리 번호 (지운 마을 자리는 다시 안 써요) */
+    public int villageNext;
 
     public void save() {
         // 채널 월드: 원본 월드 땅을 복사 월드에 맞춰요
@@ -137,6 +153,7 @@ public final class PlotManager {
         }
         YamlConfiguration y = new YamlConfiguration();
         y.set("next-id", nextId);
+        y.set("village-next", villageNext);
         for (Plot p : plots.values()) {
             String b = "plots." + p.id + ".";
             y.set(b + "world", p.world);
@@ -152,6 +169,22 @@ public final class PlotManager {
             y.set(b + "trusted", tr);
             if (p.home != null) y.set(b + "home", p.home);
             if (p.floor != null) y.set(b + "floor", p.floor);
+            if (p.height != null) y.set(b + "height", p.height);
+            if (p.village) {
+                y.set(b + "village", true);
+                y.set(b + "name", p.name);
+                y.set(b + "open", p.open);
+                y.set(b + "created", p.created);
+            }
+            List<String> vis = new ArrayList<>();
+            for (Perm pr : p.visitor) vis.add(pr.name());
+            y.set(b + "visitor", vis);
+            for (Map.Entry<UUID, java.util.EnumSet<Perm>> en : p.perms.entrySet()) {
+                if (!p.trusted.contains(en.getKey())) continue;
+                List<String> l = new ArrayList<>();
+                for (Perm pr : en.getValue()) l.add(pr.name());
+                y.set(b + "perms." + en.getKey(), l);
+            }
         }
         try {
             plugin.getDataFolder().mkdirs();

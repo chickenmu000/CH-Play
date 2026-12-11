@@ -64,8 +64,8 @@ public final class FoodListener implements Listener {
         e.setCancelled(true);
         if (e.getHand() != EquipmentSlot.HAND) return;
         Plot plot = plugin.plots().at(e.getClickedBlock().getLocation());
-        if (!p.hasPermission("chplay.admin.bypass") && (plot == null || !plot.member(p.getUniqueId()))) {
-            p.sendActionBar(Text.c("&c다른 사람의 음식통이에요."));
+        if (!p.hasPermission("chplay.admin.bypass") && (plot == null || !plot.can(p.getUniqueId(), com.ch.play.land.Perm.FOODBOX))) {
+            p.sendActionBar(Text.c("&c음식통을 쓸 권한이 없어요."));
             return;
         }
         p.openInventory(box.getInventory());
@@ -95,7 +95,7 @@ public final class FoodListener implements Listener {
         if (box == null) return;
         Plot plot = plugin.plots().at(e.getBlock().getLocation());
         Player p = e.getPlayer();
-        if (!p.hasPermission("chplay.admin.bypass") && (plot == null || !plot.member(p.getUniqueId()))) {
+        if (!p.hasPermission("chplay.admin.bypass") && (plot == null || !plot.can(p.getUniqueId(), com.ch.play.land.Perm.BUILD))) {
             e.setCancelled(true);
             return;
         }

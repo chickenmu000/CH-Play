@@ -1,0 +1,198 @@
+package com.ch.play.land;
+
+import com.ch.play.CHPlay;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+
+import java.util.*;
+
+/**
+ * /마을 [생성 <이름> | 이동 | 초대 <닉> | 수락 | 거절 | 추방 <닉> | 나가기 | 스폰설정 | 공개 | 이름 <새이름> | 정보 | 삭제]
+ * /마을목록
+ * /마을관리 [이동 <마을> | 삭제 <마을>]
+ */
+public final class VillageCommands implements TabExecutor {
+
+    private final CHPlay plugin;
+    private final Map<UUID, Long> deleteArmed = new HashMap<>();
+
+    public VillageCommands(CHPlay plugin) {
+        this.plugin = plugin;
+    }
+
+    private VillageService vs() { return plugin.villages(); }
+
+    private static String rest(String[] args, int from) {
+        return String.join(" ", Arrays.copyOfRange(args, Math.min(from, args.length), args.length)).trim();
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        String cmd = command.getName();
+        if (cmd.equals("마을관리")) {
+            admin(sender, args);
+            return true;
+        }
+        if (!(sender instanceof Player p)) return true;
+        if (cmd.equals("마을목록")) {
+            new VillageGui(plugin, VillageGui.Page.LIST, p, null, null).open(p);
+            return true;
+        }
+        Plot mine = vs().of(p.getUniqueId());
+        if (args.length == 0) {
+            if (mine != null) new VillageGui(plugin, VillageGui.Page.MANAGE, p, mine, null).open(p);
+            else help(p);
+            return true;
+        }
+        switch (args[0]) {
+            case "생성", "만들기" -> {
+                String name = rest(args, 1);
+                if (name.isEmpty()) plugin.msg(p, "&7/마을 생성 <이름>");
+                else vs().create(p, name);
+            }
+            case "이동", "집", "홈" -> {
+                if (mine == null) plugin.msg(p, "&7마을이 없어요. &f/마을 생성 <이름>");
+                else vs().visit(p, mine);
+            }
+            case "초대" -> {
+                if (args.length < 2) plugin.msg(p, "&7/마을 초대 <닉>");
+                else vs().invite(p, args[1]);
+            }
+            case "수락" -> vs().accept(p, true);
+            case "거절" -> vs().accept(p, false);
+            case "추방" -> {
+                if (args.length < 2) plugin.msg(p, "&7/마을 추방 <닉>");
+                else vs().kick(p, args[1]);
+            }
+            case "나가기" -> vs().leave(p);
+            case "스폰설정" -> {
+                if (mine == null || !p.getUniqueId().equals(mine.owner)) {
+                    plugin.msg(p, "&c촌장만 할 수 있어요.");
+                } else if (!mine.contains(p.getLocation())) {
+                    plugin.msg(p, "&c마을 안에서 해 주세요.");
+                } else {
+                    mine.home = p.getLocation().clone();
+                    plugin.plots().save();
+                    plugin.msg(p, "&a마을 스폰을 바꿨어요.");
+                }
+            }
+            case "공개" -> {
+                if (mine == null || !p.getUniqueId().equals(mine.owner)) {
+                    plugin.msg(p, "&c촌장만 할 수 있어요.");
+                } else {
+                    mine.open = !mine.open;
+                    plugin.plots().save();
+                    plugin.msg(p, mine.open ? "&a이제 다른 사람이 방문할 수 있어요." : "&c이제 주민만 들어올 수 있어요.");
+                }
+            }
+            case "이름" -> {
+                String n = rest(args, 1);
+                if (mine == null || !p.getUniqueId().equals(mine.owner)) {
+                    plugin.msg(p, "&c촌장만 할 수 있어요.");
+                    return true;
+                }
+                String bad = VillageService.checkName(n);
+                if (bad != null) {
+                    plugin.msg(p, "&c" + bad);
+                    return true;
+                }
+                Plot other = vs().byName(n);
+                if (other != null && other != mine) {
+                    plugin.msg(p, "&c같은 이름의 마을이 있어요.");
+                    return true;
+                }
+                mine.name = n;
+                plugin.plots().save();
+                plugin.msg(p, "&a마을 이름: &f" + n);
+            }
+            case "정보" -> {
+                Plot v = vs().at(p.getLocation());
+                if (v == null) v = mine;
+                if (v == null) {
+                    plugin.msg(p, "&7마을이 아니에요.");
+                    return true;
+                }
+                List<String> names = new ArrayList<>();
+                for (UUID u : v.trusted) names.add(Optional.ofNullable(Bukkit.getOfflinePlayer(u).getName()).orElse("?"));
+                plugin.msg(p, "&a" + v.name + " &7· 촌장 &f" + v.ownerName + " &7· " + (v.open ? "&a방문 가능" : "&c방문 막힘"));
+                plugin.msg(p, "&7주민: &f" + (names.isEmpty() ? "없음" : String.join(", ", names)));
+            }
+            case "삭제" -> {
+                if (mine == null || !p.getUniqueId().equals(mine.owner)) {
+                    plugin.msg(p, "&c촌장만 지울 수 있어요.");
+                    return true;
+                }
+                Long at = deleteArmed.get(p.getUniqueId());
+                if (at == null || System.currentTimeMillis() - at > 10_000) {
+                    deleteArmed.put(p.getUniqueId(), System.currentTimeMillis());
+                    plugin.msg(p, "&c정말 " + mine.name + " 마을을 지울까요? 작업장 · 음식통 · 건물이 모두 사라져요. &f10초 안에 /마을 삭제 한 번 더");
+                    return true;
+                }
+                deleteArmed.remove(p.getUniqueId());
+                String n = mine.name;
+                vs().delete(mine);
+                plugin.msg(p, "&7" + n + " 마을을 지웠어요.");
+            }
+            default -> help(p);
+        }
+        return true;
+    }
+
+    private void help(Player p) {
+        plugin.msg(p, "&a마을 &7명령어");
+        plugin.msg(p, "&f/마을 생성 <이름> &7- 100x100 평지 마을 만들기");
+        plugin.msg(p, "&f/마을 &7- 관리 창 (주민 · 권한) &8| &f/마을 이동");
+        plugin.msg(p, "&f/마을 초대 <닉> &7· &f추방 <닉> &7· &f수락 &7· &f거절 &7· &f나가기");
+        plugin.msg(p, "&f/마을 스폰설정 &7· &f공개 &7· &f이름 <새이름> &7· &f정보 &7· &f삭제");
+        plugin.msg(p, "&f/마을목록 &7- 모든 마을 보기 · 방문");
+    }
+
+    private void admin(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("chplay.admin")) {
+            plugin.msg(sender, "&c권한이 없어요.");
+            return;
+        }
+        if (args.length < 2) {
+            plugin.msg(sender, "&7/마을관리 이동 <마을> · /마을관리 삭제 <마을>");
+            return;
+        }
+        Plot v = vs().byName(rest(args, 1));
+        if (v == null) {
+            plugin.msg(sender, "&c그런 마을이 없어요.");
+            return;
+        }
+        switch (args[0]) {
+            case "이동" -> {
+                if (sender instanceof Player p) vs().visit(p, v);
+            }
+            case "삭제" -> {
+                vs().delete(v);
+                plugin.msg(sender, v.name + " 마을을 지웠어요.");
+            }
+            default -> plugin.msg(sender, "&7/마을관리 이동 <마을> · /마을관리 삭제 <마을>");
+        }
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        List<String> out = new ArrayList<>();
+        switch (command.getName()) {
+            case "마을" -> {
+                if (args.length == 1) out.addAll(List.of("생성", "이동", "초대", "수락", "거절", "추방", "나가기", "스폰설정", "공개", "이름", "정보", "삭제"));
+                else if (args.length == 2 && (args[0].equals("초대") || args[0].equals("추방"))) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+            }
+            case "마을관리" -> {
+                if (args.length == 1) out.addAll(List.of("이동", "삭제"));
+                else if (args.length == 2) for (Plot v : vs().all()) out.add(v.name);
+            }
+            default -> {
+            }
+        }
+        String last = args.length == 0 ? "" : args[args.length - 1];
+        out.removeIf(s -> !s.startsWith(last));
+        return out;
+    }
+}

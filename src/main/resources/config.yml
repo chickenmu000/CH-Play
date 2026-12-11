@@ -37,3 +37,20 @@ pal-box:
   price: 1000
   price-multiplier: 2
   max-price: 100000
+
+# 마을 (/마을 생성): 하늘 월드에 마을마다 평지 섬을 만들어요
+village:
+  # 마을 월드 이름 (없으면 플러그인이 하늘 월드로 만들어요. Multiverse 로 만들 땐 -g CH-Play)
+  world: chplay_villages
+  # 마을 크기 (가로 x 세로)
+  size: 100
+  # 마을 사이 간격 (가운데 기준)
+  spacing: 1000
+  # 지면 높이 (지면은 못 부숴요)
+  ground-y: 64
+  # 지면에서 쌓을 수 있는 칸 수
+  height: 30
+  # 촌장 말고 주민 수
+  max-members: 10
+  # 지면 블록
+  top-block: GRASS_BLOCK

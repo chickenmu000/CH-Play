@@ -26,6 +26,35 @@ public final class Plot {
     public Location home;
     /** 바닥 높이: 이 높이 이하는 부술 수 없고, 바닥 + build-height 칸까지만 쌓아요 (null = 제한 없음) */
     public Integer floor;
+    /** 지면에서 쌓을 수 있는 칸 수 (null = config build-height) */
+    public Integer height;
+
+    // ---- 마을
+    public boolean village;
+    public String name = "";
+    /** 다른 사람이 /마을목록 에서 방문할 수 있는지 */
+    public boolean open = true;
+    public long created;
+    /** 주민별 권한 (없으면 전부) */
+    public final java.util.Map<UUID, java.util.EnumSet<Perm>> perms = new java.util.HashMap<>();
+    /** 방문자 권한 */
+    public java.util.EnumSet<Perm> visitor = java.util.EnumSet.noneOf(Perm.class);
+
+    /** 이 사람이 여기서 이 일을 할 수 있는지 */
+    public boolean can(UUID id, Perm perm) {
+        if (id == null || owner == null) return false;
+        if (id.equals(owner)) return true;
+        if (trusted.contains(id)) return perms.getOrDefault(id, Perm.all()).contains(perm);
+        return visitor.contains(perm);
+    }
+
+    public java.util.EnumSet<Perm> permsOf(UUID id) {
+        return perms.computeIfAbsent(id, k -> Perm.all());
+    }
+
+    public String title() {
+        return village && name != null && !name.isEmpty() ? name : label();
+    }
 
     public Plot(int id, String world, int x1, int z1, int x2, int z2, double price) {
         this.id = id;

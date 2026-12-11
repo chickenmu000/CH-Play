@@ -1,9 +1,9 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '1.9.1'
+version: '2.0.0'
 api-version: '1.21'
 author: chickenmu000
-description: 거주구역 (땅문서로 땅 구매) · 펠 · 생활 콘텐츠
+description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core]
 commands:
   거주구역:
@@ -34,6 +34,18 @@ commands:
     description: 기술 관리 (관리자)
     aliases: [techadmin]
     usage: /기술관리 [포인트|초기화|리로드]
+  마을:
+    description: 내 마을 (생성 · 초대 · 권한)
+    aliases: [village, town]
+    usage: /마을 [생성|이동|초대|수락|거절|추방|나가기|스폰설정|공개|이름|정보|삭제]
+  마을목록:
+    description: 모든 마을 보기 · 방문
+    aliases: [villages, towns]
+    usage: /마을목록
+  마을관리:
+    description: 마을 관리 (관리자)
+    aliases: [villageadmin]
+    usage: /마을관리 [이동|삭제] <마을>
 permissions:
   chplay.admin:
     description: 거주구역 관리
