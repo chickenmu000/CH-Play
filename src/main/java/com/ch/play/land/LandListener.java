@@ -29,6 +29,15 @@ public final class LandListener implements Listener {
     public static final class Selection {
         public String world;
         public Integer x1, z1, x2, z2;
+        public Integer y1, y2;
+
+        /** 찍은 두 블록 중 높은 쪽 = 땅 바닥 */
+        public Integer floor() {
+            if (y1 == null && y2 == null) return null;
+            if (y1 == null) return y2;
+            if (y2 == null) return y1;
+            return Math.max(y1, y2);
+        }
 
         public boolean complete() {
             return world != null && x1 != null && x2 != null;
@@ -79,6 +88,28 @@ public final class LandListener implements Listener {
         return !plugin.protectedWorld(l.getWorld());
     }
 
+    public int buildHeight() {
+        return Math.max(0, plugin.getConfig().getInt("build-height", 10));
+    }
+
+    /** 높이 제한에 걸리면 이유, 아니면 null. place = 놓기 (false = 부수기) */
+    public String heightDeny(Player p, Location l, boolean place) {
+        if (p.hasPermission("chplay.admin.bypass")) return null;
+        Plot plot = plots().at(l);
+        if (plot == null || plot.floor == null) return null;
+        int y = l.getBlockY();
+        if (y <= plot.floor) return place ? "&c바닥 아래에는 놓을 수 없어요." : "&c바닥은 부술 수 없어요.";
+        if (place && y > plot.floor + buildHeight()) return "&c바닥에서 " + buildHeight() + "칸 위까지만 쌓을 수 있어요.";
+        return null;
+    }
+
+    private boolean height(Player p, Location l, boolean place) {
+        String why = heightDeny(p, l, place);
+        if (why == null) return true;
+        p.sendActionBar(Text.c(why));
+        return false;
+    }
+
     private boolean protectedLoc(Location l) {
         return plots().at(l) != null || plugin.protectedWorld(l.getWorld());
     }
@@ -110,15 +141,17 @@ public final class LandListener implements Listener {
             if (e.getAction() == org.bukkit.event.block.Action.LEFT_CLICK_BLOCK) {
                 s.x1 = b.getX();
                 s.z1 = b.getZ();
-                plugin.msg(p, "첫 번째 모서리: &f" + b.getX() + ", " + b.getZ());
+                s.y1 = b.getY();
+                plugin.msg(p, "첫 번째 모서리: &f" + b.getX() + ", " + b.getZ() + " &7(높이 " + b.getY() + ")");
             } else if (e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) {
                 s.x2 = b.getX();
                 s.z2 = b.getZ();
-                plugin.msg(p, "두 번째 모서리: &f" + b.getX() + ", " + b.getZ());
+                s.y2 = b.getY();
+                plugin.msg(p, "두 번째 모서리: &f" + b.getX() + ", " + b.getZ() + " &7(높이 " + b.getY() + ")");
             }
             if (s.complete()) {
                 int sx = Math.abs(s.x1 - s.x2) + 1, sz = Math.abs(s.z1 - s.z2) + 1;
-                plugin.msg(p, "&7범위 " + sx + " x " + sz + " &8(/거주구역 생성 [가격] 또는 /거주구역 나누기 <칸크기>)");
+                plugin.msg(p, "&7범위 " + sx + " x " + sz + ", 바닥 높이 " + s.floor() + " &8(/거주구역 생성 [가격] 또는 /거주구역 나누기 <칸크기>)");
             }
             return;
         }
@@ -178,6 +211,8 @@ public final class LandListener implements Listener {
         if (!allowed(e.getPlayer(), e.getBlock().getLocation())) {
             e.setCancelled(true);
             deny(e.getPlayer(), e.getBlock().getLocation());
+        } else if (!height(e.getPlayer(), e.getBlock().getLocation(), false)) {
+            e.setCancelled(true);
         }
     }
 
@@ -186,17 +221,19 @@ public final class LandListener implements Listener {
         if (!allowed(e.getPlayer(), e.getBlock().getLocation())) {
             e.setCancelled(true);
             deny(e.getPlayer(), e.getBlock().getLocation());
+        } else if (!height(e.getPlayer(), e.getBlock().getLocation(), true)) {
+            e.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBucket(PlayerBucketEmptyEvent e) {
-        if (!allowed(e.getPlayer(), e.getBlock().getLocation())) e.setCancelled(true);
+        if (!allowed(e.getPlayer(), e.getBlock().getLocation()) || !height(e.getPlayer(), e.getBlock().getLocation(), true)) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBucket(PlayerBucketFillEvent e) {
-        if (!allowed(e.getPlayer(), e.getBlock().getLocation())) e.setCancelled(true);
+        if (!allowed(e.getPlayer(), e.getBlock().getLocation()) || !height(e.getPlayer(), e.getBlock().getLocation(), false)) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -259,8 +296,14 @@ public final class LandListener implements Listener {
     public void onPiston(BlockPistonExtendEvent e) {
         Plot base = plots().at(e.getBlock().getLocation());
         for (Block b : e.getBlocks()) {
-            Plot to = plots().at(b.getRelative(e.getDirection()).getLocation());
+            Block dest = b.getRelative(e.getDirection());
+            Plot to = plots().at(dest.getLocation());
             if (to != null && to != base) {
+                e.setCancelled(true);
+                return;
+            }
+            if (to != null && to.floor != null && (dest.getY() <= to.floor || dest.getY() > to.floor + buildHeight()
+                    || b.getY() <= to.floor)) {
                 e.setCancelled(true);
                 return;
             }

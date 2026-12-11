@@ -70,6 +70,7 @@ public final class LandCommands implements TabExecutor {
                 }
                 double price = args.length >= 2 ? Double.parseDouble(args[1].replace(",", "")) : 0;
                 Plot plot = plugin.plots().create(s.world, s.x1, s.z1, s.x2, s.z2, price);
+                plot.floor = s.floor();
                 plugin.plots().save();
                 plugin.msg(p, "&a땅 " + plot.label() + " 을(를) 만들었어요. &7(" + plot.sizeX() + "x" + plot.sizeZ()
                         + (price > 0 ? ", " + Text.money(price) + " 골드" : "") + ")");
@@ -93,7 +94,7 @@ public final class LandCommands implements TabExecutor {
                             skipped++;
                             continue;
                         }
-                        plugin.plots().create(s.world, x, z, x + size - 1, z + size - 1, price);
+                        plugin.plots().create(s.world, x, z, x + size - 1, z + size - 1, price).floor = s.floor();
                         made++;
                     }
                 }
@@ -147,6 +148,21 @@ public final class LandCommands implements TabExecutor {
                 plugin.deed().setTemplate(hand);
                 plugin.msg(p, "&a땅문서 모양을 바꿨어요. 앞으로 주는 땅문서부터 적용돼요.");
             }
+            case "바닥" -> {
+                // /거주구역 바닥 [높이|-] [번호]  (높이를 안 쓰면 발밑 블록 높이)
+                Plot plot = target(sender, args, 2);
+                if (plot == null) return;
+                if (args.length >= 2 && args[1].equals("-")) plot.floor = null;
+                else if (args.length >= 2) plot.floor = Integer.parseInt(args[1]);
+                else if (p != null) plot.floor = p.getLocation().getBlockY() - 1;
+                else {
+                    plugin.msg(sender, "&7/거주구역 바닥 <높이|-> [번호]");
+                    return;
+                }
+                plugin.plots().save();
+                plugin.msg(sender, "땅 " + plot.label() + " 바닥: " + (plot.floor == null ? "제한 없음"
+                        : plot.floor + " &7(부수기 " + (plot.floor + 1) + "부터, 쌓기 " + (plot.floor + plugin.land().buildHeight()) + "까지)"));
+            }
             case "정보" -> {
                 if (p == null) return;
                 Plot plot = plugin.plots().at(p.getLocation());
@@ -158,7 +174,7 @@ public final class LandCommands implements TabExecutor {
                 plugin.plots().load();
                 plugin.msg(sender, "다시 불러왔어요.");
             }
-            default -> plugin.msg(sender, "&7/거주구역 [관리|도구|생성|나누기|삭제|초기화|가격|땅문서|땅문서모양|정보|리로드]");
+            default -> plugin.msg(sender, "&7/거주구역 [관리|도구|생성|나누기|바닥|삭제|초기화|가격|땅문서|땅문서모양|정보|리로드]");
         }
     }
 
@@ -179,6 +195,8 @@ public final class LandCommands implements TabExecutor {
                 + plot.minX + "," + plot.minZ + " ~ " + plot.maxX + "," + plot.maxZ + ")");
         plugin.msg(p, "&7주인: &f" + (plot.owned() ? plot.ownerName : "없음 (땅문서로 구매)")
                 + (plot.price > 0 ? "  &7가격: &6" + Text.money(plot.price) + " 골드" : ""));
+        plugin.msg(p, "&7높이: &f" + (plot.floor == null ? "제한 없음"
+                : "바닥 " + plot.floor + " (부술 수 없음) ~ " + (plot.floor + plugin.land().buildHeight()) + " 까지 쌓기"));
         if (!plot.trusted.isEmpty()) {
             List<String> names = new ArrayList<>();
             for (UUID u : plot.trusted) {
@@ -289,7 +307,7 @@ public final class LandCommands implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (command.getName().equals("거주구역")) {
-            if (args.length == 1) out.addAll(List.of("관리", "도구", "생성", "나누기", "삭제", "초기화", "가격", "땅문서", "땅문서모양", "정보", "리로드"));
+            if (args.length == 1) out.addAll(List.of("관리", "도구", "생성", "나누기", "삭제", "초기화", "가격", "땅문서", "땅문서모양", "바닥", "정보", "리로드"));
             else if (args.length == 3 && args[0].equals("땅문서")) Bukkit.getOnlinePlayers().forEach(pl -> out.add(pl.getName()));
         } else {
             if (args.length == 1) out.addAll(List.of("이동", "집설정", "초대", "추방", "포기"));

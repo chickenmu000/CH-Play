@@ -24,6 +24,8 @@ public final class Plot {
     public final Set<UUID> trusted = new LinkedHashSet<>();
     /** 주인이 정한 집 위치 (없으면 가운데 땅 위) */
     public Location home;
+    /** 바닥 높이: 이 높이 이하는 부술 수 없고, 바닥 + build-height 칸까지만 쌓아요 (null = 제한 없음) */
+    public Integer floor;
 
     public Plot(int id, String world, int x1, int z1, int x2, int z2, double price) {
         this.id = id;

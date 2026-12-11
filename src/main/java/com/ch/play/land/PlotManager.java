@@ -115,6 +115,7 @@ public final class PlotManager {
                     }
                 }
                 p.home = s.getLocation("home");
+                if (s.isInt("floor")) p.floor = s.getInt("floor");
                 plots.put(id, p);
                 nextId = Math.max(nextId, id + 1);
             }
@@ -139,6 +140,7 @@ public final class PlotManager {
             for (UUID u : p.trusted) tr.add(u.toString());
             y.set(b + "trusted", tr);
             if (p.home != null) y.set(b + "home", p.home);
+            if (p.floor != null) y.set(b + "floor", p.floor);
         }
         try {
             plugin.getDataFolder().mkdirs();
