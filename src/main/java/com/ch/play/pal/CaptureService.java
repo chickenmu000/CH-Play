@@ -37,7 +37,6 @@ public final class CaptureService {
     public CaptureService(CHPlay plugin) {
         this.plugin = plugin;
         Bukkit.getScheduler().runTaskTimer(plugin, this::sendWildLists, 40L, 40L);
-        Bukkit.getScheduler().runTaskTimer(plugin, this::actionBarHints, 20L, 10L);
     }
 
     private PalRegistry reg() { return plugin.pals(); }
@@ -116,21 +115,11 @@ public final class CaptureService {
         ball.setItem(reg().sphereItem(sphere, 1));
         flying.put(ball.getUniqueId(), new Flying(p.getUniqueId(), sphere.id, target.getUniqueId()));
         p.playSound(p.getLocation(), Sound.ENTITY_SNOWBALL_THROW, 0.6f, 0.8f);
-        // 3초 안에 안 맞으면 돌려주기
+        // 3초 안에 안 맞으면 사라져요 (돌려받지 않아요)
         UUID ballId = ball.getUniqueId();
-        String sphereId = sphere.id;
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (flying.remove(ballId) != null) {
-                ball.remove();
-                giveBack(p, sphereId);
-            }
+            if (flying.remove(ballId) != null) ball.remove();
         }, 60L);
-    }
-
-    private void giveBack(Player p, String sphereId) {
-        PalRegistry.Sphere s = reg().spheres().get(sphereId);
-        if (s == null || !p.isOnline()) return;
-        p.getInventory().addItem(reg().sphereItem(s, 1)).values().forEach(i -> p.getWorld().dropItemNaturally(p.getLocation(), i));
     }
 
     /** 스피어가 뭔가에 맞았을 때 (PalListener 가 불러요). true = 우리 스피어 */
@@ -143,8 +132,7 @@ public final class CaptureService {
         PalRegistry.Sphere sphere = reg().spheres().get(f.sphere());
         PalType t = hit == null ? null : wildType(hit);
         if (t == null || !(hit instanceof LivingEntity le)) {
-            p.sendActionBar(Text.c("&7빗나갔어요. 스피어를 돌려받았어요."));
-            giveBack(p, f.sphere());
+            p.sendActionBar(Text.c("&7빗나갔어요."));
             return true;
         }
         shake(p, le, t, sphere);
@@ -249,19 +237,6 @@ public final class CaptureService {
         }
     }
 
-    /** 모드 없는 사람: 스피어를 들고 펠을 보면 액션바에 확률 */
-    private void actionBarHints() {
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            if (Net.modded(p)) continue;
-            PalRegistry.Sphere s = reg().sphereOf(p.getInventory().getItemInMainHand());
-            if (s == null) continue;
-            LivingEntity le = lookingAt(p);
-            if (le == null) continue;
-            PalType t = wildType(le);
-            p.sendActionBar(Text.c("&f" + Text.plainName(t.name) + " &7포획 확률 &e" + Text.money(Math.round(chance(t, le, s) * 10) / 10.0) + "% &8(우클릭: 던지기)"));
-        }
-    }
-
     /** 클라 -> 서버: cap_aim|id  /  cap_throw|id */
     public void onMessage(Player p, String msg) {
         String[] a = msg.split("\\|");
@@ -280,11 +255,39 @@ public final class CaptureService {
                 Net.send(p, "cap_chance|" + id + "|-1|");
             } else {
                 Net.send(p, "cap_chance|" + id + "|" + Text.money(Math.round(chance(t, le, s) * 10) / 10.0) + "|"
-                        + Text.plainName(t.name).replace('|', ' ') + "|" + (s == null ? 0 : 1));
+                        + Text.plainName(t.name).replace('|', ' ') + "|" + (s == null ? 0 : 1) + "|" + iconSpec(t));
             }
         } else if (a[0].equals("cap_throw") && le != null) {
             throwAt(p, le);
         }
+    }
+
+    /** 클라 모드 아이콘: 아이템ID#아이템모델#커스텀모델숫자#문자열 */
+    public static String iconSpec(PalType t) {
+        ItemStack it = t.icon;
+        if (it == null) return "";
+        StringBuilder sb = new StringBuilder(it.getType().getKey().toString());
+        String model = "", floats = "", strings = "";
+        if (it.hasItemMeta()) {
+            org.bukkit.inventory.meta.ItemMeta meta = it.getItemMeta();
+            try {
+                if (meta.hasItemModel() && meta.getItemModel() != null) model = meta.getItemModel().toString();
+            } catch (Throwable ignored) {
+            }
+            try {
+                if (meta.hasCustomModelData()) {
+                    var cmd = meta.getCustomModelDataComponent();
+                    StringJoiner f = new StringJoiner(",");
+                    for (Float x : cmd.getFloats()) f.add(String.valueOf(x));
+                    floats = f.toString();
+                    StringJoiner st = new StringJoiner(",");
+                    for (String x : cmd.getStrings()) st.add(x.replaceAll("[#,|]", ""));
+                    strings = st.toString();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return sb.append('#').append(model).append('#').append(floats).append('#').append(strings).toString();
     }
 
     public void forget(UUID player) {

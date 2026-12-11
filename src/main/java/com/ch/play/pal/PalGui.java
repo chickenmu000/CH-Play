@@ -157,7 +157,7 @@ public final class PalGui implements InventoryHolder {
         if (pals.isEmpty()) {
             inventory.setItem(22, Text.item(Material.SNOWBALL, "&7잡은 펠이 없어요", List.of(
                     "&7야생 펠을 보고 &fQ 꾹&7 → 확률 보기",
-                    "&fQ 한 번 더&7 → 스피어 던지기 &8(모드 없으면 스피어 들고 우클릭)",
+                    "&fQ 한 번 더&7 → 스피어 던지기, &f우클릭&7 → 취소",
                     "&7체력이 적을수록 잘 잡혀요.")));
         }
         if (pageNo > 0) set(48, Text.item(Material.ARROW, "&7◀ 이전 쪽", List.of()), (p, c) -> { pageNo--; render(); });
@@ -282,10 +282,21 @@ public final class PalGui implements InventoryHolder {
         }
 
         ItemStack ic = icon(t);
-        set(40, named(ic, "&e펠 상자 아이콘", List.of("&7아이템을 커서에 들고 클릭하면 바뀌어요.")), (p, c) -> {
+        set(40, named(ic, "&e펠 아이콘 &7(" + (t.icon == null ? "없음" : "설정됨") + ")", List.of(
+                "&7펠 상자 · 포획 확률 창에 보여요.", "",
+                "&e아이템을 커서에 들고 클릭: 그 아이템으로",
+                "&e그냥 클릭: 손에 든 아이템으로",
+                "&c쉬프트+우클릭: 아이콘 없애기")), (p, c) -> {
+            if (c == ClickType.SHIFT_RIGHT) {
+                t.icon = null;
+                plugin.pals().saveTypes();
+                render();
+                return;
+            }
             ItemStack cursor = p.getItemOnCursor();
+            if (cursor == null || cursor.getType().isAir()) cursor = p.getInventory().getItemInMainHand();
             if (cursor == null || cursor.getType().isAir()) {
-                plugin.msg(p, "&c아이콘으로 쓸 아이템을 커서에 들고 클릭하세요.");
+                plugin.msg(p, "&c아이콘으로 쓸 아이템을 손에 들거나 커서에 들고 클릭하세요.");
                 return;
             }
             ItemStack copy = cursor.clone();

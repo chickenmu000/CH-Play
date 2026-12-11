@@ -4,7 +4,6 @@ import com.ch.play.CHPlay;
 import com.ch.play.Net;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -47,20 +46,14 @@ public final class PalListener implements Listener, PluginMessageListener {
         }
     }
 
-    /** 스피어를 들고 우클릭: 바라보는 펠에게 던지기 (모드 없어도 돼요) */
+    /** 스피어 우클릭은 아무 일도 없어요 (던지기는 Q 로) */
     @EventHandler(priority = EventPriority.LOW)
     public void onInteract(PlayerInteractEvent e) {
-        if (e.getHand() != EquipmentSlot.HAND) return;
-        if (plugin.pals().sphereOf(e.getItem()) == null) return;
-        if (!e.getAction().isRightClick()) return;
+        if (plugin.pals().sphereOf(e.getItem()) == null || !e.getAction().isRightClick()) return;
         e.setCancelled(true);
-        Player p = e.getPlayer();
-        LivingEntity target = plugin.capture().lookingAt(p);
-        if (target == null) {
-            p.sendActionBar(com.ch.play.Text.c("&7잡을 펠을 바라보고 던지세요."));
-            return;
+        if (e.getHand() == EquipmentSlot.HAND) {
+            e.getPlayer().sendActionBar(com.ch.play.Text.c("&7펠을 보고 &fQ 꾹&7 → 확률, &fQ 한 번 더&7 → 던지기"));
         }
-        plugin.capture().throwAt(p, target);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
