@@ -54,3 +54,5 @@ village:
   max-members: 10
   # 지면 블록
   top-block: GRASS_BLOCK
+  # 마을 월드에 오면 서바이벌, 다른 월드로 가면 어드벤처 (관리자의 크리에이티브 · 관전은 그대로)
+  auto-gamemode: true
