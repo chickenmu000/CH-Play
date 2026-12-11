@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '1.9.0'
+version: '1.9.1'
 api-version: '1.21'
 author: chickenmu000
 description: 거주구역 (땅문서로 땅 구매) · 펠 · 생활 콘텐츠
@@ -9,7 +9,7 @@ commands:
   거주구역:
     description: 거주구역 관리 (관리자)
     aliases: [residence, landadmin]
-    usage: /거주구역 [관리|도구|생성|나누기|바닥|월드복사|삭제|초기화|가격|땅문서|땅문서모양|정보|리로드]
+    usage: /거주구역 [관리|도구|생성|여기|나누기|바닥|월드복사|삭제|초기화|가격|땅문서|땅문서모양|정보|리로드]
   땅:
     description: 내 땅
     aliases: [land, plot]

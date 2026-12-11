@@ -148,6 +148,25 @@ public final class LandCommands implements TabExecutor {
                 plugin.deed().setTemplate(hand);
                 plugin.msg(p, "&a땅문서 모양을 바꿨어요. 앞으로 주는 땅문서부터 적용돼요.");
             }
+            case "여기" -> {
+                // /거주구역 여기 [크기] [가격] : 서 있는 곳을 가운데로 크기x크기 땅 (바닥 = 발밑 블록)
+                if (p == null) return;
+                int size = args.length >= 2 ? Math.max(3, Integer.parseInt(args[1])) : 64;
+                double price = args.length >= 3 ? Double.parseDouble(args[2].replace(",", "")) : 0;
+                int bx = p.getLocation().getBlockX(), bz = p.getLocation().getBlockZ();
+                int x1 = bx - size / 2, z1 = bz - size / 2;
+                int x2 = x1 + size - 1, z2 = z1 + size - 1;
+                String w = p.getWorld().getName();
+                if (plugin.plots().overlaps(w, x1, z1, x2, z2)) {
+                    plugin.msg(p, "&c다른 땅과 겹쳐요. 조금 옮겨서 다시 해 주세요.");
+                    return;
+                }
+                Plot plot = plugin.plots().create(w, x1, z1, x2, z2, price);
+                plot.floor = p.getLocation().getBlockY() - 1;
+                plugin.plots().save();
+                plugin.msg(p, "&a땅 " + plot.label() + " 을(를) 만들었어요. &7(" + size + "x" + size + ", 가운데 " + bx + "," + bz
+                        + ", 바닥 " + plot.floor + (price > 0 ? ", " + Text.money(price) + " 골드" : "") + ")");
+            }
             case "바닥" -> {
                 // /거주구역 바닥 [높이|-] [번호]  (높이를 안 쓰면 발밑 블록 높이)
                 Plot plot = target(sender, args, 2);
@@ -187,7 +206,7 @@ public final class LandCommands implements TabExecutor {
                 plugin.plots().load();
                 plugin.msg(sender, "다시 불러왔어요.");
             }
-            default -> plugin.msg(sender, "&7/거주구역 [관리|도구|생성|나누기|바닥|삭제|초기화|가격|땅문서|땅문서모양|정보|리로드]");
+            default -> plugin.msg(sender, "&7/거주구역 [관리|도구|생성|여기|나누기|바닥|삭제|초기화|가격|땅문서|땅문서모양|정보|리로드]");
         }
     }
 
@@ -320,7 +339,7 @@ public final class LandCommands implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (command.getName().equals("거주구역")) {
-            if (args.length == 1) out.addAll(List.of("관리", "도구", "생성", "나누기", "삭제", "초기화", "가격", "땅문서", "땅문서모양", "바닥", "월드복사", "정보", "리로드"));
+            if (args.length == 1) out.addAll(List.of("관리", "도구", "생성", "나누기", "삭제", "초기화", "가격", "땅문서", "땅문서모양", "여기", "바닥", "월드복사", "정보", "리로드"));
             else if (args.length == 3 && args[0].equals("땅문서")) Bukkit.getOnlinePlayers().forEach(pl -> out.add(pl.getName()));
         } else {
             if (args.length == 1) out.addAll(List.of("이동", "집설정", "초대", "추방", "포기"));
