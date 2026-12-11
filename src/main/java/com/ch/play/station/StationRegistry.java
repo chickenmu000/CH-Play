@@ -78,6 +78,7 @@ public final class StationRegistry {
             t.slots = Math.max(1, Math.min(3, s.getInt("slots", 1)));
             t.level = Math.max(1, Math.min(10, s.getInt("level", 1)));
             t.seconds = Math.max(1, s.getInt("seconds", 60));
+            t.model = s.getString("model", "");
             ConfigurationSection ps = s.getConfigurationSection("products");
             if (ps != null) {
                 for (String k : ps.getKeys(false)) {
@@ -107,6 +108,7 @@ public final class StationRegistry {
             s.set("slots", t.slots);
             s.set("level", t.level);
             s.set("seconds", t.seconds);
+            if (t.hasModel()) s.set("model", t.model);
             int i = 0;
             for (StationType.Product p : t.products) {
                 s.set("products." + i + ".item", p.item);

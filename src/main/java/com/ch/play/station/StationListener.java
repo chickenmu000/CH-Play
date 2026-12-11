@@ -58,12 +58,48 @@ public final class StationListener implements Listener {
         StationType t = plugin.stationTypes().typeOf(e.getItemInHand());
         if (t == null) return;
         Block b = e.getBlockPlaced();
-        if (b.getType() != t.block) b.setType(t.block);
+        if (b.getType() != t.placed()) b.setType(t.placed());
         svc().place(t, b, e.getPlayer());
         plugin.msg(e.getPlayer(), "&a" + Text.plainName(t.name) + " 을(를) 설치했어요. &7우클릭해서 펠을 배치하세요.");
     }
 
     // ------------------------------------------------------------------ 우클릭
+
+    /** 웅크리고 좌클릭 = 회수 (모델 작업장은 방벽이라 그냥 못 부숴요) */
+    private void dismantle(Player p, Station st) {
+        Block b = p.getWorld().getBlockAt(st.x, st.y, st.z);
+        if (!member(p, b) || !plugin.land().allowed(p, b.getLocation())) {
+            p.sendActionBar(Text.c("&c작업장을 회수할 권한이 없어요."));
+            return;
+        }
+        StationType t = plugin.stationTypes().type(st.typeId);
+        if (t == null || b.getType() == t.placed() || b.getType() == t.block) b.setType(org.bukkit.Material.AIR);
+        svc().remove(st, true);
+        plugin.msg(p, "&7작업장을 회수했어요. 배치된 펠은 펠 보관함으로 돌아갔어요.");
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onLeftClick(PlayerInteractEvent e) {
+        if (e.getAction() != org.bukkit.event.block.Action.LEFT_CLICK_BLOCK || e.getClickedBlock() == null) return;
+        Station st = svc().at(e.getClickedBlock());
+        if (st == null) return;
+        StationType t = plugin.stationTypes().type(st.typeId);
+        if (t == null || !t.hasModel()) return; // 블록 작업장은 그냥 부수면 돼요
+        e.setCancelled(true);
+        if (e.getPlayer().isSneaking()) dismantle(e.getPlayer(), st);
+        else e.getPlayer().sendActionBar(Text.c("&7웅크리고 좌클릭하면 작업장을 회수해요."));
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onModelHit(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        Station st = svc().modelStation(e.getEntity());
+        if (st == null) return;
+        e.setCancelled(true);
+        if (e.getDamager() instanceof Player p) {
+            if (p.isSneaking()) dismantle(p, st);
+            else p.sendActionBar(Text.c("&7웅크리고 좌클릭하면 작업장을 회수해요."));
+        }
+    }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent e) {
@@ -138,6 +174,18 @@ public final class StationListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOW)
     public void onTouch(PlayerInteractEntityEvent e) {
+        Station st = svc().modelStation(e.getRightClicked());
+        if (st != null) {
+            e.setCancelled(true);
+            if (e.getHand() != EquipmentSlot.HAND) return;
+            Player p = e.getPlayer();
+            if (!member(p, p.getWorld().getBlockAt(st.x, st.y, st.z))) {
+                p.sendActionBar(Text.c("&c작업장을 쓸 권한이 없어요."));
+                return;
+            }
+            new StationGui(plugin, st, p, StationGui.Page.MAIN).open(p);
+            return;
+        }
         if (svc().isWorker(e.getRightClicked())) e.setCancelled(true);
     }
 }

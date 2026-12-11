@@ -39,6 +39,17 @@ public final class StationType {
     public int level = 1;
     public int seconds = 60;
     public final List<Product> products = new ArrayList<>();
+    /** 모양: MythicMobs 몹 이름 (ModelEngine 모델). 있으면 블록 대신 이 모델이 보이고, 자리엔 보이지 않는 방벽 */
+    public String model = "";
+
+    public boolean hasModel() {
+        return model != null && !model.isEmpty();
+    }
+
+    /** 실제로 놓이는 블록 */
+    public Material placed() {
+        return hasModel() ? Material.BARRIER : block;
+    }
 
     public StationType(String id) {
         this.id = id;

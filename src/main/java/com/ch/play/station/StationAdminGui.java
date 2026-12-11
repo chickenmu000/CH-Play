@@ -202,6 +202,24 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
         set(16, Text.item(Material.CLOCK, "&e생산 시간 &f" + t.seconds() + "초", List.of("&7속도 ×1 기준 한 번 생산하는 시간", "", "&e클릭: 입력")), (p, c) ->
                 ask(p, "&f생산 시간(초)을 입력하세요.", text -> t.seconds = Math.max(1, Integer.parseInt(text.replace("초", "").trim()))));
 
+        set(20, Text.item(Material.ARMOR_STAND, "&e모양 (모델) " + (t.hasModel() ? "&f" + t.model : "&8없음"), List.of(
+                "&7MythicMobs 몹 이름 (ModelEngine 모델)을 넣으면",
+                "&7나무 블록 대신 그 모델이 보여요.",
+                "&8(자리에는 보이지 않는 방벽이 놓여요)",
+                "&7모델 작업장: 우클릭 열기, 웅크리고 좌클릭 회수",
+                "", "&e클릭: 입력 (- = 없애기)")), (p, c) ->
+                ask(p, "&fMythicMobs 몹 이름을 입력하세요. &7(- = 없애기)", text -> {
+                    String m = text.trim();
+                    if (m.equals("-")) {
+                        t.model = "";
+                        return;
+                    }
+                    if (com.ch.play.Mythic.available() && !com.ch.play.Mythic.exists(m)) {
+                        plugin.msg(p, "&cMythicMobs 에 그런 몹이 없어요: " + m);
+                        return;
+                    }
+                    t.model = m;
+                }));
         if (t.work == WorkType.CRAFT) {
             inventory.setItem(22, Text.item(Material.WRITABLE_BOOK, "&f제작대예요", List.of(
                     "&7만들 수 있는 것은 &e제작 레시피&7에서 정해요.",

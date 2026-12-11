@@ -40,6 +40,7 @@ public final class StationService {
     private final CHPlay plugin;
     private final Map<String, Station> stations = new LinkedHashMap<>();
     private final NamespacedKey workerKey;
+    private final NamespacedKey modelKey;
     private BukkitTask task;
     private int saveTimer;
     private boolean dirty;
@@ -47,6 +48,7 @@ public final class StationService {
     public StationService(CHPlay plugin) {
         this.plugin = plugin;
         this.workerKey = new NamespacedKey(plugin, "worker");
+        this.modelKey = new NamespacedKey(plugin, "station_model");
     }
 
     public Collection<Station> all() { return stations.values(); }
@@ -55,7 +57,15 @@ public final class StationService {
 
     /** 작업장 펠 몹 · 글씨인지 (야생 펠로 치지 않아요) */
     public boolean isWorker(Entity e) {
-        return e != null && e.getPersistentDataContainer().has(workerKey, PersistentDataType.BYTE);
+        return e != null && (e.getPersistentDataContainer().has(workerKey, PersistentDataType.BYTE)
+                || e.getPersistentDataContainer().has(modelKey, PersistentDataType.STRING));
+    }
+
+    /** 작업장 모델 몹이면 그 작업장 */
+    public Station modelStation(Entity e) {
+        if (e == null) return null;
+        String k = e.getPersistentDataContainer().get(modelKey, PersistentDataType.STRING);
+        return k == null ? null : stations.get(k);
     }
 
     private StationRegistry reg() { return plugin.stationTypes(); }
@@ -87,6 +97,7 @@ public final class StationService {
     /** 작업장을 없애요. 펠은 주인 상자로 돌아가고, drop 이면 작업장 아이템 · 보관함을 떨어뜨려요. */
     public void remove(Station st, boolean drop) {
         despawn(st);
+        removeModel(st);
         for (Station.Worker w : new ArrayList<>(st.workers)) release(w, st.hunger(w.pal()));
         st.workers.clear();
         st.hunger.clear();
@@ -313,7 +324,10 @@ public final class StationService {
     public void stop() {
         if (task != null) task.cancel();
         task = null;
-        for (Station st : stations.values()) despawn(st);
+        for (Station st : stations.values()) {
+            despawn(st);
+            removeModel(st);
+        }
     }
 
     private void tick() {
@@ -373,6 +387,8 @@ public final class StationService {
             }
             if (st.active) show(st, t, w);
             else despawn(st);
+            if (loaded && t != null && t.hasModel()) showModel(st, t, w);
+            else removeModel(st);
         }
         for (Station st : dead) {
             plugin.getLogger().info("땅이 없어져서 작업장을 치웠어요: " + st.key);
@@ -380,7 +396,7 @@ public final class StationService {
             if (w != null) {
                 Block b = w.getBlockAt(st.x, st.y, st.z);
                 StationType t = reg().type(st.typeId);
-                if (t != null && b.getType() == t.block) b.setType(org.bukkit.Material.AIR);
+                if (t != null && (b.getType() == t.block || b.getType() == t.placed())) b.setType(org.bukkit.Material.AIR);
             }
             remove(st, true);
         }
@@ -495,6 +511,32 @@ public final class StationService {
         }
         if (out.isEmpty()) out.add(new Location(w, st.x + 0.5, st.y + 1, st.z + 0.5));
         return out;
+    }
+
+    /** 작업장 모양 모델 (청크가 불러와져 있는 동안) */
+    private void showModel(Station st, StationType t, World w) {
+        if (st.model != null && st.model.isValid()) return;
+        if (!Mythic.available()) return;
+        Location at = new Location(w, st.x + 0.5, st.y, st.z + 0.5);
+        Entity m = Mythic.spawn(t.model, at);
+        if (m == null) return;
+        m.setPersistent(false);
+        m.getPersistentDataContainer().set(modelKey, PersistentDataType.STRING, st.key);
+        // 무적으로 두면 좌클릭(회수)이 안 들어와서, 피해는 이벤트에서 막아요
+        m.setSilent(true);
+        m.setGravity(false);
+        if (m instanceof LivingEntity le) {
+            le.setAI(false);
+            le.setRemoveWhenFarAway(false);
+            le.setCollidable(false);
+        }
+        m.teleport(at);
+        st.model = m;
+    }
+
+    private void removeModel(Station st) {
+        if (st.model != null && st.model.isValid()) st.model.remove();
+        st.model = null;
     }
 
     private void despawn(Station st) {

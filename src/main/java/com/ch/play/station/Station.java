@@ -38,6 +38,7 @@ public final class Station {
     boolean active;
     double rate;
     TextDisplay display;
+    Entity model;
     final Map<UUID, Entity> mobs = new HashMap<>();
 
     public Station(String typeId, String world, int x, int y, int z, UUID owner) {
