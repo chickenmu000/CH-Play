@@ -28,7 +28,10 @@ public final class PalCommands implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (command.getName().equals("펠")) {
-            if (sender instanceof Player p) new PalGui(plugin, PalGui.Page.BOX, p, null).open(p);
+            if (sender instanceof Player p) {
+                if (args.length > 0 && args[0].equals("창")) new PalGui(plugin, PalGui.Page.BOX, p, null).open(p);
+                else plugin.palBox().open(p);
+            }
             return true;
         }
         if (!sender.hasPermission("chplay.admin")) {

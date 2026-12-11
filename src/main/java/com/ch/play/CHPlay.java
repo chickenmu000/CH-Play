@@ -33,6 +33,7 @@ public final class CHPlay extends JavaPlugin {
     private PalStorage palStorage;
     private CaptureService capture;
     private PalListener palListener;
+    private PalBoxNet palBox;
     private String channel;
     private StationRegistry stationTypes;
     private StationService stations;
@@ -63,6 +64,7 @@ public final class CHPlay extends JavaPlugin {
         pals.load();
         palStorage = new PalStorage(this);
         capture = new CaptureService(this);
+        palBox = new PalBoxNet(this);
         palListener = new PalListener(this);
         getServer().getPluginManager().registerEvents(palListener, this);
         channel = Net.channel();
@@ -162,6 +164,7 @@ public final class CHPlay extends JavaPlugin {
     public PalStorage palStorage() { return palStorage; }
     public CaptureService capture() { return capture; }
     public PalListener palListener() { return palListener; }
+    public PalBoxNet palBox() { return palBox; }
     public StationRegistry stationTypes() { return stationTypes; }
     public StationService stations() { return stations; }
     public RecipeRegistry recipes() { return recipes; }
