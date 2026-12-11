@@ -40,6 +40,7 @@ public final class PalStorage {
                 OwnedPal p = new OwnedPal(UUID.fromString(k), s.getString("type", ""), s.getLong("caught", 0));
                 p.nick = s.getString("nick", "");
                 p.station = s.getString("station", "");
+                p.hunger = s.getDouble("hunger", 100);
                 out.add(p);
             } catch (IllegalArgumentException ignored) {
             }
@@ -57,6 +58,7 @@ public final class PalStorage {
             y.set(b + "nick", p.nick);
             y.set(b + "caught", p.caughtAt);
             if (p.station != null && !p.station.isEmpty()) y.set(b + "station", p.station);
+            y.set(b + "hunger", Math.round(p.hunger * 100) / 100.0);
         }
         try {
             file(player).getParentFile().mkdirs();

@@ -24,9 +24,17 @@ public final class Station {
     public final List<Worker> workers = new ArrayList<>();
     public double progress;
     public final ItemStack[] storage = new ItemStack[StationService.STORAGE];
+    /** 펠별 배고픔 (100 = 배부름) */
+    public final Map<UUID, Double> hunger = new HashMap<>();
+    /** 제작대: 고른 레시피 · 재료 9칸 */
+    public String recipe = "";
+    public final ItemStack[] input = new ItemStack[StationService.INPUT];
 
     // 저장 안 하는 것
     boolean full;
+    /** 제작대: 재료 부족 · 레시피 없음 */
+    String blocked;
+    boolean hungry;
     boolean active;
     double rate;
     TextDisplay display;
@@ -59,7 +67,10 @@ public final class Station {
         return w == null ? null : new Location(w, x + 0.5, y + 0.5, z + 0.5);
     }
 
+    public double hunger(UUID pal) { return hunger.getOrDefault(pal, 100.0); }
     public boolean full() { return full; }
+    public String blocked() { return blocked; }
+    public boolean hungry() { return hungry; }
     public boolean active() { return active; }
     public double rate() { return rate; }
 }

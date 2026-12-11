@@ -43,6 +43,14 @@ public final class GuiListener implements Listener {
             int raw = e.getRawSlot();
             if (raw >= e.getView().getTopInventory().getSize()) {
                 if (e.isShiftClick() || e.getClick() == org.bukkit.event.inventory.ClickType.DOUBLE_CLICK) e.setCancelled(true);
+                if (e.isShiftClick() && e.getWhoClicked() instanceof Player sp) {
+                    org.bukkit.inventory.ItemStack cur = e.getCurrentItem();
+                    if (cur != null && !cur.getType().isAir()) {
+                        org.bukkit.inventory.ItemStack rest = menu.shiftIn(sp, cur.clone());
+                        if (rest == null) e.setCurrentItem(null);
+                        else if (rest.getAmount() != cur.getAmount()) e.setCurrentItem(rest);
+                    }
+                }
                 return;
             }
             e.setCancelled(true);

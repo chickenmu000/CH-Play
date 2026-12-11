@@ -34,6 +34,8 @@ public final class CHPlay extends JavaPlugin {
     private String channel;
     private StationRegistry stationTypes;
     private StationService stations;
+    private RecipeRegistry recipes;
+    private FoodService food;
 
     public static CHPlay get() { return instance; }
 
@@ -71,6 +73,11 @@ public final class CHPlay extends JavaPlugin {
         // 3단계 작업장
         stationTypes = new StationRegistry(this);
         stationTypes.load();
+        recipes = new RecipeRegistry(this);
+        recipes.load();
+        food = new FoodService(this);
+        food.load();
+        getServer().getPluginManager().registerEvents(new FoodListener(this), this);
         stations = new StationService(this);
         stations.load();
         getServer().getPluginManager().registerEvents(new StationListener(this), this);
@@ -109,6 +116,10 @@ public final class CHPlay extends JavaPlugin {
             stations.stop();
             stations.save();
         }
+        if (food != null) {
+            for (FoodBox b : food.all()) for (var v : new java.util.ArrayList<>(b.getInventory().getViewers())) v.closeInventory();
+            food.save();
+        }
         if (plots != null) plots.save();
         if (palStorage != null) palStorage.saveAll();
         if (channel != null) getServer().getMessenger().unregisterIncomingPluginChannel(this, channel);
@@ -126,6 +137,8 @@ public final class CHPlay extends JavaPlugin {
     public PalListener palListener() { return palListener; }
     public StationRegistry stationTypes() { return stationTypes; }
     public StationService stations() { return stations; }
+    public RecipeRegistry recipes() { return recipes; }
+    public FoodService food() { return food; }
 
     /** 땅 밖에서도 아무것도 못 하게 막는 월드 (거주구역 월드) */
     public boolean protectedWorld(World w) {

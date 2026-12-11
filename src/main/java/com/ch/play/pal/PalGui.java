@@ -134,6 +134,8 @@ public final class PalGui implements InventoryHolder {
             if (t != null) lore.add("&7작업: &f" + t.worksText());
             lore.add("&7잡은 날: &f" + df.format(new Date(pal.caughtAt)));
             if (working) lore.add("&a일하는 중: &f" + plugin.stations().stationName(pal.station));
+            double hg = plugin.stations().hungerOf(pal);
+            lore.add("&7배고픔: " + com.ch.play.station.StationService.bar((int) hg) + " &f" + (int) Math.ceil(hg) + "/100");
             lore.add("");
             lore.add("&e좌클릭: 이름 바꾸기");
             lore.add(armed ? "&c&l한 번 더 쉬프트+우클릭하면 놓아줘요" : "&c쉬프트+우클릭: 놓아주기");

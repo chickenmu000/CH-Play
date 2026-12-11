@@ -25,13 +25,20 @@ import java.util.function.BiConsumer;
  */
 public final class StationGui implements InventoryHolder, StationMenu {
 
-    public enum Page { MAIN, PICK }
+    public enum Page { MAIN, PICK, RECIPE }
 
     private static final int INFO = 4;
     private static final int[] PAL_SLOTS = {11, 13, 15};
+    // 일반 작업장 (27칸)
     private static final int STORE_LABEL = 18;
     private static final int[] STORE_SLOTS = {20, 21, 22, 23, 24};
     private static final int TAKE_ALL = 26;
+    // 제작대 (45칸): 레시피 22, 재료 27~35, 보관함 36(라벨) 38~42, 모두 받기 44
+    private static final int C_RECIPE = 22;
+    private static final int C_INPUT = 27;
+    private static final int C_STORE_LABEL = 36;
+    private static final int[] C_STORE_SLOTS = {38, 39, 40, 41, 42};
+    private static final int C_TAKE_ALL = 44;
 
     private final CHPlay plugin;
     private final Station station;
@@ -47,8 +54,13 @@ public final class StationGui implements InventoryHolder, StationMenu {
         this.page = page;
         StationType t = plugin.stationTypes().type(station.typeId);
         String name = t == null ? "작업장" : Text.plainName(t.name);
-        this.inventory = Bukkit.createInventory(this, page == Page.MAIN ? 27 : 54,
-                Text.c(page == Page.MAIN ? "&8" + name : "&8펠 배치 - " + name));
+        int size = page != Page.MAIN ? 54 : isCraft(t) ? 45 : 27;
+        String title = switch (page) {
+            case MAIN -> "&8" + name;
+            case PICK -> "&8펠 배치 - " + name;
+            case RECIPE -> "&8레시피 고르기 - " + name;
+        };
+        this.inventory = Bukkit.createInventory(this, size, Text.c(title));
         render();
     }
 
@@ -93,7 +105,8 @@ public final class StationGui implements InventoryHolder, StationMenu {
             return;
         }
         if (page == Page.MAIN) renderMain();
-        else renderPick();
+        else if (page == Page.PICK) renderPick();
+        else renderRecipes();
     }
 
     private static ItemStack withLore(ItemStack base, String name, List<String> lore) {
@@ -107,6 +120,19 @@ public final class StationGui implements InventoryHolder, StationMenu {
         meta.addItemFlags(ItemFlag.values());
         it.setItemMeta(meta);
         return it;
+    }
+
+    private static boolean isCraft(StationType t) {
+        return t != null && t.work == com.ch.play.pal.WorkType.CRAFT;
+    }
+
+    @Override
+    public ItemStack shiftIn(Player p, ItemStack item) {
+        StationType t = plugin.stationTypes().type(station.typeId);
+        if (page != Page.MAIN || !isCraft(t) || !alive()) return item;
+        ItemStack rest = plugin.stations().putInput(station, item);
+        render();
+        return rest;
     }
 
     private ItemStack palIcon(String type) {
@@ -125,7 +151,8 @@ public final class StationGui implements InventoryHolder, StationMenu {
             inventory.setItem(INFO, Text.item(Material.BARRIER, "&c없어진 작업장 종류예요", List.of("&7부수면 펠이 돌아와요.")));
             return;
         }
-        for (int i = 0; i < 27; i++) inventory.setItem(i, Text.item(Material.BROWN_STAINED_GLASS_PANE, " ", List.of()));
+        boolean craft = isCraft(t);
+        for (int i = 0; i < inventory.getSize(); i++) inventory.setItem(i, Text.item(Material.BROWN_STAINED_GLASS_PANE, " ", List.of()));
 
         List<String> info = new ArrayList<>();
         info.add("&7" + StationType.tierName(t.tier) + " " + t.work.korean + " 작업장");
@@ -133,13 +160,18 @@ public final class StationGui implements InventoryHolder, StationMenu {
         info.add("&7펠: &f" + station.workers.size() + "/" + t.slots);
         info.add("&7속도: &f×" + Text.money(station.rate()) + (station.active() ? "" : " &8(근처에 아무도 없어서 1/10)"));
         info.add("&7" + svc.status(station, t));
-        info.add("&7" + t.seconds() + "초마다 생산 &8(속도 ×1 기준)");
-        info.add("");
-        info.add("&7생산품:");
-        for (StationType.Product pr : t.products) {
-            info.add("&8- &f" + itemName(pr.item) + " ×" + pr.item.getAmount() + " &7" + Text.money(pr.chance) + "%");
+        if (craft) {
+            info.add("&7재료를 넣어 두면 펠이 계속 만들어요.");
+        } else {
+            info.add("&7" + t.seconds() + "초마다 생산 &8(속도 ×1 기준)");
+            info.add("");
+            info.add("&7생산품:");
+            for (StationType.Product pr : t.products) {
+                info.add("&8- &f" + itemName(pr.item) + " ×" + pr.item.getAmount() + " &7" + Text.money(pr.chance) + "%");
+            }
+            if (t.products.isEmpty()) info.add("&8- 없음");
         }
-        if (t.products.isEmpty()) info.add("&8- 없음");
+        if (station.hungry()) info.add("&c배고파서 쉬는 펠이 있어요. 음식통을 채워 주세요.");
         inventory.setItem(INFO, Text.item(t.block, t.name, info));
 
         for (int i = 0; i < PAL_SLOTS.length; i++) {
@@ -149,8 +181,10 @@ public final class StationGui implements InventoryHolder, StationMenu {
                 PalType pt = plugin.pals().type(w.type());
                 int lv = svc.level(w, t);
                 String owner = Optional.ofNullable(Bukkit.getOfflinePlayer(w.owner()).getName()).orElse("?");
+                double hg = station.hunger(w.pal());
                 set(slot, withLore(palIcon(w.type()), pt == null ? "&c없어진 펠 (" + w.type() + ")" : pt.name, List.of(
                         "&7" + t.work.korean + " " + lv + "레벨 · 속도 ×" + Text.money(StationService.speed(lv)),
+                        "&7배고픔: " + StationService.bar((int) hg) + " &f" + (int) Math.ceil(hg) + "/100" + (hg <= 0 ? " &c(쉬는 중)" : ""),
                         "&7주인: &f" + owner,
                         "",
                         "&e클릭: 작업장에서 빼기")), (p, c) -> {
@@ -167,25 +201,101 @@ public final class StationGui implements InventoryHolder, StationMenu {
             }
         }
 
-        inventory.setItem(STORE_LABEL, station.full()
+        int storeLabel = craft ? C_STORE_LABEL : STORE_LABEL;
+        int[] storeSlots = craft ? C_STORE_SLOTS : STORE_SLOTS;
+        int takeAll = craft ? C_TAKE_ALL : TAKE_ALL;
+        if (craft) renderCraft(t);
+        inventory.setItem(storeLabel, station.full()
                 ? Text.item(Material.RED_STAINED_GLASS_PANE, "&c&l보관함이 가득 찼어요!", List.of("&7꺼내야 다시 일해요. →"))
                 : Text.item(Material.HOPPER, "&f보관함", List.of("&7생산품이 여기 쌓여요. →", "&7가득 차면 작업을 멈춰요.")));
-        for (int i = 0; i < STORE_SLOTS.length; i++) {
+        for (int i = 0; i < storeSlots.length; i++) {
             int idx = i;
             ItemStack it = station.storage[i];
             if (it == null || it.getType().isAir()) {
-                inventory.setItem(STORE_SLOTS[i], null);
+                inventory.setItem(storeSlots[i], null);
                 continue;
             }
-            set(STORE_SLOTS[i], withLore(it, null, List.of("", "&e클릭: 받기")), (p, c) -> {
+            set(storeSlots[i], withLore(it, null, List.of("", "&e클릭: 받기")), (p, c) -> {
                 take(p, idx);
                 render();
             });
         }
-        set(TAKE_ALL, Text.item(Material.CHEST, "&a모두 받기", List.of("&7보관함을 전부 인벤토리로")), (p, c) -> {
+        set(takeAll, Text.item(Material.CHEST, "&a모두 받기", List.of("&7보관함을 전부 인벤토리로")), (p, c) -> {
             for (int i = 0; i < StationService.STORAGE; i++) if (!take(p, i)) break;
             render();
         });
+    }
+
+    // ------------------------------------------------------------------ 제작대
+
+    private void renderCraft(StationType t) {
+        CraftRecipe r = plugin.recipes().get(station.recipe);
+        if (r == null) {
+            set(C_RECIPE, Text.item(Material.WRITABLE_BOOK, "&e레시피를 고르세요", List.of("", "&e클릭: 고르기")), (p, c) -> go(p, Page.RECIPE));
+        } else {
+            List<String> lore = new ArrayList<>();
+            lore.add("&7재료:");
+            for (ItemStack ing : r.ingredients) {
+                int have = 0;
+                for (ItemStack it : station.input) if (it != null && it.isSimilar(ing)) have += it.getAmount();
+                lore.add((have >= ing.getAmount() ? "&a" : "&c") + "- " + itemName(ing) + " ×" + ing.getAmount() + " &7(있음 " + have + ")");
+            }
+            lore.add("&7시간: &f" + r.seconds() + "초 &8(속도 ×1 기준)");
+            lore.add("");
+            lore.add("&e클릭: 레시피 바꾸기");
+            ItemStack icon = r.result.clone();
+            set(C_RECIPE, withLore(icon, "&f만들 것: &e" + itemName(r.result) + " ×" + r.result.getAmount(), lore), (p, c) -> go(p, Page.RECIPE));
+        }
+        inventory.setItem(18, Text.item(Material.CHEST, "&f재료 칸 ↓", List.of(
+                "&7아이템을 커서에 들고 칸을 클릭하면 넣어요.",
+                "&7내 인벤토리에서 쉬프트+클릭해도 들어가요.",
+                "&7칸을 그냥 클릭하면 다시 꺼내요.")));
+        for (int i = 0; i < StationService.INPUT; i++) {
+            int idx = i;
+            ItemStack it = station.input[i];
+            ItemStack show = it == null || it.getType().isAir() ? null : withLore(it, null, List.of("", "&e클릭: 꺼내기"));
+            set(C_INPUT + i, show, (p, c) -> {
+                ItemStack cursor = p.getItemOnCursor();
+                if (cursor != null && !cursor.getType().isAir()) {
+                    ItemStack rest = plugin.stations().putInput(station, cursor);
+                    p.setItemOnCursor(rest);
+                } else {
+                    ItemStack cur = station.input[idx];
+                    if (cur == null) return;
+                    Map<Integer, ItemStack> left = p.getInventory().addItem(cur.clone());
+                    station.input[idx] = left.isEmpty() ? null : left.values().iterator().next();
+                    if (!left.isEmpty()) plugin.msg(p, "&c인벤토리가 가득 찼어요.");
+                }
+                render();
+            });
+        }
+    }
+
+    private void renderRecipes() {
+        StationType t = plugin.stationTypes().type(station.typeId);
+        if (t == null) return;
+        int slot = 0;
+        for (CraftRecipe r : plugin.recipes().all().values()) {
+            if (slot >= 45) break;
+            boolean ok = r.tier <= t.tier;
+            List<String> lore = new ArrayList<>();
+            lore.add("&7재료:");
+            for (ItemStack ing : r.ingredients) lore.add("&8- &f" + itemName(ing) + " ×" + ing.getAmount());
+            lore.add("&7시간: &f" + r.seconds() + "초");
+            lore.add("&7필요 제작대: &f" + StationType.tierName(r.tier) + " 이상");
+            lore.add("");
+            lore.add(ok ? "&e클릭: 고르기" : "&c이 제작대로는 못 만들어요");
+            ItemStack icon = ok ? r.result.clone() : new ItemStack(Material.GRAY_DYE);
+            set(slot++, withLore(icon, (ok ? "&f" : "&7") + itemName(r.result) + " ×" + r.result.getAmount(), lore), (p, c) -> {
+                if (!ok) return;
+                if (!r.id.equals(station.recipe)) station.progress = 0;
+                station.recipe = r.id;
+                plugin.stations().changed(station);
+                go(p, Page.MAIN);
+            });
+        }
+        if (slot == 0) inventory.setItem(22, Text.item(Material.BARRIER, "&c레시피가 없어요", List.of("&7관리자가 /작업장관리 에서 만들어요.")));
+        set(49, Text.item(Material.OAK_DOOR, "&7◀ 뒤로", List.of()), (p, c) -> go(p, Page.MAIN));
     }
 
     /** 보관함 칸 하나를 인벤토리로 (다 못 넣으면 false) */

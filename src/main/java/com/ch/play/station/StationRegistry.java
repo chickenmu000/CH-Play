@@ -64,6 +64,7 @@ public final class StationRegistry {
             return;
         }
         YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
+        boolean craftAdded = y.getBoolean("_craft-added", false);
         for (String id : y.getKeys(false)) {
             ConfigurationSection s = y.getConfigurationSection(id);
             if (s == null) continue;
@@ -87,10 +88,16 @@ public final class StationRegistry {
             }
             types.put(id, t);
         }
+        // 1.4.0: 제작대 3종을 한 번만 넣어요
+        if (!craftAdded) {
+            craftDefaults();
+            save();
+        }
     }
 
     public void save() {
         YamlConfiguration y = new YamlConfiguration();
+        y.set("_craft-added", true);
         for (StationType t : types.values()) {
             ConfigurationSection s = y.createSection(t.id);
             s.set("name", t.name);
@@ -158,5 +165,15 @@ public final class StationRegistry {
         def(WorkType.FISH, "낚시터", 1, Material.COD, 1, 100);
         def(WorkType.FISH, "낚시터", 2, Material.COD, 1, 100, Material.SALMON, 1, 50);
         def(WorkType.FISH, "낚시터", 3, Material.SALMON, 1, 100, Material.TROPICAL_FISH, 1, 30, Material.PUFFERFISH, 1, 10);
+        craftDefaults();
+    }
+
+    private void craftDefaults() {
+        for (int tier = 1; tier <= 3; tier++) {
+            String id = WorkType.CRAFT.korean + "_" + StationType.tierName(tier);
+            if (types.containsKey(id)) continue;
+            def(WorkType.CRAFT, "제작대", tier);
+            types.get(id).block = Material.CRAFTING_TABLE;
+        }
     }
 }

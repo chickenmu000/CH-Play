@@ -25,20 +25,32 @@ import java.util.function.Consumer;
  */
 public final class StationAdminGui implements InventoryHolder, StationMenu {
 
-    public enum Page { LIST, EDIT }
+    public enum Page { LIST, EDIT, RECIPES, RECIPE }
 
     private final CHPlay plugin;
     private final Page page;
     private final StationType type;
+    private final CraftRecipe recipe;
     private final Inventory inventory;
     private final Map<Integer, BiConsumer<Player, ClickType>> actions = new HashMap<>();
     private UUID deleteArmed;
 
     public StationAdminGui(CHPlay plugin, Page page, StationType type) {
+        this(plugin, page, type, null);
+    }
+
+    public StationAdminGui(CHPlay plugin, Page page, StationType type, CraftRecipe recipe) {
         this.plugin = plugin;
         this.page = page;
         this.type = type;
-        this.inventory = Bukkit.createInventory(this, 54, Text.c(page == Page.LIST ? "&8작업장 관리" : "&8작업장 - " + Text.plainName(type.name)));
+        this.recipe = recipe;
+        String title = switch (page) {
+            case LIST -> "&8작업장 관리";
+            case EDIT -> "&8작업장 - " + Text.plainName(type.name);
+            case RECIPES -> "&8제작 레시피";
+            case RECIPE -> "&8레시피 - " + recipe.id;
+        };
+        this.inventory = Bukkit.createInventory(this, 54, Text.c(title));
         render();
     }
 
@@ -80,8 +92,12 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
     private void render() {
         inventory.clear();
         actions.clear();
-        if (page == Page.LIST) renderList();
-        else renderEdit();
+        switch (page) {
+            case LIST -> renderList();
+            case EDIT -> renderEdit();
+            case RECIPES -> renderRecipes();
+            case RECIPE -> renderRecipe();
+        }
     }
 
     // ------------------------------------------------------------------ LIST
@@ -115,6 +131,10 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
                     plugin.stationTypes().save();
                     Bukkit.getScheduler().runTask(plugin, () -> new StationAdminGui(plugin, Page.EDIT, t).open(p));
                 }, null));
+        set(47, Text.item(Material.WRITABLE_BOOK, "&e제작 레시피", List.of("&7레시피 " + plugin.recipes().all().size() + "개 (모든 제작대 공용)", "", "&e클릭: 열기")),
+                (p, c) -> go(p, new StationAdminGui(plugin, Page.RECIPES, null)));
+        set(48, Text.item(plugin.food().block, "&6음식통 받기", List.of("&7펠이 배고프면 여기서 먹어요.", "&8값·배고픔 속도: plugins/CH-Play/food.yml", "", "&e좌클릭: 1개  &e우클릭: 16개")),
+                (p, c) -> p.getInventory().addItem(plugin.food().item(c.isRightClick() ? 16 : 1)));
         inventory.setItem(51, Text.item(Material.KNOWLEDGE_BOOK, "&7사용법", List.of(
                 "&f1. &7작업장 종류를 만들고 생산품을 넣어요",
                 "&f2. &7우클릭으로 작업장 아이템을 받아요",
@@ -135,9 +155,7 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
         set(11, Text.item(t.work.icon, "&e작업 &f" + t.work.korean, List.of("&7이 작업 레벨이 있는 펠만 배치돼요.", "", "&e클릭: 다음 작업")), (p, c) -> {
             WorkType[] all = WorkType.values();
             int i = t.work.ordinal();
-            do {
-                i = (i + (c.isRightClick() ? all.length - 1 : 1)) % all.length;
-            } while (all[i] == WorkType.CRAFT);
+            i = (i + (c.isRightClick() ? all.length - 1 : 1)) % all.length;
             t.work = all[i];
             save();
         });
@@ -184,6 +202,17 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
         set(16, Text.item(Material.CLOCK, "&e생산 시간 &f" + t.seconds() + "초", List.of("&7속도 ×1 기준 한 번 생산하는 시간", "", "&e클릭: 입력")), (p, c) ->
                 ask(p, "&f생산 시간(초)을 입력하세요.", text -> t.seconds = Math.max(1, Integer.parseInt(text.replace("초", "").trim()))));
 
+        if (t.work == WorkType.CRAFT) {
+            inventory.setItem(22, Text.item(Material.WRITABLE_BOOK, "&f제작대예요", List.of(
+                    "&7만들 수 있는 것은 &e제작 레시피&7에서 정해요.",
+                    "&7레시피마다 필요한 제작대 등급이 있어요.")));
+            set(31, Text.item(Material.BOOK, "&e제작 레시피 열기", List.of()), (p, c) -> go(p, new StationAdminGui(plugin, Page.RECIPES, null)));
+            set(47, Text.item(t.block, "&a작업장 아이템 받기", List.of("&7좌클릭: 1개  &7우클릭: 16개")), (p, c) ->
+                    p.getInventory().addItem(plugin.stationTypes().item(t, c.isRightClick() ? 16 : 1)));
+            deleteButton(t);
+            set(45, Text.item(Material.OAK_DOOR, "&7◀ 뒤로", List.of()), (p, c) -> go(p, new StationAdminGui(plugin, Page.LIST, null)));
+            return;
+        }
         // 생산품 27~44
         for (int i = 0; i < Math.min(18, t.products.size()); i++) {
             StationType.Product pr = t.products.get(i);
@@ -227,6 +256,11 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
         });
         set(47, Text.item(t.block, "&a작업장 아이템 받기", List.of("&7좌클릭: 1개  &7우클릭: 16개")), (p, c) ->
                 p.getInventory().addItem(plugin.stationTypes().item(t, c.isRightClick() ? 16 : 1)));
+        deleteButton(t);
+        set(45, Text.item(Material.OAK_DOOR, "&7◀ 뒤로", List.of()), (p, c) -> go(p, new StationAdminGui(plugin, Page.LIST, null)));
+    }
+
+    private void deleteButton(StationType t) {
         set(53, Text.item(Material.BARRIER, "&c작업장 종류 삭제", List.of(
                 "&7쉬프트+우클릭 두 번으로 삭제",
                 "&8이미 설치된 작업장은 일을 멈춰요 (부수면 펠이 돌아와요)")), (p, c) -> {
@@ -240,6 +274,138 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
             plugin.stationTypes().save();
             go(p, new StationAdminGui(plugin, Page.LIST, null));
         });
+    }
+
+    // ------------------------------------------------------------------ 레시피
+
+    private static String itemName(ItemStack it) {
+        if (it.hasItemMeta() && it.getItemMeta().hasDisplayName()) {
+            return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(it.getItemMeta().displayName());
+        }
+        return it.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+    }
+
+    private static ItemStack decorate(ItemStack base, String name, List<String> extra) {
+        ItemStack it = base.clone();
+        ItemMeta meta = it.getItemMeta();
+        if (name != null) meta.displayName(Text.c(name));
+        List<Component> lore = new ArrayList<>();
+        if (name == null && meta.lore() != null) lore.addAll(meta.lore());
+        for (String s : extra) lore.add(Text.c(s));
+        meta.lore(lore);
+        meta.addItemFlags(ItemFlag.values());
+        it.setItemMeta(meta);
+        return it;
+    }
+
+    private void renderRecipes() {
+        List<CraftRecipe> list = new ArrayList<>(plugin.recipes().all().values());
+        list.sort(Comparator.comparingInt(r -> r.tier));
+        for (int i = 0; i < Math.min(45, list.size()); i++) {
+            CraftRecipe r = list.get(i);
+            List<String> lore = new ArrayList<>();
+            lore.add("&8ID: " + r.id);
+            lore.add("&7재료:");
+            for (ItemStack ing : r.ingredients) lore.add("&8- &f" + itemName(ing) + " ×" + ing.getAmount());
+            lore.add("&7시간 &f" + r.seconds() + "초 &7· 필요 제작대 &f" + StationType.tierName(r.tier) + " 이상");
+            lore.add("");
+            lore.add("&e클릭: 편집");
+            set(i, decorate(r.result, "&f" + itemName(r.result) + " ×" + r.result.getAmount(), lore),
+                    (p, c) -> go(p, new StationAdminGui(plugin, Page.RECIPE, null, r)));
+        }
+        set(49, Text.item(Material.LIME_DYE, "&a손에 든 아이템으로 새 레시피", List.of(
+                "&7손에 든 아이템(개수 포함)이 결과물이 돼요.", "&7그다음 재료를 넣어요.")), (p, c) -> {
+            ItemStack hand = p.getInventory().getItemInMainHand();
+            if (hand.getType().isAir()) {
+                plugin.msg(p, "&c만들 아이템을 손에 들고 클릭하세요.");
+                return;
+            }
+            String id = itemName(hand).replaceAll("[.\\s:'\"&]+", "");
+            if (id.isEmpty()) id = hand.getType().name();
+            String base = id;
+            int n = 2;
+            while (plugin.recipes().all().containsKey(id)) id = base + n++;
+            CraftRecipe r = new CraftRecipe(id, hand.clone());
+            plugin.recipes().all().put(id, r);
+            plugin.recipes().save();
+            go(p, new StationAdminGui(plugin, Page.RECIPE, null, r));
+        });
         set(45, Text.item(Material.OAK_DOOR, "&7◀ 뒤로", List.of()), (p, c) -> go(p, new StationAdminGui(plugin, Page.LIST, null)));
+    }
+
+    private void saveRecipe() {
+        plugin.recipes().save();
+        render();
+    }
+
+    private void renderRecipe() {
+        CraftRecipe r = recipe;
+        set(4, decorate(r.result, "&e결과: &f" + itemName(r.result) + " ×" + r.result.getAmount(), List.of(
+                "", "&e클릭: 손에 든 아이템으로 바꾸기 (개수 포함)")), (p, c) -> {
+            ItemStack hand = p.getInventory().getItemInMainHand();
+            if (hand.getType().isAir()) {
+                plugin.msg(p, "&c아이템을 손에 들고 클릭하세요.");
+                return;
+            }
+            r.result = hand.clone();
+            saveRecipe();
+        });
+        set(11, Text.item(Material.CLOCK, "&e시간 &f" + r.seconds() + "초", List.of("&7속도 ×1 기준 하나 만드는 시간", "", "&e클릭: 입력")), (p, c) ->
+                plugin.chat().ask(p, "&f시간(초)을 입력하세요.", text -> {
+                    r.seconds = Math.max(1, Integer.parseInt(text.replace("초", "").trim()));
+                    plugin.recipes().save();
+                }, () -> open(p)));
+        ItemStack tier = Text.item(Material.CRAFTING_TABLE, "&e필요 제작대 " + StationType.tierColor(r.tier) + StationType.tierName(r.tier) + " 이상", List.of(
+                "", "&e좌클릭: 올리기  &e우클릭: 내리기"));
+        tier.setAmount(r.tier);
+        set(15, tier, (p, c) -> {
+            r.tier = Math.max(1, Math.min(3, r.tier + (c.isRightClick() ? -1 : 1)));
+            saveRecipe();
+        });
+        inventory.setItem(22, Text.item(Material.HOPPER, "&f재료 ↓", List.of("&7같은 아이템은 한 줄로 넣어 주세요.")));
+        for (int i = 0; i < Math.min(9, r.ingredients.size()); i++) {
+            ItemStack ing = r.ingredients.get(i);
+            set(27 + i, decorate(ing, null, List.of("", "&7개수 &f" + ing.getAmount(), "&e우클릭: 개수 입력", "&c쉬프트+우클릭: 빼기")), (p, c) -> {
+                if (c == ClickType.SHIFT_RIGHT) {
+                    r.ingredients.remove(ing);
+                    saveRecipe();
+                } else if (c.isRightClick()) {
+                    plugin.chat().ask(p, "&f개수를 입력하세요.", text -> {
+                        ing.setAmount(Math.max(1, Math.min(ing.getMaxStackSize(), Integer.parseInt(text.trim()))));
+                        plugin.recipes().save();
+                    }, () -> open(p));
+                }
+            });
+        }
+        set(49, Text.item(Material.LIME_DYE, "&a손에 든 아이템을 재료로", List.of("&7개수 = 손에 든 개수 (최대 9종)")), (p, c) -> {
+            ItemStack hand = p.getInventory().getItemInMainHand();
+            if (hand.getType().isAir()) {
+                plugin.msg(p, "&c재료 아이템을 손에 들고 클릭하세요.");
+                return;
+            }
+            for (ItemStack ing : r.ingredients) if (ing.isSimilar(hand)) {
+                ing.setAmount(Math.min(ing.getMaxStackSize(), ing.getAmount() + hand.getAmount()));
+                saveRecipe();
+                return;
+            }
+            if (r.ingredients.size() >= 9) {
+                plugin.msg(p, "&c재료는 9종까지예요.");
+                return;
+            }
+            r.ingredients.add(hand.clone());
+            saveRecipe();
+        });
+        set(53, Text.item(Material.BARRIER, "&c레시피 삭제", List.of("&7쉬프트+우클릭 두 번으로 삭제")), (p, c) -> {
+            if (c != ClickType.SHIFT_RIGHT) return;
+            if (deleteArmed == null) {
+                deleteArmed = p.getUniqueId();
+                plugin.msg(p, "&c한 번 더 쉬프트+우클릭하면 삭제해요.");
+                return;
+            }
+            plugin.recipes().all().remove(r.id);
+            plugin.recipes().save();
+            go(p, new StationAdminGui(plugin, Page.RECIPES, null));
+        });
+        set(45, Text.item(Material.OAK_DOOR, "&7◀ 뒤로", List.of()), (p, c) -> go(p, new StationAdminGui(plugin, Page.RECIPES, null)));
     }
 }

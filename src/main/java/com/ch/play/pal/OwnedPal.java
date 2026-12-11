@@ -9,6 +9,8 @@ public final class OwnedPal {
     public String nick = "";
     /** 일하는 작업장 (없으면 "") */
     public String station = "";
+    /** 배고픔 (100 = 배부름) */
+    public double hunger = 100;
     public final long caughtAt;
 
     public OwnedPal(UUID id, String type, long caughtAt) {

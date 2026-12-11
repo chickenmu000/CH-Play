@@ -34,6 +34,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class StationService {
 
     public static final int STORAGE = 5;
+    public static final int INPUT = 9;
     private static final double NEAR = 32;
 
     private final CHPlay plugin;
@@ -86,16 +87,19 @@ public final class StationService {
     /** 작업장을 없애요. 펠은 주인 상자로 돌아가고, drop 이면 작업장 아이템 · 보관함을 떨어뜨려요. */
     public void remove(Station st, boolean drop) {
         despawn(st);
-        for (Station.Worker w : new ArrayList<>(st.workers)) release(w);
+        for (Station.Worker w : new ArrayList<>(st.workers)) release(w, st.hunger(w.pal()));
         st.workers.clear();
+        st.hunger.clear();
         stations.remove(st.key);
         Location c = st.center();
         if (drop && c != null) {
             StationType t = reg().type(st.typeId);
             if (t != null) c.getWorld().dropItemNaturally(c, reg().item(t, 1));
             for (ItemStack it : st.storage) if (it != null && !it.getType().isAir()) c.getWorld().dropItemNaturally(c, it);
+            for (ItemStack it : st.input) if (it != null && !it.getType().isAir()) c.getWorld().dropItemNaturally(c, it);
         }
         Arrays.fill(st.storage, null);
+        Arrays.fill(st.input, null);
         save();
     }
 
@@ -117,6 +121,7 @@ public final class StationService {
         if (canAssign(st, pal) != null) return false;
         pal.station = st.key;
         st.workers.add(new Station.Worker(pal.id, owner, pal.type));
+        st.hunger.put(pal.id, pal.hunger);
         plugin.palStorage().save(owner);
         save();
         return true;
@@ -126,14 +131,18 @@ public final class StationService {
         st.workers.remove(w);
         Entity m = st.mobs.remove(w.pal());
         if (m != null) m.remove();
-        release(w);
+        release(w, st.hunger(w.pal()));
+        st.hunger.remove(w.pal());
         save();
     }
 
     /** 펠을 주인 상자로 돌려보내요 (주인이 없으면 파일만 고쳐요) */
-    private void release(Station.Worker w) {
+    private void release(Station.Worker w, double hunger) {
         List<OwnedPal> list = plugin.palStorage().get(w.owner());
-        for (OwnedPal p : list) if (p.id.equals(w.pal())) p.station = "";
+        for (OwnedPal p : list) if (p.id.equals(w.pal())) {
+            p.station = "";
+            p.hunger = hunger;
+        }
         if (Bukkit.getPlayer(w.owner()) == null) plugin.palStorage().unload(w.owner());
         else plugin.palStorage().save(w.owner());
     }
@@ -146,6 +155,12 @@ public final class StationService {
             if (st != null) for (Station.Worker w : st.workers) if (w.pal().equals(p.id)) there = true;
             if (!there) p.station = "";
         }
+    }
+
+    /** 펠의 지금 배고픔 (일하는 중이면 작업장 값) */
+    public double hungerOf(OwnedPal p) {
+        Station st = p.station == null ? null : stations.get(p.station);
+        return st != null ? st.hunger(p.id) : p.hunger;
     }
 
     public String stationName(String key) {
@@ -185,7 +200,11 @@ public final class StationService {
         }
     }
 
-    private static boolean full(Station st, StationType t) {
+    private boolean full(Station st, StationType t) {
+        if (t.work == com.ch.play.pal.WorkType.CRAFT) {
+            CraftRecipe r = plugin.recipes().get(st.recipe);
+            return r != null && !fits(st.storage, r.result);
+        }
         if (t.products.isEmpty()) return false;
         for (StationType.Product p : t.products) if (p.item != null && fits(st.storage, p.item)) return false;
         return true;
@@ -198,7 +217,83 @@ public final class StationService {
         dirty = true;
     }
 
+    // ------------------------------------------------------------------ 제작대
+
+    private static int count(ItemStack[] items, ItemStack like) {
+        int n = 0;
+        for (ItemStack it : items) if (it != null && it.isSimilar(like)) n += it.getAmount();
+        return n;
+    }
+
+    public static boolean hasIngredients(ItemStack[] input, CraftRecipe r) {
+        for (ItemStack ing : r.ingredients) if (count(input, ing) < ing.getAmount()) return false;
+        return true;
+    }
+
+    private static void consume(ItemStack[] input, CraftRecipe r) {
+        for (ItemStack ing : r.ingredients) {
+            int left = ing.getAmount();
+            for (int i = 0; i < input.length && left > 0; i++) {
+                ItemStack it = input[i];
+                if (it == null || !it.isSimilar(ing)) continue;
+                int take = Math.min(left, it.getAmount());
+                it.setAmount(it.getAmount() - take);
+                if (it.getAmount() <= 0) input[i] = null;
+                left -= take;
+            }
+        }
+    }
+
+    /** 재료 칸에 넣기 (남은 아이템, 다 들어가면 null) */
+    public ItemStack putInput(Station st, ItemStack it) {
+        ItemStack[] tmp = st.input;
+        int before = it.getAmount();
+        ItemStack copy = it.clone();
+        int left = copy.getAmount();
+        for (ItemStack s : tmp) {
+            if (left <= 0) break;
+            if (s != null && s.isSimilar(copy) && s.getAmount() < s.getMaxStackSize()) {
+                int put = Math.min(left, s.getMaxStackSize() - s.getAmount());
+                s.setAmount(s.getAmount() + put);
+                left -= put;
+            }
+        }
+        for (int i = 0; i < tmp.length && left > 0; i++) {
+            if (tmp[i] == null || tmp[i].getType().isAir()) {
+                ItemStack c = copy.clone();
+                int put = Math.min(left, c.getMaxStackSize());
+                c.setAmount(put);
+                tmp[i] = c;
+                left -= put;
+            }
+        }
+        dirty = true;
+        if (left == before) return it;
+        if (left <= 0) return null;
+        ItemStack rest = it.clone();
+        rest.setAmount(left);
+        return rest;
+    }
+
+    /** 이 제작대에서 지금 만들 수 없는 이유 (만들 수 있으면 null) */
+    private String craftBlocked(Station st, StationType t) {
+        CraftRecipe r = plugin.recipes().get(st.recipe);
+        if (r == null) return "&e레시피를 고르세요";
+        if (r.tier > t.tier) return "&c이 제작대 등급으로는 못 만들어요";
+        if (!hasIngredients(st.input, r)) return "&e재료가 부족해요";
+        return null;
+    }
+
     private void produce(Station st, StationType t) {
+        if (t.work == com.ch.play.pal.WorkType.CRAFT) {
+            CraftRecipe cr = plugin.recipes().get(st.recipe);
+            if (cr != null && hasIngredients(st.input, cr)) {
+                consume(st.input, cr);
+                add(st.storage, cr.result.clone());
+            }
+            st.full = full(st, t);
+            return;
+        }
         ThreadLocalRandom r = ThreadLocalRandom.current();
         for (StationType.Product p : t.products) {
             if (p.item == null || p.item.getType().isAir()) continue;
@@ -234,29 +329,47 @@ public final class StationService {
             boolean loaded = w != null && w.isChunkLoaded(st.x >> 4, st.z >> 4);
             st.active = loaded && playerNear(w, st);
 
+            boolean craft = t != null && t.work == com.ch.play.pal.WorkType.CRAFT;
+            if (t != null) st.full = full(st, t);
+            st.blocked = craft ? craftBlocked(st, t) : null;
+            boolean working = t != null && !st.full && st.blocked == null;
+            FoodService food = plugin.food();
+            double drain = food.perMinute / 60.0 * (st.active ? 1 : 0.1);
+
             double rate = 0;
+            boolean hungry = false;
             if (t != null) for (Station.Worker wk : st.workers) {
                 int lv = level(wk, t);
-                if (lv >= t.level) rate += speed(lv);
+                if (lv < t.level) continue;
+                double h = st.hunger(wk.pal());
+                if (working) h -= drain;
+                if (h < food.eatBelow) h += food.eat(plot);
+                h = Math.max(0, Math.min(100, h));
+                st.hunger.put(wk.pal(), h);
+                if (h <= 0) {
+                    hungry = true;
+                    continue;
+                }
+                rate += speed(lv);
             }
+            st.hungry = hungry;
             if (!st.active) rate /= 10.0;
             st.rate = rate;
 
-            if (t != null && rate > 0) {
-                if (st.full) st.full = full(st, t);
-                if (!st.full) {
-                    st.progress += rate;
-                    int guard = 0;
-                    while (st.progress >= t.seconds() && guard++ < 50) {
-                        produce(st, t);
-                        st.progress -= t.seconds();
-                        if (st.full) {
-                            st.progress = Math.min(st.progress, t.seconds());
-                            break;
-                        }
+            int seconds = t == null ? 1 : craft ? recipeSeconds(st) : t.seconds();
+            if (working && rate > 0) {
+                st.progress += rate;
+                int guard = 0;
+                while (st.progress >= seconds && guard++ < 50) {
+                    produce(st, t);
+                    st.progress -= seconds;
+                    if (st.full || (craft && craftBlocked(st, t) != null)) {
+                        st.progress = Math.min(st.progress, seconds);
+                        if (craft && !st.full) st.progress = 0;
+                        break;
                     }
-                    dirty = true;
                 }
+                dirty = true;
             }
             if (st.active) show(st, t, w);
             else despawn(st);
@@ -277,6 +390,8 @@ public final class StationService {
         if (++saveTimer >= 60) {
             saveTimer = 0;
             if (dirty) save();
+            plugin.food().cleanup();
+            plugin.food().saveIfDirty();
         }
     }
 
@@ -292,12 +407,20 @@ public final class StationService {
 
     // ------------------------------------------------------------------ 글씨 · 펠 몹
 
+    public int recipeSeconds(Station st) {
+        CraftRecipe r = plugin.recipes().get(st.recipe);
+        return r == null ? 1 : r.seconds();
+    }
+
     public String status(Station st, StationType t) {
         if (t == null) return "&c없어진 작업장 종류";
         if (st.full) return "&c&l가득 찼어요!";
         if (st.workers.isEmpty()) return "&7펠을 배치하세요";
+        if (st.blocked != null) return st.blocked;
+        if (st.rate <= 0 && st.hungry) return "&c배고파서 쉬는 중 &7(음식통을 채워 주세요)";
         if (st.rate <= 0) return "&c일할 수 있는 펠이 없어요";
-        int pct = (int) Math.floor(st.progress * 100 / t.seconds());
+        int sec = t.work == com.ch.play.pal.WorkType.CRAFT ? recipeSeconds(st) : t.seconds();
+        int pct = (int) Math.floor(st.progress * 100 / sec);
         return "&a작업 중 " + bar(pct) + " &f" + pct + "%";
     }
 
@@ -309,7 +432,8 @@ public final class StationService {
     private void show(Station st, StationType t, World w) {
         String text = (t == null ? "&c?" : t.name) + "\n"
                 + "&7펠 " + st.workers.size() + "/" + (t == null ? 0 : t.slots) + "\n"
-                + status(st, t);
+                + status(st, t)
+                + (st.hungry && st.rate > 0 ? "\n&c배고픈 펠이 있어요" : "");
         if (st.display == null || !st.display.isValid()) {
             Location l = new Location(w, st.x + 0.5, st.y + 1.45, st.z + 0.5);
             st.display = w.spawn(l, TextDisplay.class, d -> {
@@ -399,8 +523,10 @@ public final class StationService {
                     if (a.length == 3) st.workers.add(new Station.Worker(UUID.fromString(a[0]), UUID.fromString(a[1]), a[2]));
                 }
                 for (int i = 0; i < STORAGE; i++) st.storage[i] = s.getItemStack("storage." + i);
-                StationType t = plugin.stationTypes().type(st.typeId);
-                st.full = t != null && full(st, t);
+                for (int i = 0; i < INPUT; i++) st.input[i] = s.getItemStack("input." + i);
+                st.recipe = s.getString("recipe", "");
+                ConfigurationSection hs = s.getConfigurationSection("hunger");
+                if (hs != null) for (String hk : hs.getKeys(false)) st.hunger.put(UUID.fromString(hk), hs.getDouble(hk));
                 stations.put(st.key, st);
             } catch (IllegalArgumentException e) {
                 plugin.getLogger().warning("작업장 불러오기 실패: " + k);
@@ -425,6 +551,9 @@ public final class StationService {
             for (Station.Worker w : st.workers) pals.add(w.pal() + "|" + w.owner() + "|" + w.type());
             y.set(b + "pals", pals);
             for (int s = 0; s < STORAGE; s++) if (st.storage[s] != null) y.set(b + "storage." + s, st.storage[s]);
+            for (int s = 0; s < INPUT; s++) if (st.input[s] != null) y.set(b + "input." + s, st.input[s]);
+            if (st.recipe != null && !st.recipe.isEmpty()) y.set(b + "recipe", st.recipe);
+            for (Map.Entry<UUID, Double> h : st.hunger.entrySet()) y.set(b + "hunger." + h.getKey(), Math.round(h.getValue() * 100) / 100.0);
         }
         try {
             plugin.getDataFolder().mkdirs();

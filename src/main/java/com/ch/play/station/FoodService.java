@@ -1,0 +1,238 @@
+package com.ch.play.station;
+
+import com.ch.play.CHPlay;
+import com.ch.play.Text;
+import com.ch.play.land.Plot;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.block.Block;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.*;
+
+/**
+ * 배고픔 설정 · 음식 값 (food.yml) + 설치된 음식통 (foodboxes.yml)
+ */
+public final class FoodService {
+
+    private final CHPlay plugin;
+    private final Map<Material, Double> values = new EnumMap<>(Material.class);
+    private final Map<String, FoodBox> boxes = new LinkedHashMap<>();
+    private final NamespacedKey key;
+
+    public double perMinute = 2;
+    public double eatBelow = 60;
+    public double otherFood = 10;
+    public Material block = Material.BARREL;
+    public int perPlot = 4;
+    private boolean dirty;
+
+    public FoodService(CHPlay plugin) {
+        this.plugin = plugin;
+        this.key = new NamespacedKey(plugin, "foodbox");
+    }
+
+    public Collection<FoodBox> all() { return boxes.values(); }
+    public FoodBox at(Block b) { return b == null ? null : boxes.get(FoodBox.key(b)); }
+
+    /** 음식 하나로 차는 배고픔 (0 = 음식 아님) */
+    public double value(ItemStack it) {
+        if (it == null || it.getType().isAir()) return 0;
+        Double v = values.get(it.getType());
+        if (v != null) return v;
+        return it.getType().isEdible() ? otherFood : 0;
+    }
+
+    // ------------------------------------------------------------------ 아이템
+
+    public ItemStack item(int amount) {
+        ItemStack it = Text.item(block, "&6음식통", List.of(
+                "&7펠이 배고프면 여기서 알아서 먹어요.",
+                "&7같은 땅의 작업장 펠 모두가 써요.",
+                "",
+                "&e내 땅 안에 설치하고 우클릭해서 음식을 넣으세요."));
+        ItemMeta meta = it.getItemMeta();
+        meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 1);
+        it.setItemMeta(meta);
+        it.setAmount(Math.max(1, Math.min(it.getMaxStackSize(), amount)));
+        return it;
+    }
+
+    public boolean isItem(ItemStack it) {
+        return it != null && it.hasItemMeta() && it.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.BYTE);
+    }
+
+    // ------------------------------------------------------------------ 설치 · 철거
+
+    public int countIn(Plot plot) {
+        int n = 0;
+        for (FoodBox b : boxes.values()) if (plot.world.equals(b.world) && plot.contains(b.x, b.z)) n++;
+        return n;
+    }
+
+    public FoodBox place(Block b, Player p) {
+        FoodBox box = new FoodBox(b.getWorld().getName(), b.getX(), b.getY(), b.getZ(), p.getUniqueId());
+        boxes.put(box.key, box);
+        save();
+        return box;
+    }
+
+    public void remove(FoodBox box, boolean drop) {
+        boxes.remove(box.key);
+        for (var v : new ArrayList<>(box.getInventory().getViewers())) v.closeInventory();
+        var c = box.center();
+        if (drop && c != null) {
+            c.getWorld().dropItemNaturally(c, item(1));
+            for (ItemStack it : box.getInventory().getContents()) if (it != null && !it.getType().isAir()) c.getWorld().dropItemNaturally(c, it);
+        }
+        box.getInventory().clear();
+        save();
+    }
+
+    /** 땅이 없어진 음식통 치우기 */
+    public void cleanup() {
+        for (FoodBox b : new ArrayList<>(boxes.values())) {
+            Plot plot = plugin.plots().at(b.world, b.x, b.z);
+            if (plot == null || !plot.owned() || !plot.member(b.owner)) remove(b, true);
+        }
+    }
+
+    /** 이 땅의 음식통에서 음식 하나를 먹어요. 찬 배고픔 (없으면 0) */
+    public double eat(Plot plot) {
+        for (FoodBox b : boxes.values()) {
+            if (!plot.world.equals(b.world) || !plot.contains(b.x, b.z)) continue;
+            ItemStack[] items = b.getInventory().getContents();
+            for (int i = 0; i < items.length; i++) {
+                double v = value(items[i]);
+                if (v <= 0) continue;
+                ItemStack it = items[i];
+                it.setAmount(it.getAmount() - 1);
+                b.getInventory().setItem(i, it.getAmount() <= 0 ? null : it);
+                dirty = true;
+                return v;
+            }
+        }
+        return 0;
+    }
+
+    public void markDirty() { dirty = true; }
+
+    public void saveIfDirty() {
+        if (dirty) save();
+    }
+
+    // ------------------------------------------------------------------ 불러오기 · 저장
+
+    public void load() {
+        File f = new File(plugin.getDataFolder(), "food.yml");
+        if (!f.exists()) writeDefaults(f);
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
+        perMinute = Math.max(0, y.getDouble("hunger.per-minute", 2));
+        eatBelow = Math.max(0, Math.min(100, y.getDouble("hunger.eat-below", 60)));
+        otherFood = Math.max(0, y.getDouble("other-food", 10));
+        Material m = Material.matchMaterial(y.getString("box.block", "BARREL"));
+        block = m != null && m.isBlock() ? m : Material.BARREL;
+        perPlot = y.getInt("box.per-plot", 4);
+        values.clear();
+        ConfigurationSection fs = y.getConfigurationSection("food");
+        if (fs != null) for (String k : fs.getKeys(false)) {
+            Material fm = Material.matchMaterial(k);
+            if (fm != null) values.put(fm, fs.getDouble(k));
+        }
+
+        boxes.clear();
+        YamlConfiguration by = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "foodboxes.yml"));
+        ConfigurationSection root = by.getConfigurationSection("boxes");
+        if (root == null) return;
+        for (String k : root.getKeys(false)) {
+            ConfigurationSection s = root.getConfigurationSection(k);
+            if (s == null) continue;
+            try {
+                FoodBox b = new FoodBox(s.getString("world", ""), s.getInt("x"), s.getInt("y"), s.getInt("z"), UUID.fromString(s.getString("owner", "")));
+                for (int i = 0; i < 9; i++) b.getInventory().setItem(i, s.getItemStack("items." + i));
+                boxes.put(b.key, b);
+            } catch (IllegalArgumentException e) {
+                plugin.getLogger().warning("음식통 불러오기 실패: " + k);
+            }
+        }
+    }
+
+    public void save() {
+        dirty = false;
+        YamlConfiguration y = new YamlConfiguration();
+        int n = 0;
+        for (FoodBox b : boxes.values()) {
+            String p = "boxes." + (n++) + ".";
+            y.set(p + "world", b.world);
+            y.set(p + "x", b.x);
+            y.set(p + "y", b.y);
+            y.set(p + "z", b.z);
+            y.set(p + "owner", b.owner.toString());
+            for (int i = 0; i < 9; i++) {
+                ItemStack it = b.getInventory().getItem(i);
+                if (it != null && !it.getType().isAir()) y.set(p + "items." + i, it);
+            }
+        }
+        try {
+            plugin.getDataFolder().mkdirs();
+            y.save(new File(plugin.getDataFolder(), "foodboxes.yml"));
+        } catch (IOException e) {
+            plugin.getLogger().warning("foodboxes.yml 저장 실패: " + e.getMessage());
+        }
+    }
+
+    private void writeDefaults(File f) {
+        String text = """
+                # 펠 배고픔 · 음식 설정 (100 = 배부름, 0 = 배고파서 쉬어요)
+
+                hunger:
+                  # 일할 때 1분에 줄어드는 배고픔 (근처에 아무도 없으면 1/10)
+                  per-minute: 2
+                  # 이 아래로 떨어지면 같은 땅의 음식통에서 하나씩 먹어요
+                  eat-below: 60
+
+                box:
+                  # 음식통 블록
+                  block: BARREL
+                  # 땅 하나에 설치할 수 있는 음식통 수 (0 = 제한 없음)
+                  per-plot: 4
+
+                # 음식 하나로 차는 배고픔 (아이템 이름: 값)
+                food:
+                  SWEET_BERRIES: 8
+                  GLOW_BERRIES: 8
+                  APPLE: 15
+                  CARROT: 10
+                  POTATO: 6
+                  BEETROOT: 8
+                  MELON_SLICE: 8
+                  COOKIE: 10
+                  BREAD: 30
+                  BAKED_POTATO: 25
+                  COOKED_COD: 25
+                  COOKED_SALMON: 30
+                  COOKED_CHICKEN: 35
+                  COOKED_PORKCHOP: 50
+                  COOKED_BEEF: 50
+                  COOKED_MUTTON: 40
+                  PUMPKIN_PIE: 40
+                  GOLDEN_CARROT: 60
+
+                # 위에 없는 먹을 수 있는 아이템
+                other-food: 10
+                """;
+        try {
+            plugin.getDataFolder().mkdirs();
+            java.nio.file.Files.writeString(f.toPath(), text);
+        } catch (IOException e) {
+            plugin.getLogger().warning("food.yml 만들기 실패: " + e.getMessage());
+        }
+    }
+}
