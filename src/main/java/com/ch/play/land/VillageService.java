@@ -5,7 +5,6 @@ import com.ch.play.Text;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.*;
 
@@ -54,7 +53,7 @@ public final class VillageService {
         String name = worldName();
         World w = Bukkit.getWorld(name);
         if (w != null) return w;
-        w = new WorldCreator(name).generator(new VoidGenerator()).environment(World.Environment.NORMAL)
+        w = new WorldCreator(name).generator(generator()).environment(World.Environment.NORMAL)
                 .generateStructures(false).createWorld();
         if (w != null) {
             w.setGameRule(GameRule.DO_MOB_SPAWNING, false);
@@ -63,6 +62,12 @@ public final class VillageService {
             w.setSpawnLocation(0, groundY() + 1, 0);
         }
         return w;
+    }
+
+    /** 마을 월드 생성기 (config 값으로) */
+    public VoidGenerator generator() {
+        FileConfigurationView c = cfg();
+        return new VoidGenerator(c.size, c.spacing, c.ground, c.top);
     }
 
     public boolean isVillageWorld(World w) {
@@ -154,49 +159,16 @@ public final class VillageService {
         pm.save();
         plugin.msg(p, "&a마을 &f" + name + " &a을(를) 만드는 중이에요...");
         Plot made = v;
-        buildPlatform(w, v, c, () -> {
-            Location s = spawn(made);
-            if (p.isOnline() && s != null) p.teleport(s);
-            if (p.isOnline()) {
+        Location s = spawn(made);
+        if (s == null) return;
+        // 섬은 월드 생성기가 청크를 만들 때 같이 생겨요 (메인 스레드 밖)
+        w.getChunkAtAsync(s.getBlockX() >> 4, s.getBlockZ() >> 4).thenRun(() -> {
+            if (!p.isOnline()) return;
+            p.teleportAsync(s).thenRun(() -> {
                 p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&a" + made.name), Text.c("&f마을이 생겼어요!")));
                 plugin.msg(p, "&7초대: &f/마을 초대 <닉> &7· 권한: &f/마을 &7· 다른 마을: &f/마을목록");
-            }
+            });
         });
-    }
-
-    /** 지면 섬 만들기 (한 틱에 청크 하나씩) */
-    private void buildPlatform(World w, Plot v, FileConfigurationView c, Runnable done) {
-        List<int[]> chunks = new ArrayList<>();
-        for (int cx = v.minX >> 4; cx <= v.maxX >> 4; cx++)
-            for (int cz = v.minZ >> 4; cz <= v.maxZ >> 4; cz++) chunks.add(new int[]{cx, cz});
-        new BukkitRunnable() {
-            int i = 0;
-
-            @Override
-            public void run() {
-                if (i >= chunks.size()) {
-                    cancel();
-                    done.run();
-                    return;
-                }
-                int[] ch = chunks.get(i++);
-                w.getChunkAt(ch[0], ch[1]);
-                int bx0 = Math.max(v.minX, ch[0] << 4), bx1 = Math.min(v.maxX, (ch[0] << 4) + 15);
-                int bz0 = Math.max(v.minZ, ch[1] << 4), bz1 = Math.min(v.maxZ, (ch[1] << 4) + 15);
-                for (int x = bx0; x <= bx1; x++) {
-                    for (int z = bz0; z <= bz1; z++) {
-                        set(w.getBlockAt(x, c.ground - 3, z), Material.BEDROCK);
-                        set(w.getBlockAt(x, c.ground - 2, z), Material.DIRT);
-                        set(w.getBlockAt(x, c.ground - 1, z), Material.DIRT);
-                        set(w.getBlockAt(x, c.ground, z), c.top);
-                    }
-                }
-            }
-        }.runTaskTimer(plugin, 1L, 1L);
-    }
-
-    private static void set(Block b, Material m) {
-        b.setType(m, false);
     }
 
     // ------------------------------------------------------------------ 주민
@@ -314,7 +286,7 @@ public final class VillageService {
         }
         Location s = spawn(v);
         if (s == null) return false;
-        p.teleport(s);
+        p.teleportAsync(s);
         return true;
     }
 }

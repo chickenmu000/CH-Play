@@ -176,7 +176,7 @@ public final class CHPlay extends JavaPlugin {
     /** Multiverse 등에서 -g CH-Play 로 마을 월드(하늘 월드)를 만들 때 */
     @Override
     public org.bukkit.generator.ChunkGenerator getDefaultWorldGenerator(String worldName, String id) {
-        return new VoidGenerator();
+        return villages != null ? villages.generator() : new VoidGenerator();
     }
     public Deed deed() { return deed; }
     public LandListener land() { return land; }

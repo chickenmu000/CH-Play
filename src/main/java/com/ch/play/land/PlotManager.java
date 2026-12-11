@@ -186,11 +186,29 @@ public final class PlotManager {
                 y.set(b + "perms." + en.getKey(), l);
             }
         }
-        try {
-            plugin.getDataFolder().mkdirs();
-            y.save(file());
-        } catch (IOException e) {
-            plugin.getLogger().warning("plots.yml 저장 실패: " + e.getMessage());
+        // 내용은 여기서 만들고, 파일 쓰기는 메인 스레드 밖에서 (서버 끌 때만 바로)
+        String text = y.saveToString();
+        long n = ++saveSeq;
+        Runnable write = () -> writeFile(n, text);
+        if (plugin.isEnabled()) org.bukkit.Bukkit.getScheduler().runTaskAsynchronously(plugin, write);
+        else write.run();
+    }
+
+    private final Object writeLock = new Object();
+    private long saveSeq;
+    private long written;
+
+    /** 늦게 끝난 옛 저장이 새 저장을 덮지 않게 번호를 봐요 */
+    private void writeFile(long n, String text) {
+        synchronized (writeLock) {
+            if (n <= written) return;
+            written = n;
+            try {
+                plugin.getDataFolder().mkdirs();
+                java.nio.file.Files.writeString(file().toPath(), text, java.nio.charset.StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                plugin.getLogger().warning("plots.yml 저장 실패: " + e.getMessage());
+            }
         }
     }
 }
