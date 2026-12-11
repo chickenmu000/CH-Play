@@ -3,6 +3,7 @@ package com.ch.play;
 import com.ch.play.land.*;
 import com.ch.play.pal.*;
 import com.ch.play.station.*;
+import com.ch.play.tech.*;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -36,6 +37,7 @@ public final class CHPlay extends JavaPlugin {
     private StationService stations;
     private RecipeRegistry recipes;
     private FoodService food;
+    private TechRegistry tech;
 
     public static CHPlay get() { return instance; }
 
@@ -89,6 +91,19 @@ public final class CHPlay extends JavaPlugin {
         }
         stations.start();
 
+        // 기술 (레벨업 → 포인트 → 해금 → 만들기)
+        tech = new TechRegistry(this);
+        tech.load();
+        getServer().getPluginManager().registerEvents(new TechListener(this), this);
+        TechCommands tcmd = new TechCommands(this);
+        for (String n : new String[]{"기술", "기술관리"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(tcmd);
+                pc.setTabCompleter(tcmd);
+            }
+        }
+
         LandCommands lc = new LandCommands(this);
         for (String n : new String[]{"거주구역", "땅"}) {
             PluginCommand pc = getCommand(n);
@@ -120,6 +135,7 @@ public final class CHPlay extends JavaPlugin {
             for (FoodBox b : food.all()) for (var v : new java.util.ArrayList<>(b.getInventory().getViewers())) v.closeInventory();
             food.save();
         }
+        if (tech != null) tech.saveAll();
         if (plots != null) plots.save();
         if (palStorage != null) palStorage.saveAll();
         if (channel != null) getServer().getMessenger().unregisterIncomingPluginChannel(this, channel);
@@ -139,6 +155,7 @@ public final class CHPlay extends JavaPlugin {
     public StationService stations() { return stations; }
     public RecipeRegistry recipes() { return recipes; }
     public FoodService food() { return food; }
+    public TechRegistry tech() { return tech; }
 
     /** 땅 밖에서도 아무것도 못 하게 막는 월드 (거주구역 월드) */
     public boolean protectedWorld(World w) {

@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '1.4.0'
+version: '1.5.0'
 api-version: '1.21'
 author: chickenmu000
 description: 거주구역 (땅문서로 땅 구매) · 펠 · 생활 콘텐츠
@@ -26,6 +26,14 @@ commands:
     description: 작업장 종류 관리 (관리자)
     aliases: [stationadmin]
     usage: /작업장관리 [지급|음식통|리로드]
+  기술:
+    description: 기술 (레벨업 포인트로 작업장 · 건축물 해금)
+    aliases: [tech, technology]
+    usage: /기술
+  기술관리:
+    description: 기술 관리 (관리자)
+    aliases: [techadmin]
+    usage: /기술관리 [포인트|초기화|리로드]
 permissions:
   chplay.admin:
     description: 거주구역 관리

@@ -9,3 +9,6 @@ protected-worlds: []
 
 # 땅 하나에 설치할 수 있는 작업장 수 (0 = 제한 없음)
 stations-per-plot: 8
+
+# 마인크래프트 레벨이 1 오를 때마다 받는 기술 포인트 (가장 높았던 레벨 기준)
+tech-points-per-level: 3
