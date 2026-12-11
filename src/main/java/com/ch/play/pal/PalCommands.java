@@ -45,7 +45,7 @@ public final class PalCommands implements TabExecutor {
                     plugin.msg(sender, "&7/펠관리 스피어 <이름> [개수] [닉]");
                     return true;
                 }
-                PalRegistry.Sphere s = plugin.pals().spheres().get(args[1]);
+                PalRegistry.Sphere s = plugin.pals().spheres().get(args[1].replace("_", ""));
                 if (s == null) {
                     plugin.msg(sender, "&c그런 스피어가 없어요. (" + String.join(", ", plugin.pals().spheres().keySet()) + ")");
                     return true;

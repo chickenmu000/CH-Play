@@ -331,8 +331,20 @@ public final class PalGui implements InventoryHolder {
             it.setAmount(1);
             set(i++, named(it, "&f" + s.id + " &7×" + Text.money(s.power), List.of(
                     "&7포획 확률 배율 ×" + Text.money(s.power), "",
-                    "&e좌클릭: 배율 입력", "&e우클릭: 16개 받기", "&c쉬프트+우클릭: 삭제")), (p, c) -> {
-                if (c == ClickType.SHIFT_RIGHT) {
+                    "&e좌클릭: 배율 입력", "&e우클릭: 16개 받기",
+                    "&e쉬프트+좌클릭: 손에 든 아이템 모양으로", "&c쉬프트+우클릭: 삭제")), (p, c) -> {
+                if (c == ClickType.SHIFT_LEFT) {
+                    ItemStack hand = p.getInventory().getItemInMainHand();
+                    if (hand.getType().isAir()) {
+                        plugin.msg(p, "&c모양으로 쓸 아이템을 손에 들어 주세요.");
+                        return;
+                    }
+                    ItemStack proto = hand.clone();
+                    proto.setAmount(1);
+                    s.item = proto;
+                    plugin.pals().saveSpheres();
+                    render();
+                } else if (c == ClickType.SHIFT_RIGHT) {
                     plugin.pals().spheres().remove(s.id);
                     plugin.pals().saveSpheres();
                     render();
@@ -347,7 +359,7 @@ public final class PalGui implements InventoryHolder {
             });
         }
         set(49, Text.item(Material.HOPPER, "&a손에 든 아이템을 스피어로 등록", List.of(
-                "&7클릭 후 채팅에 &f<이름> <배율>", "&8예: 고급 1.5")), (p, c) -> {
+                "&7클릭 후 채팅에 &f<이름> <배율>", "&8예: 단단한 펠 스피어 1.5", "&8같은 이름이면 모양·배율을 바꿔요")), (p, c) -> {
             ItemStack hand = p.getInventory().getItemInMainHand();
             if (hand.getType().isAir()) {
                 plugin.msg(p, "&c스피어로 쓸 아이템을 손에 들고 클릭하세요.");
@@ -355,10 +367,20 @@ public final class PalGui implements InventoryHolder {
             }
             ItemStack proto = hand.clone();
             proto.setAmount(1);
-            ask(p, "&f<이름> <배율> 을 입력하세요. &7(예: 고급 1.5)", text -> {
-                String[] a = text.trim().split("\\s+");
-                String id = a[0];
-                double power = a.length > 1 ? Double.parseDouble(a[1]) : 1;
+            ask(p, "&f<이름> <배율> 을 입력하세요. &7(예: 단단한 펠 스피어 1.5)", text -> {
+                // 마지막 숫자 = 배율, 앞은 이름 (띄어쓰기 가능, ID 는 띄어쓰기 빼고)
+                String t = text.trim();
+                int sp = t.lastIndexOf(' ');
+                double power = 1;
+                String name = t;
+                if (sp > 0) {
+                    try {
+                        power = Double.parseDouble(t.substring(sp + 1));
+                        name = t.substring(0, sp).trim();
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+                String id = name.replaceAll("\\s+", "");
                 plugin.pals().spheres().put(id, new PalRegistry.Sphere(id, proto, power));
                 plugin.pals().saveSpheres();
                 plugin.msg(p, "&a스피어 등록: &f" + id + " ×" + Text.money(power));

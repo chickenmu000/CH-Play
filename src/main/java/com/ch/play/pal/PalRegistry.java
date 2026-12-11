@@ -104,12 +104,29 @@ public final class PalRegistry {
             if (it == null) continue;
             spheres.put(id, new Sphere(id, it, sy.getDouble(id + ".power", 1)));
         }
-        if (spheres.isEmpty()) {
-            ItemStack it = Text.item(Material.SNOWBALL, "&f펠 스피어", List.of("&7야생 펠을 잡는 스피어", "",
-                    "&e펠을 보고 Q 꾹: 포획 확률 보기", "&eQ 한 번 더: 던지기 &7/ 우클릭: 취소"));
-            spheres.put("기본", new Sphere("기본", it, 1));
-            saveSpheres();
+        // 기본 스피어 5종 (없는 것만 만들어요, 모양·배율은 관리 GUI 에서 바꿀 수 있어요)
+        boolean added = false;
+        String[][] defs = {
+                {"펠스피어", "&f펠 스피어", "1"},
+                {"단단한펠스피어", "&a단단한 펠 스피어", "1.5"},
+                {"묵직한펠스피어", "&b묵직한 펠 스피어", "2"},
+                {"대담한펠스피어", "&d대담한 펠 스피어", "3"},
+                {"황홀한펠스피어", "&6황홀한 펠 스피어", "4"}};
+        Sphere old = spheres.remove("기본"); // 1.1.0 의 기본 스피어 -> 펠 스피어
+        if (old != null && !spheres.containsKey("펠스피어")) {
+            spheres.put("펠스피어", new Sphere("펠스피어", old.item, old.power));
+            added = true;
         }
+        for (String[] d : defs) {
+            if (spheres.containsKey(d[0])) continue;
+            double power = Double.parseDouble(d[2]);
+            ItemStack it = Text.item(Material.SNOWBALL, d[1], List.of("&7야생 펠을 잡는 스피어",
+                    "&7포획 확률 &f×" + d[2], "",
+                    "&e펠을 보고 Q 꾹: 포획 확률 보기", "&eQ 한 번 더: 던지기 &7/ 우클릭: 취소"));
+            spheres.put(d[0], new Sphere(d[0], it, power));
+            added = true;
+        }
+        if (added) saveSpheres();
     }
 
     public void saveTypes() {
