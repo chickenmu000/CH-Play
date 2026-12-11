@@ -377,23 +377,33 @@ public final class LandListener implements Listener {
             Plot here = plots().at(l);
             if (here != null) near.add(here);
             for (Plot pl : near) {
+                if (wand) {
+                    // 관리자 도구: 바닥이 정해진 땅 = 초록 (바닥 위 + 쌓기 한계 높이), 안 정해진 땅 = 회색
+                    if (pl.floor != null) {
+                        outline(p, pl.minX, pl.minZ, pl.maxX + 1, pl.maxZ + 1, Color.fromRGB(0x3DDC5A), pl.floor + 1.1);
+                        outline(p, pl.minX, pl.minZ, pl.maxX + 1, pl.maxZ + 1, Color.fromRGB(0xA8F0B4), pl.floor + buildHeight() + 1.0);
+                    } else {
+                        outline(p, pl.minX, pl.minZ, pl.maxX + 1, pl.maxZ + 1, Color.fromRGB(0x9A9A9A), l.getY() + 0.3);
+                    }
+                    continue;
+                }
                 Color c = !pl.owned() ? Color.fromRGB(0xF2C14E) : pl.member(p.getUniqueId()) ? Color.fromRGB(0x5CC46A) : Color.fromRGB(0xE5534B);
-                outline(p, pl.minX, pl.minZ, pl.maxX + 1, pl.maxZ + 1, c);
+                outline(p, pl.minX, pl.minZ, pl.maxX + 1, pl.maxZ + 1, c, pl.floor != null ? pl.floor + 1.1 : l.getY() + 0.3);
             }
             if (wand) {
                 Selection s = selections.get(p.getUniqueId());
                 if (s != null && s.complete() && s.world.equals(l.getWorld().getName())) {
+                    Integer f = s.floor();
                     outline(p, Math.min(s.x1, s.x2), Math.min(s.z1, s.z2), Math.max(s.x1, s.x2) + 1, Math.max(s.z1, s.z2) + 1,
-                            Color.fromRGB(0x5BC0EB));
+                            Color.fromRGB(0x5BC0EB), f != null ? f + 1.1 : l.getY() + 0.3);
                 }
             }
         }
     }
 
-    private static void outline(Player p, int x1, int z1, int x2, int z2, Color color) {
+    private static void outline(Player p, int x1, int z1, int x2, int z2, Color color, double y) {
         Particle.DustOptions dust = new Particle.DustOptions(color, 1.2f);
         Location pl = p.getLocation();
-        double y = pl.getY() + 0.3;
         int range = 24;
         for (int x = Math.max(x1, pl.getBlockX() - range); x <= Math.min(x2, pl.getBlockX() + range); x++) {
             p.spawnParticle(Particle.DUST, x, y, z1, 1, 0, 0, 0, 0, dust);
