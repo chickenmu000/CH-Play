@@ -133,6 +133,8 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
                 }, null));
         set(47, Text.item(Material.WRITABLE_BOOK, "&e제작 레시피", List.of("&7레시피 " + plugin.recipes().all().size() + "개 (모든 제작대 공용)", "", "&e클릭: 열기")),
                 (p, c) -> go(p, new StationAdminGui(plugin, Page.RECIPES, null)));
+        set(50, Text.item(Material.BREAD, "&6음식 설정", List.of("&7음식통에 넣을 음식 · 포만감", "&7배고픔 속도 · 먹기 시작 값", "", "&e클릭: 열기")),
+                (p, c) -> Bukkit.getScheduler().runTask(plugin, () -> new FoodGui(plugin).open(p)));
         set(48, Text.item(plugin.food().block, "&6음식통 받기", List.of("&7펠이 배고프면 여기서 먹어요.", "&8값·배고픔 속도: plugins/CH-Play/food.yml", "", "&e좌클릭: 1개  &e우클릭: 16개")),
                 (p, c) -> p.getInventory().addItem(plugin.food().item(c.isRightClick() ? 16 : 1)));
         inventory.setItem(51, Text.item(Material.KNOWLEDGE_BOOK, "&7사용법", List.of(

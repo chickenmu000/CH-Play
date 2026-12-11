@@ -24,6 +24,38 @@ public final class FoodService {
 
     private final CHPlay plugin;
     private final Map<Material, Double> values = new EnumMap<>(Material.class);
+    /** 커스텀 음식 (ItemsAdder 등): 아이템 · 포만감 */
+    public static final class Custom {
+        public ItemStack item;
+        public double value;
+
+        Custom(ItemStack item, double value) {
+            this.item = item;
+            this.value = value;
+        }
+    }
+    private final List<Custom> custom = new ArrayList<>();
+
+    public Map<Material, Double> values() { return values; }
+    public List<Custom> custom() { return custom; }
+
+    /** 손에 든 아이템을 음식으로 (같은 게 있으면 값만 바꿔요). 커스텀 아이템이면 그 아이템 그대로 */
+    public void put(ItemStack hand, double value) {
+        ItemStack proto = hand.clone();
+        proto.setAmount(1);
+        boolean plain = !proto.hasItemMeta() || proto.isSimilar(new ItemStack(proto.getType()));
+        if (plain) {
+            values.put(proto.getType(), value);
+        } else {
+            for (Custom c : custom) if (c.item.isSimilar(proto)) {
+                c.value = value;
+                saveSettings();
+                return;
+            }
+            custom.add(new Custom(proto, value));
+        }
+        saveSettings();
+    }
     private final Map<String, FoodBox> boxes = new LinkedHashMap<>();
     private final NamespacedKey key;
 
@@ -45,6 +77,7 @@ public final class FoodService {
     /** 음식 하나로 차는 배고픔 (0 = 음식 아님) */
     public double value(ItemStack it) {
         if (it == null || it.getType().isAir()) return 0;
+        for (Custom c : custom) if (c.item.isSimilar(it)) return c.value;
         Double v = values.get(it.getType());
         if (v != null) return v;
         return it.getType().isEdible() ? otherFood : 0;
@@ -146,6 +179,12 @@ public final class FoodService {
             Material fm = Material.matchMaterial(k);
             if (fm != null) values.put(fm, fs.getDouble(k));
         }
+        custom.clear();
+        ConfigurationSection cs = y.getConfigurationSection("custom");
+        if (cs != null) for (String k : cs.getKeys(false)) {
+            ItemStack ci = cs.getItemStack(k + ".item");
+            if (ci != null && !ci.getType().isAir()) custom.add(new Custom(ci, cs.getDouble(k + ".value", 10)));
+        }
 
         boxes.clear();
         YamlConfiguration by = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "foodboxes.yml"));
@@ -185,6 +224,28 @@ public final class FoodService {
             y.save(new File(plugin.getDataFolder(), "foodboxes.yml"));
         } catch (IOException e) {
             plugin.getLogger().warning("foodboxes.yml 저장 실패: " + e.getMessage());
+        }
+    }
+
+    /** GUI 에서 바꾼 설정을 food.yml 에 저장 */
+    public void saveSettings() {
+        YamlConfiguration y = new YamlConfiguration();
+        y.options().setHeader(List.of("펠 배고픔 · 음식 설정 (100 = 배부름, 0 = 배고파서 쉬어요)", "/작업장관리 → 음식 설정 에서 바꿀 수 있어요"));
+        y.set("hunger.per-minute", perMinute);
+        y.set("hunger.eat-below", eatBelow);
+        y.set("box.block", block.name());
+        y.set("box.per-plot", perPlot);
+        for (Map.Entry<Material, Double> e : values.entrySet()) y.set("food." + e.getKey().name(), e.getValue());
+        for (int i = 0; i < custom.size(); i++) {
+            y.set("custom." + i + ".item", custom.get(i).item);
+            y.set("custom." + i + ".value", custom.get(i).value);
+        }
+        y.set("other-food", otherFood);
+        try {
+            plugin.getDataFolder().mkdirs();
+            y.save(new File(plugin.getDataFolder(), "food.yml"));
+        } catch (IOException e) {
+            plugin.getLogger().warning("food.yml 저장 실패: " + e.getMessage());
         }
     }
 
