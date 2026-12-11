@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.0.1'
+version: '2.0.2'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠

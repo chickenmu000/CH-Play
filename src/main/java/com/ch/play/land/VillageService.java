@@ -34,7 +34,7 @@ public final class VillageService {
 
         FileConfigurationView(CHPlay plugin) {
             var c = plugin.getConfig();
-            world = c.getString("village.world", "chplay_villages");
+            world = c.getString("village.world", "town");
             size = Math.max(16, c.getInt("village.size", 100));
             spacing = Math.max(size + 32, c.getInt("village.spacing", 1000));
             ground = c.getInt("village.ground-y", 64);
@@ -161,14 +161,49 @@ public final class VillageService {
         Plot made = v;
         Location s = spawn(made);
         if (s == null) return;
-        // 섬은 월드 생성기가 청크를 만들 때 같이 생겨요 (메인 스레드 밖)
-        w.getChunkAtAsync(s.getBlockX() >> 4, s.getBlockZ() >> 4).thenRun(() -> {
+        Runnable arrive = () -> {
             if (!p.isOnline()) return;
             p.teleportAsync(s).thenRun(() -> {
                 p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&a" + made.name), Text.c("&f마을이 생겼어요!")));
                 plugin.msg(p, "&7초대: &f/마을 초대 <닉> &7· 권한: &f/마을 &7· 다른 마을: &f/마을목록");
             });
-        });
+        };
+        if (w.getGenerator() instanceof VoidGenerator) {
+            // 섬은 월드 생성기가 청크를 만들 때 같이 생겨요 (메인 스레드 밖)
+            w.getChunkAtAsync(s.getBlockX() >> 4, s.getBlockZ() >> 4).thenRun(arrive);
+        } else {
+            // 다른 생성기로 만든 월드(이미 있던 town 등): 섬을 직접 깔아요 (한 틱에 청크 하나씩)
+            buildPlatform(w, made, c, arrive);
+        }
+    }
+
+    private void buildPlatform(World w, Plot v, FileConfigurationView c, Runnable done) {
+        List<int[]> chunks = new ArrayList<>();
+        for (int cx = v.minX >> 4; cx <= v.maxX >> 4; cx++)
+            for (int cz = v.minZ >> 4; cz <= v.maxZ >> 4; cz++) chunks.add(new int[]{cx, cz});
+        Iterator<int[]> it = chunks.iterator();
+        Runnable[] step = new Runnable[1];
+        step[0] = () -> {
+            if (!it.hasNext()) {
+                done.run();
+                return;
+            }
+            int[] ch = it.next();
+            w.getChunkAtAsync(ch[0], ch[1]).thenAccept(chunk -> {
+                int bx0 = Math.max(v.minX, ch[0] << 4), bx1 = Math.min(v.maxX, (ch[0] << 4) + 15);
+                int bz0 = Math.max(v.minZ, ch[1] << 4), bz1 = Math.min(v.maxZ, (ch[1] << 4) + 15);
+                for (int x = bx0; x <= bx1; x++) {
+                    for (int z = bz0; z <= bz1; z++) {
+                        w.getBlockAt(x, c.ground - 3, z).setType(Material.BEDROCK, false);
+                        w.getBlockAt(x, c.ground - 2, z).setType(Material.DIRT, false);
+                        w.getBlockAt(x, c.ground - 1, z).setType(Material.DIRT, false);
+                        w.getBlockAt(x, c.ground, z).setType(c.top, false);
+                    }
+                }
+                Bukkit.getScheduler().runTask(plugin, step[0]);
+            });
+        };
+        step[0].run();
     }
 
     // ------------------------------------------------------------------ 주민

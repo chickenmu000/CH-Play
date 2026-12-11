@@ -54,6 +54,11 @@ public final class CHPlay extends JavaPlugin {
         copies.load();
         getServer().getPluginManager().registerEvents(copies, this);
         villages = new VillageService(this);
+        if ("chplay_villages".equals(getConfig().getString("village.world")) && villages.all().isEmpty()) {
+            getConfig().set("village.world", "town");
+            saveConfig();
+            getLogger().info("마을 월드 이름을 town 으로 바꿨어요.");
+        }
         getServer().getPluginManager().registerEvents(new VillageListener(this), this);
         VillageCommands vc = new VillageCommands(this);
         for (String n : new String[]{"마을", "마을목록", "마을관리"}) {

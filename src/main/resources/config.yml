@@ -41,7 +41,7 @@ pal-box:
 # 마을 (/마을 생성): 하늘 월드에 마을마다 평지 섬을 만들어요
 village:
   # 마을 월드 이름 (없으면 플러그인이 하늘 월드로 만들어요. Multiverse 로 만들 땐 -g CH-Play)
-  world: chplay_villages
+  world: town
   # 마을 크기 (가로 x 세로)
   size: 100
   # 마을 사이 간격 (가운데 기준)
