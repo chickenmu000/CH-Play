@@ -12,6 +12,7 @@ import java.util.Map;
  *   workMob    거주구역에서 일할 때 소환할 몹 (비어 있으면 mob)
  *   works      작업 -> 레벨 1~10 (예: 꿀꿀이 = 농사 1)
  *   capture    기본 포획 확률 % (체력이 꽉 찼을 때, 기본 스피어)
+ *   grade      필요 스피어 등급 1~5 (0 = 작업 레벨로 자동: 가장 높은 작업 레벨 1~2 → 1, 3~4 → 2 ... 9~10 → 5)
  *   icon       펠 상자에 보일 아이템
  */
 public final class PalType {
@@ -23,6 +24,15 @@ public final class PalType {
     public final Map<WorkType, Integer> works = new EnumMap<>(WorkType.class);
     public double capture = 20;
     public ItemStack icon;
+    public int grade = 0;
+
+    /** 잡으려면 필요한 스피어 등급 */
+    public int requiredTier() {
+        if (grade > 0) return Math.min(5, grade);
+        int max = 0;
+        for (int v : works.values()) max = Math.max(max, v);
+        return Math.max(1, Math.min(5, (max + 1) / 2));
+    }
 
     public PalType(String id) {
         this.id = id;

@@ -22,11 +22,18 @@ public final class PalRegistry {
         public final String id;
         public ItemStack item;
         public double power;
+        /** 스피어 등급 1~5: 펠의 필요 등급 이상이어야 잡을 수 있어요 */
+        public int tier = 1;
 
         Sphere(String id, ItemStack item, double power) {
             this.id = id;
             this.item = item;
             this.power = power;
+        }
+
+        Sphere(String id, ItemStack item, double power, int tier) {
+            this(id, item, power);
+            this.tier = Math.max(1, tier);
         }
     }
 
@@ -87,6 +94,7 @@ public final class PalRegistry {
             t.mob = s.getString("mob", "");
             t.workMob = s.getString("work-mob", "");
             t.capture = s.getDouble("capture", 20);
+            t.grade = s.getInt("grade", 0);
             t.icon = s.getItemStack("icon");
             ConfigurationSection ws = s.getConfigurationSection("works");
             if (ws != null) {
@@ -102,7 +110,7 @@ public final class PalRegistry {
         for (String id : sy.getKeys(false)) {
             ItemStack it = sy.getItemStack(id + ".item");
             if (it == null) continue;
-            spheres.put(id, new Sphere(id, it, sy.getDouble(id + ".power", 1)));
+            spheres.put(id, new Sphere(id, it, sy.getDouble(id + ".power", 1), sy.getInt(id + ".tier", defaultTier(id))));
         }
         // 기본 스피어 5종 (없는 것만 만들어요, 모양·배율은 관리 GUI 에서 바꿀 수 있어요)
         boolean added = false;
@@ -121,12 +129,35 @@ public final class PalRegistry {
             if (spheres.containsKey(d[0])) continue;
             double power = Double.parseDouble(d[2]);
             ItemStack it = Text.item(Material.SNOWBALL, d[1], List.of("&7야생 펠을 잡는 스피어",
-                    "&7포획 확률 &f×" + d[2], "",
+                    "&7등급 &f" + defaultTier(d[0]) + " &7· 포획 확률 &f×" + d[2], "",
                     "&e펠을 보고 Q 꾹: 포획 확률 보기", "&eQ 한 번 더: 던지기 &7/ 우클릭: 취소"));
-            spheres.put(d[0], new Sphere(d[0], it, power));
+            spheres.put(d[0], new Sphere(d[0], it, power, defaultTier(d[0])));
             added = true;
         }
         if (added) saveSpheres();
+    }
+
+    /** 기본 스피어 등급 (펠 1 · 단단한 2 · 묵직한 3 · 대담한 4 · 황홀한 5) */
+    public static int defaultTier(String id) {
+        return switch (id) {
+            case "단단한펠스피어" -> 2;
+            case "묵직한펠스피어" -> 3;
+            case "대담한펠스피어" -> 4;
+            case "황홀한펠스피어" -> 5;
+            default -> 1;
+        };
+    }
+
+    /** 이 등급 이상 스피어 중 가장 낮은 것의 이름 (안내용) */
+    public String sphereNameForTier(int tier) {
+        Sphere best = null;
+        for (Sphere s : spheres.values()) {
+            if (s.tier >= tier && (best == null || s.tier < best.tier)) best = s;
+        }
+        if (best == null) return "등급 " + tier + " 스피어";
+        return com.ch.play.Text.plainName(best.item.hasItemMeta() && best.item.getItemMeta().hasDisplayName()
+                ? net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacyAmpersand().serialize(best.item.getItemMeta().displayName())
+                : best.id);
     }
 
     public void saveTypes() {
@@ -137,6 +168,7 @@ public final class PalRegistry {
             s.set("mob", t.mob);
             s.set("work-mob", t.workMob);
             s.set("capture", t.capture);
+            s.set("grade", t.grade);
             if (t.icon != null) s.set("icon", t.icon);
             for (Map.Entry<WorkType, Integer> e : t.works.entrySet()) s.set("works." + e.getKey().korean, e.getValue());
         }
@@ -148,6 +180,7 @@ public final class PalRegistry {
         for (Sphere s : spheres.values()) {
             y.set(s.id + ".item", s.item);
             y.set(s.id + ".power", s.power);
+            y.set(s.id + ".tier", s.tier);
         }
         save(y, "spheres.yml");
     }

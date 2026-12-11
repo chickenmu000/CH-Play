@@ -47,16 +47,34 @@ public final class CaptureService {
         return reg().byMob(Mythic.type(e));
     }
 
-    public PalRegistry.Sphere sphereIn(Player p) {
+    /**
+     * 이 펠에 쓸 스피어 칸: 손에 든 스피어가 등급이 되면 그것,
+     * 아니면 인벤토리에서 등급이 되는 것 중 가장 낮은 등급 (-1 = 없음)
+     */
+    public int sphereSlot(Player p, PalType t) {
+        int need = t.requiredTier();
+        int hand = p.getInventory().getHeldItemSlot();
+        PalRegistry.Sphere hs = reg().sphereOf(p.getInventory().getItem(hand));
+        if (hs != null && hs.tier >= need) return hand;
         ItemStack[] inv = p.getInventory().getStorageContents();
-        for (ItemStack it : inv) {
-            PalRegistry.Sphere s = reg().sphereOf(it);
-            if (s != null) return s;
+        int best = -1, bestTier = Integer.MAX_VALUE;
+        for (int i = 0; i < inv.length; i++) {
+            PalRegistry.Sphere s = reg().sphereOf(inv[i]);
+            if (s != null && s.tier >= need && s.tier < bestTier) {
+                best = i;
+                bestTier = s.tier;
+            }
         }
-        return null;
+        return best;
     }
 
+    public PalRegistry.Sphere sphereAt(Player p, int slot) {
+        return slot < 0 ? null : reg().sphereOf(p.getInventory().getItem(slot));
+    }
+
+    /** 등급이 모자라거나 스피어가 없으면 0% */
     public double chance(PalType t, LivingEntity e, PalRegistry.Sphere s) {
+        if (s == null || s.tier < t.requiredTier()) return 0;
         double max = e.getAttribute(Attribute.MAX_HEALTH) == null ? e.getHealth() : e.getAttribute(Attribute.MAX_HEALTH).getValue();
         double lost = max <= 0 ? 0 : Math.max(0, Math.min(1, 1 - e.getHealth() / max));
         double c = t.capture * (s == null ? 1 : s.power) * (1 + 2 * lost);
@@ -91,21 +109,17 @@ public final class CaptureService {
             p.sendActionBar(Text.c("&7너무 멀거나 가려져 있어요."));
             return;
         }
-        // 스피어 1개 쓰기 (핫바부터)
-        ItemStack[] inv = p.getInventory().getStorageContents();
-        PalRegistry.Sphere sphere = null;
-        for (int i = 0; i < inv.length; i++) {
-            PalRegistry.Sphere s = reg().sphereOf(inv[i]);
-            if (s == null) continue;
-            sphere = s;
-            inv[i].setAmount(inv[i].getAmount() - 1);
-            p.getInventory().setItem(i, inv[i].getAmount() <= 0 ? null : inv[i]);
-            break;
-        }
+        // 등급이 되는 스피어 1개 쓰기
+        int slot = sphereSlot(p, t);
+        PalRegistry.Sphere sphere = sphereAt(p, slot);
         if (sphere == null) {
-            p.sendActionBar(Text.c("&c스피어가 없어요."));
+            p.sendActionBar(Text.c("&c" + reg().sphereNameForTier(t.requiredTier()) + " 이상이 있어야 잡을 수 있어요."));
+            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1f);
             return;
         }
+        ItemStack used = p.getInventory().getItem(slot);
+        used.setAmount(used.getAmount() - 1);
+        p.getInventory().setItem(slot, used.getAmount() <= 0 ? null : used);
         Location eye = p.getEyeLocation();
         Location aim = target.getLocation().add(0, target.getHeight() * 0.55, 0);
         Vector dir = aim.toVector().subtract(eye.toVector());
@@ -250,12 +264,14 @@ public final class CaptureService {
         LivingEntity le = byId(p, id);
         if (a[0].equals("cap_aim")) {
             PalType t = le == null ? null : wildType(le);
-            PalRegistry.Sphere s = sphereIn(p);
             if (t == null) {
                 Net.send(p, "cap_chance|" + id + "|-1|");
             } else {
+                PalRegistry.Sphere s = sphereAt(p, sphereSlot(p, t));
+                String need = s == null ? reg().sphereNameForTier(t.requiredTier()) + " 이상 필요" : "";
                 Net.send(p, "cap_chance|" + id + "|" + Text.money(Math.round(chance(t, le, s) * 10) / 10.0) + "|"
-                        + Text.plainName(t.name).replace('|', ' ') + "|" + (s == null ? 0 : 1) + "|" + iconSpec(t));
+                        + Text.plainName(t.name).replace('|', ' ') + "|" + (s == null ? 0 : 1) + "|" + iconSpec(t)
+                        + "|" + need.replace('|', ' '));
             }
         } else if (a[0].equals("cap_throw") && le != null) {
             throwAt(p, le);

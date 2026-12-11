@@ -178,6 +178,7 @@ public final class PalGui implements InventoryHolder {
                     "&7야생 몹: &f" + (t.mob.isEmpty() ? "&c없음" : t.mob + (ok ? "" : " &c(MythicMobs 에 없음)")),
                     "&7작업: &f" + t.worksText(),
                     "&7기본 포획 확률: &f" + Text.money(t.capture) + "%",
+                    "&7필요 스피어: &f" + plugin.pals().sphereNameForTier(t.requiredTier()) + " 이상 &8(등급 " + t.requiredTier() + ")",
                     "",
                     "&e클릭: 편집")), (p, c) -> go(p, new PalGui(plugin, Page.TYPE, p, t)));
         }
@@ -281,6 +282,22 @@ public final class PalGui implements InventoryHolder {
             });
         }
 
+        int need = t.requiredTier();
+        ItemStack gb = Text.item(Material.ENDER_EYE, "&d필요 스피어 등급 &f" + need + (t.grade == 0 ? " &7(자동)" : ""), List.of(
+                "&7이 등급 이상의 스피어로만 잡을 수 있어요.",
+                "&7지금: &f" + plugin.pals().sphereNameForTier(need) + " 이상",
+                "",
+                "&7자동 = 가장 높은 작업 레벨로",
+                "&8 1~2 → 1, 3~4 → 2, 5~6 → 3, 7~8 → 4, 9~10 → 5",
+                "",
+                "&e좌클릭: +1  &e우클릭: -1 &8(0 = 자동)"));
+        gb.setAmount(need);
+        set(22, gb, (p, c) -> {
+            t.grade = Math.max(0, Math.min(5, t.grade + (c.isRightClick() ? -1 : 1)));
+            plugin.pals().saveTypes();
+            render();
+        });
+
         ItemStack ic = icon(t);
         set(40, named(ic, "&e펠 아이콘 &7(" + (t.icon == null ? "없음" : "설정됨") + ")", List.of(
                 "&7펠 상자 · 포획 확률 창에 보여요.", "",
@@ -329,9 +346,10 @@ public final class PalGui implements InventoryHolder {
             if (i >= 45) break;
             ItemStack it = s.item.clone();
             it.setAmount(1);
-            set(i++, named(it, "&f" + s.id + " &7×" + Text.money(s.power), List.of(
+            set(i++, named(it, "&f" + s.id + " &7등급 " + s.tier + " · ×" + Text.money(s.power), List.of(
+                    "&7등급 &f" + s.tier + " &7(이 등급 이하 펠을 잡아요)",
                     "&7포획 확률 배율 ×" + Text.money(s.power), "",
-                    "&e좌클릭: 배율 입력", "&e우클릭: 16개 받기",
+                    "&e좌클릭: 배율·등급 입력", "&e우클릭: 16개 받기",
                     "&e쉬프트+좌클릭: 손에 든 아이템 모양으로", "&c쉬프트+우클릭: 삭제")), (p, c) -> {
                 if (c == ClickType.SHIFT_LEFT) {
                     ItemStack hand = p.getInventory().getItemInMainHand();
@@ -351,8 +369,10 @@ public final class PalGui implements InventoryHolder {
                 } else if (c.isRightClick()) {
                     p.getInventory().addItem(plugin.pals().sphereItem(s, 16));
                 } else {
-                    ask(p, "&f" + s.id + " 배율을 입력하세요. &7(예: 1.5)", text -> {
-                        s.power = Math.max(0, Double.parseDouble(text.trim()));
+                    ask(p, "&f" + s.id + " &f<배율> [등급] 을 입력하세요. &7(예: 1.5 2)", text -> {
+                        String[] a = text.trim().split("\\s+");
+                        s.power = Math.max(0, Double.parseDouble(a[0]));
+                        if (a.length > 1) s.tier = Math.max(1, Math.min(5, Integer.parseInt(a[1])));
                         plugin.pals().saveSpheres();
                     });
                 }
@@ -381,7 +401,10 @@ public final class PalGui implements InventoryHolder {
                     }
                 }
                 String id = name.replaceAll("\\s+", "");
-                plugin.pals().spheres().put(id, new PalRegistry.Sphere(id, proto, power));
+                PalRegistry.Sphere prev = plugin.pals().spheres().get(id);
+                PalRegistry.Sphere ns = new PalRegistry.Sphere(id, proto, power);
+                ns.tier = prev != null ? prev.tier : 1;
+                plugin.pals().spheres().put(id, ns);
                 plugin.pals().saveSpheres();
                 plugin.msg(p, "&a스피어 등록: &f" + id + " ×" + Text.money(power));
             });
