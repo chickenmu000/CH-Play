@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '1.0.0'
+version: '1.1.0'
 api-version: '1.21'
 author: chickenmu000
 description: 거주구역 (땅문서로 땅 구매) · 펠 · 생활 콘텐츠
@@ -14,6 +14,14 @@ commands:
     description: 내 땅
     aliases: [land, plot]
     usage: /땅 [이동|집설정|초대|추방|포기]
+  펠:
+    description: 내 펠 상자
+    aliases: [pal, pals]
+    usage: /펠
+  펠관리:
+    description: 펠 종류 · 스피어 관리 (관리자)
+    aliases: [paladmin]
+    usage: /펠관리 [스피어|리로드]
 permissions:
   chplay.admin:
     description: 거주구역 관리

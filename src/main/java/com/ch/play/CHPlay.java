@@ -1,6 +1,7 @@
 package com.ch.play;
 
 import com.ch.play.land.*;
+import com.ch.play.pal.*;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -25,6 +26,11 @@ public final class CHPlay extends JavaPlugin {
     private LandListener land;
     private ChatInput chat;
     private final Economy economy = new Economy();
+    private PalRegistry pals;
+    private PalStorage palStorage;
+    private CaptureService capture;
+    private PalListener palListener;
+    private String channel;
 
     public static CHPlay get() { return instance; }
 
@@ -41,6 +47,24 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(chat, this);
         getServer().getPluginManager().registerEvents(new GuiListener(this), this);
 
+        // 2단계 펠
+        pals = new PalRegistry(this);
+        pals.load();
+        palStorage = new PalStorage(this);
+        capture = new CaptureService(this);
+        palListener = new PalListener(this);
+        getServer().getPluginManager().registerEvents(palListener, this);
+        channel = Net.channel();
+        if (channel != null) getServer().getMessenger().registerIncomingPluginChannel(this, channel, palListener);
+        PalCommands pcmd = new PalCommands(this);
+        for (String n : new String[]{"펠", "펠관리"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(pcmd);
+                pc.setTabCompleter(pcmd);
+            }
+        }
+
         LandCommands lc = new LandCommands(this);
         for (String n : new String[]{"거주구역", "땅"}) {
             PluginCommand pc = getCommand(n);
@@ -53,16 +77,19 @@ public final class CHPlay extends JavaPlugin {
             economy.hook();
             getLogger().info("Vault 경제 " + (economy.ok() ? "연결" : "없음 (땅 가격 골드는 안 써요)"));
         });
-        getLogger().info("CH-Play 켜짐 (땅 " + plots.all().size() + "개)");
+        getLogger().info("CH-Play 켜짐 (땅 " + plots.all().size() + "개, 펠 " + pals.types().size() + "종, 클라 모드 "
+                + (channel == null ? "연결 안 됨 - 스피어는 우클릭으로" : "연결") + ")");
     }
 
     @Override
     public void onDisable() {
         for (Player p : Bukkit.getOnlinePlayers()) {
             Object h = p.getOpenInventory().getTopInventory().getHolder();
-            if (h instanceof BuyGui || h instanceof LandAdminGui) p.closeInventory();
+            if (h instanceof BuyGui || h instanceof LandAdminGui || h instanceof PalGui) p.closeInventory();
         }
         if (plots != null) plots.save();
+        if (palStorage != null) palStorage.saveAll();
+        if (channel != null) getServer().getMessenger().unregisterIncomingPluginChannel(this, channel);
         instance = null;
     }
 
@@ -71,6 +98,10 @@ public final class CHPlay extends JavaPlugin {
     public LandListener land() { return land; }
     public ChatInput chat() { return chat; }
     public Economy economy() { return economy; }
+    public PalRegistry pals() { return pals; }
+    public PalStorage palStorage() { return palStorage; }
+    public CaptureService capture() { return capture; }
+    public PalListener palListener() { return palListener; }
 
     /** 땅 밖에서도 아무것도 못 하게 막는 월드 (거주구역 월드) */
     public boolean protectedWorld(World w) {

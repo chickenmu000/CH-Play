@@ -1,0 +1,17 @@
+package com.ch.play.pal;
+
+import java.util.UUID;
+
+/** 플레이어가 잡은 펠 한 마리 */
+public final class OwnedPal {
+    public final UUID id;
+    public final String type;
+    public String nick = "";
+    public final long caughtAt;
+
+    public OwnedPal(UUID id, String type, long caughtAt) {
+        this.id = id;
+        this.type = type;
+        this.caughtAt = caughtAt;
+    }
+}

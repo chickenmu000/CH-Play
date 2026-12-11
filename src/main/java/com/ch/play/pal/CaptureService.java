@@ -1,0 +1,293 @@
+package com.ch.play.pal;
+
+import com.ch.play.CHPlay;
+import com.ch.play.Mythic;
+import com.ch.play.Net;
+import com.ch.play.Text;
+import net.kyori.adventure.title.Title;
+import org.bukkit.*;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.entity.*;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+
+import java.time.Duration;
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * 포획.
+ *   확률 = 펠 기본 확률 × 스피어 배율 × (1 + 2 × 잃은 체력 비율)   (최대 100%)
+ *   -> 체력이 꽉 차면 기본, 거의 없으면 3배
+ * 스피어가 맞으면 3번 흔들리고 결과가 나와요.
+ */
+public final class CaptureService {
+
+    public static final double RANGE = 25;
+
+    private record Flying(UUID player, String sphere, UUID target) {}
+
+    private final CHPlay plugin;
+    private final Map<UUID, Flying> flying = new HashMap<>();
+    private final Set<UUID> shaking = new HashSet<>();
+    private final Map<UUID, String> lastWild = new HashMap<>();
+
+    public CaptureService(CHPlay plugin) {
+        this.plugin = plugin;
+        Bukkit.getScheduler().runTaskTimer(plugin, this::sendWildLists, 40L, 40L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::actionBarHints, 20L, 10L);
+    }
+
+    private PalRegistry reg() { return plugin.pals(); }
+
+    /** 잡을 수 있는 야생 펠이면 그 종류 */
+    public PalType wildType(Entity e) {
+        if (!(e instanceof LivingEntity le) || e instanceof Player || le.isDead() || shaking.contains(e.getUniqueId())) return null;
+        return reg().byMob(Mythic.type(e));
+    }
+
+    public PalRegistry.Sphere sphereIn(Player p) {
+        ItemStack[] inv = p.getInventory().getStorageContents();
+        for (ItemStack it : inv) {
+            PalRegistry.Sphere s = reg().sphereOf(it);
+            if (s != null) return s;
+        }
+        return null;
+    }
+
+    public double chance(PalType t, LivingEntity e, PalRegistry.Sphere s) {
+        double max = e.getAttribute(Attribute.MAX_HEALTH) == null ? e.getHealth() : e.getAttribute(Attribute.MAX_HEALTH).getValue();
+        double lost = max <= 0 ? 0 : Math.max(0, Math.min(1, 1 - e.getHealth() / max));
+        double c = t.capture * (s == null ? 1 : s.power) * (1 + 2 * lost);
+        return Math.max(0.5, Math.min(100, c));
+    }
+
+    /** 바라보는 야생 펠 (25칸) */
+    public LivingEntity lookingAt(Player p) {
+        RayTraceResult r = p.getWorld().rayTraceEntities(p.getEyeLocation(), p.getEyeLocation().getDirection(), RANGE, 0.6,
+                e -> e != p && wildType(e) != null);
+        if (r == null || !(r.getHitEntity() instanceof LivingEntity le)) return null;
+        if (!p.hasLineOfSight(le)) return null;
+        return le;
+    }
+
+    public LivingEntity byId(Player p, int id) {
+        for (Entity e : p.getNearbyEntities(RANGE + 5, RANGE + 5, RANGE + 5)) {
+            if (e.getEntityId() == id && e instanceof LivingEntity le) return le;
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ 던지기
+
+    public void throwAt(Player p, LivingEntity target) {
+        PalType t = wildType(target);
+        if (t == null) {
+            p.sendActionBar(Text.c("&7잡을 수 있는 펠이 아니에요."));
+            return;
+        }
+        if (target.getLocation().distanceSquared(p.getLocation()) > RANGE * RANGE || !p.hasLineOfSight(target)) {
+            p.sendActionBar(Text.c("&7너무 멀거나 가려져 있어요."));
+            return;
+        }
+        // 스피어 1개 쓰기 (핫바부터)
+        ItemStack[] inv = p.getInventory().getStorageContents();
+        PalRegistry.Sphere sphere = null;
+        for (int i = 0; i < inv.length; i++) {
+            PalRegistry.Sphere s = reg().sphereOf(inv[i]);
+            if (s == null) continue;
+            sphere = s;
+            inv[i].setAmount(inv[i].getAmount() - 1);
+            p.getInventory().setItem(i, inv[i].getAmount() <= 0 ? null : inv[i]);
+            break;
+        }
+        if (sphere == null) {
+            p.sendActionBar(Text.c("&c스피어가 없어요."));
+            return;
+        }
+        Location eye = p.getEyeLocation();
+        Location aim = target.getLocation().add(0, target.getHeight() * 0.55, 0);
+        Vector dir = aim.toVector().subtract(eye.toVector());
+        double dist = dir.length();
+        dir.normalize().multiply(Math.min(2.2, 1.0 + dist * 0.06)).add(new Vector(0, dist * 0.012, 0));
+        Snowball ball = p.launchProjectile(Snowball.class, dir);
+        ball.setItem(reg().sphereItem(sphere, 1));
+        flying.put(ball.getUniqueId(), new Flying(p.getUniqueId(), sphere.id, target.getUniqueId()));
+        p.playSound(p.getLocation(), Sound.ENTITY_SNOWBALL_THROW, 0.6f, 0.8f);
+        // 3초 안에 안 맞으면 돌려주기
+        UUID ballId = ball.getUniqueId();
+        String sphereId = sphere.id;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (flying.remove(ballId) != null) {
+                ball.remove();
+                giveBack(p, sphereId);
+            }
+        }, 60L);
+    }
+
+    private void giveBack(Player p, String sphereId) {
+        PalRegistry.Sphere s = reg().spheres().get(sphereId);
+        if (s == null || !p.isOnline()) return;
+        p.getInventory().addItem(reg().sphereItem(s, 1)).values().forEach(i -> p.getWorld().dropItemNaturally(p.getLocation(), i));
+    }
+
+    /** 스피어가 뭔가에 맞았을 때 (PalListener 가 불러요). true = 우리 스피어 */
+    public boolean onHit(Projectile proj, Entity hit) {
+        Flying f = flying.remove(proj.getUniqueId());
+        if (f == null) return false;
+        proj.remove();
+        Player p = Bukkit.getPlayer(f.player());
+        if (p == null) return true;
+        PalRegistry.Sphere sphere = reg().spheres().get(f.sphere());
+        PalType t = hit == null ? null : wildType(hit);
+        if (t == null || !(hit instanceof LivingEntity le)) {
+            p.sendActionBar(Text.c("&7빗나갔어요. 스피어를 돌려받았어요."));
+            giveBack(p, f.sphere());
+            return true;
+        }
+        shake(p, le, t, sphere);
+        return true;
+    }
+
+    // ------------------------------------------------------------------ 흔들기
+
+    private void shake(Player p, LivingEntity target, PalType t, PalRegistry.Sphere sphere) {
+        double chance = chance(t, target, sphere);
+        boolean success = ThreadLocalRandom.current().nextDouble() * 100 < chance;
+        shaking.add(target.getUniqueId());
+        boolean hadAI = target instanceof Mob m && m.hasAI();
+        if (target instanceof Mob m) m.setAI(false);
+        target.setInvulnerable(true);
+        target.setInvisible(true);
+
+        Location at = target.getLocation().add(0, 0.25, 0);
+        ItemDisplay ball = target.getWorld().spawn(at, ItemDisplay.class, d -> {
+            d.setItemStack(reg().sphereItem(sphere, 1));
+            d.setPersistent(false);
+        });
+        at.getWorld().spawnParticle(Particle.END_ROD, at.clone().add(0, 0.3, 0), 10, 0.2, 0.2, 0.2, 0.05);
+        at.getWorld().playSound(at, Sound.BLOCK_AMETHYST_BLOCK_HIT, 0.8f, 1.4f);
+        p.sendActionBar(Text.c("&e" + Text.plainName(t.name) + " &7포획 중... &f" + Text.money(Math.round(chance * 10) / 10.0) + "%"));
+
+        // 실패면 1~3번째 흔들림 중 하나에서 깨져요
+        int breakAt = success ? 99 : 1 + ThreadLocalRandom.current().nextInt(3);
+        new BukkitRunnable() {
+            int tick = 0;
+
+            @Override
+            public void run() {
+                tick++;
+                if (!target.isValid() || !ball.isValid()) {
+                    end(false);
+                    return;
+                }
+                int shakeNo = tick / 15; // 15틱마다 한 번
+                if (tick % 15 == 0 && shakeNo <= 3) {
+                    if (shakeNo >= breakAt) {
+                        end(false);
+                        return;
+                    }
+                    if (shakeNo == 3) {
+                        end(true);
+                        return;
+                    }
+                    Location l = ball.getLocation();
+                    float yaw = (shakeNo % 2 == 0) ? 25 : -25;
+                    ball.setRotation(yaw, 0);
+                    l.getWorld().playSound(l, Sound.BLOCK_STONE_BUTTON_CLICK_ON, 0.6f, 1.6f);
+                    l.getWorld().spawnParticle(Particle.CRIT, l.clone().add(0, 0.3, 0), 6, 0.15, 0.15, 0.15, 0.05);
+                } else if (tick % 15 == 7) {
+                    ball.setRotation(0, 0);
+                }
+            }
+
+            void end(boolean caught) {
+                cancel();
+                shaking.remove(target.getUniqueId());
+                Location l = ball.getLocation();
+                ball.remove();
+                if (caught && target.isValid()) {
+                    target.remove();
+                    OwnedPal pal = new OwnedPal(UUID.randomUUID(), t.id, System.currentTimeMillis());
+                    plugin.palStorage().get(p.getUniqueId()).add(pal);
+                    plugin.palStorage().save(p.getUniqueId());
+                    l.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, l.clone().add(0, 0.5, 0), 20, 0.4, 0.4, 0.4, 0);
+                    l.getWorld().playSound(l, Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);
+                    if (p.isOnline()) {
+                        p.showTitle(Title.title(Text.c("&a포획 성공!"), Text.c("&f" + t.name),
+                                Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(1500), Duration.ofMillis(400))));
+                        plugin.msg(p, "&a" + Text.plainName(t.name) + " &f을(를) 잡았어요! &7(/펠 로 확인)");
+                    }
+                } else {
+                    if (target.isValid()) {
+                        target.setInvisible(false);
+                        target.setInvulnerable(false);
+                        if (target instanceof Mob m) m.setAI(hadAI);
+                    }
+                    l.getWorld().spawnParticle(Particle.CLOUD, l.clone().add(0, 0.4, 0), 12, 0.3, 0.3, 0.3, 0.02);
+                    l.getWorld().playSound(l, Sound.ENTITY_ITEM_BREAK, 0.7f, 1.2f);
+                    if (p.isOnline()) p.sendActionBar(Text.c("&c" + Text.plainName(t.name) + " 이(가) 빠져나왔어요!"));
+                }
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    // ------------------------------------------------------------------ 클라 모드
+
+    /** 모드 사용자: 근처 야생 펠 목록 (Q 로 조준할 수 있는 대상)  palw|id,id,... */
+    private void sendWildLists() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (!Net.modded(p)) continue;
+            StringJoiner j = new StringJoiner(",");
+            for (Entity e : p.getNearbyEntities(32, 24, 32)) if (wildType(e) != null) j.add(String.valueOf(e.getEntityId()));
+            String msg = "palw|" + j;
+            if (msg.equals(lastWild.get(p.getUniqueId()))) continue;
+            lastWild.put(p.getUniqueId(), msg);
+            Net.send(p, msg);
+        }
+    }
+
+    /** 모드 없는 사람: 스피어를 들고 펠을 보면 액션바에 확률 */
+    private void actionBarHints() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (Net.modded(p)) continue;
+            PalRegistry.Sphere s = reg().sphereOf(p.getInventory().getItemInMainHand());
+            if (s == null) continue;
+            LivingEntity le = lookingAt(p);
+            if (le == null) continue;
+            PalType t = wildType(le);
+            p.sendActionBar(Text.c("&f" + Text.plainName(t.name) + " &7포획 확률 &e" + Text.money(Math.round(chance(t, le, s) * 10) / 10.0) + "% &8(우클릭: 던지기)"));
+        }
+    }
+
+    /** 클라 -> 서버: cap_aim|id  /  cap_throw|id */
+    public void onMessage(Player p, String msg) {
+        String[] a = msg.split("\\|");
+        if (a.length < 2) return;
+        int id;
+        try {
+            id = Integer.parseInt(a[1]);
+        } catch (NumberFormatException e) {
+            return;
+        }
+        LivingEntity le = byId(p, id);
+        if (a[0].equals("cap_aim")) {
+            PalType t = le == null ? null : wildType(le);
+            PalRegistry.Sphere s = sphereIn(p);
+            if (t == null) {
+                Net.send(p, "cap_chance|" + id + "|-1|");
+            } else {
+                Net.send(p, "cap_chance|" + id + "|" + Text.money(Math.round(chance(t, le, s) * 10) / 10.0) + "|"
+                        + Text.plainName(t.name).replace('|', ' ') + "|" + (s == null ? 0 : 1));
+            }
+        } else if (a[0].equals("cap_throw") && le != null) {
+            throwAt(p, le);
+        }
+    }
+
+    public void forget(UUID player) {
+        lastWild.remove(player);
+    }
+}

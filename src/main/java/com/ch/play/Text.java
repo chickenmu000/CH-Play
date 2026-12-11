@@ -35,6 +35,11 @@ public final class Text {
         return it;
     }
 
+    /** 색코드 뺀 이름 */
+    public static String plainName(String s) {
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(c(s));
+    }
+
     public static String money(double v) {
         java.math.BigDecimal bd = java.math.BigDecimal.valueOf(v).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros();
         java.text.DecimalFormat df = new java.text.DecimalFormat(bd.scale() <= 0 ? "#,##0" : "#,##0.##",

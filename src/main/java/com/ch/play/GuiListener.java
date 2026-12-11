@@ -21,6 +21,24 @@ public final class GuiListener implements Listener {
     @EventHandler
     public void onClick(InventoryClickEvent e) {
         InventoryHolder h = e.getView().getTopInventory().getHolder();
+        if (h instanceof com.ch.play.pal.PalGui pg) {
+            int raw = e.getRawSlot();
+            if (raw >= e.getView().getTopInventory().getSize()) {
+                // 내 인벤토리: 집기는 되고(아이콘 바꾸기용), 쉬프트로 넣기는 막기
+                if (e.isShiftClick()) e.setCancelled(true);
+                return;
+            }
+            e.setCancelled(true);
+            if (raw < 0 || !(e.getWhoClicked() instanceof Player p)) return;
+            com.ch.play.pal.PalGui.Action a = pg.action(raw);
+            if (a == null) return;
+            try {
+                a.run(p, e.getClick());
+            } catch (RuntimeException ex) {
+                plugin.msg(p, "&c처리 중 오류: " + ex.getMessage());
+            }
+            return;
+        }
         if (!(h instanceof BuyGui) && !(h instanceof LandAdminGui)) return;
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p)) return;
@@ -37,6 +55,6 @@ public final class GuiListener implements Listener {
     @EventHandler
     public void onDrag(InventoryDragEvent e) {
         InventoryHolder h = e.getView().getTopInventory().getHolder();
-        if (h instanceof BuyGui || h instanceof LandAdminGui) e.setCancelled(true);
+        if (h instanceof BuyGui || h instanceof LandAdminGui || h instanceof com.ch.play.pal.PalGui) e.setCancelled(true);
     }
 }
