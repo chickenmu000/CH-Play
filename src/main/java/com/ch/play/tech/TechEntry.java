@@ -20,6 +20,8 @@ public final class TechEntry {
     public int level = 1;
     public int points = 1;
     public double gold = 0;
+    /** 설명 (비어 있으면 종류에 맞게 자동) */
+    public String desc = "";
     public final List<ItemStack> materials = new ArrayList<>();
 
     public TechEntry(String id) {

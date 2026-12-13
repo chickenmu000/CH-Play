@@ -27,8 +27,20 @@ public final class TechCommands implements TabExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (command.getName().equals("기술")) {
-            if (sender instanceof Player p) new TechGui(plugin, p, false, 0).open(p);
+        if (command.getName().equals("기술") || command.getName().equals("연구소")) {
+            if (sender instanceof Player p) {
+                if (args.length > 0 && args[0].equals("창")) new TechGui(plugin, p, false, 0).open(p);
+                else plugin.research().open(p);
+            }
+            return true;
+        }
+        if (command.getName().equals("개척")) {
+            if (sender instanceof Player p) {
+                TechRegistry.Data d = plugin.tech().data(p);
+                boolean max = d.level >= plugin.pioneer().maxLevel();
+                plugin.msg(p, "&b개척 레벨 &f" + d.level + (max ? " &6(MAX)" : " &7(" + d.exp + "/" + plugin.pioneer().need(d.level) + ")")
+                        + " &8· &e연구 포인트 " + d.points);
+            }
             return true;
         }
         if (!sender.hasPermission("chplay.admin")) {
@@ -51,7 +63,8 @@ public final class TechCommands implements TabExecutor {
                 int n = Integer.parseInt(v.replace("+", ""));
                 d.points = Math.max(0, v.startsWith("+") || v.startsWith("-") ? d.points + n : n);
                 plugin.tech().save(to.getUniqueId());
-                plugin.msg(sender, to.getName() + " 기술 포인트: " + d.points);
+                plugin.pioneer().sendHud(to);
+                plugin.msg(sender, to.getName() + " 연구 포인트: " + d.points);
             }
             case "초기화" -> {
                 Player to = args.length >= 2 ? Bukkit.getPlayerExact(args[1]) : null;
@@ -61,16 +74,38 @@ public final class TechCommands implements TabExecutor {
                 }
                 TechRegistry.Data d = plugin.tech().data(to);
                 d.unlocked.clear();
-                d.points = 0;
-                d.rewarded = -1;
-                plugin.tech().reward(to, to.getLevel());
-                plugin.msg(sender, to.getName() + " 기술을 초기화했어요. 포인트 " + d.points);
+                d.points = (d.level - 1) * plugin.tech().pointsPerLevel;
+                plugin.tech().save(to.getUniqueId());
+                plugin.pioneer().sendHud(to);
+                plugin.msg(sender, to.getName() + " 연구를 초기화했어요. 포인트 " + d.points + " (개척 레벨 " + d.level + " 기준)");
+            }
+            case "레벨" -> {
+                Player to = args.length >= 3 ? Bukkit.getPlayerExact(args[1]) : null;
+                if (to == null) {
+                    plugin.msg(sender, "&7/기술관리 레벨 <닉> <레벨> &8(접속 중, 포인트는 안 바뀌어요)");
+                    return true;
+                }
+                TechRegistry.Data d = plugin.tech().data(to);
+                d.level = Math.max(1, Math.min(plugin.pioneer().maxLevel(), Integer.parseInt(args[2])));
+                d.exp = 0;
+                plugin.tech().save(to.getUniqueId());
+                plugin.pioneer().sendHud(to);
+                plugin.msg(sender, to.getName() + " 개척 레벨: " + d.level);
+            }
+            case "경험치" -> {
+                Player to = args.length >= 3 ? Bukkit.getPlayerExact(args[1]) : null;
+                if (to == null) {
+                    plugin.msg(sender, "&7/기술관리 경험치 <닉> <양> &8(접속 중)");
+                    return true;
+                }
+                plugin.pioneer().addExp(to, Long.parseLong(args[2].replace("+", "")), "관리자");
+                plugin.msg(sender, to.getName() + " 에게 개척 경험치 " + args[2]);
             }
             case "리로드" -> {
                 plugin.tech().load();
                 plugin.msg(sender, "기술 목록을 다시 불러왔어요.");
             }
-            default -> plugin.msg(sender, "&7/기술관리 [포인트|초기화|리로드]");
+            default -> plugin.msg(sender, "&7/기술관리 [포인트|레벨|경험치|초기화|리로드]");
         }
         return true;
     }
@@ -79,7 +114,7 @@ public final class TechCommands implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (!command.getName().equals("기술관리")) return out;
-        if (args.length == 1) out.addAll(List.of("포인트", "초기화", "리로드"));
+        if (args.length == 1) out.addAll(List.of("포인트", "레벨", "경험치", "초기화", "리로드"));
         else if (args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         String last = args.length == 0 ? "" : args[args.length - 1];
         out.removeIf(s -> !s.startsWith(last));

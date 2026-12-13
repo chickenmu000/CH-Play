@@ -40,7 +40,7 @@ public final class TechGui implements InventoryHolder, StationMenu {
         this.viewer = viewer;
         this.admin = admin;
         this.pageNo = pageNo;
-        this.inventory = Bukkit.createInventory(this, 54, Text.c(admin ? "&8기술 관리" : "&8기술"));
+        this.inventory = Bukkit.createInventory(this, 54, Text.c(admin ? "&8연구소 관리" : "&8연구소"));
         render();
     }
 
@@ -96,7 +96,7 @@ public final class TechGui implements InventoryHolder, StationMenu {
         inventory.clear();
         actions.clear();
         TechRegistry.Data d = reg().data(viewer);
-        int level = viewer.getLevel();
+        int level = d.level;
         List<Map.Entry<Integer, List<TechEntry>>> rows = reg().rows();
         int pages = Math.max(1, (rows.size() + ROWS - 1) / ROWS);
         pageNo = Math.max(0, Math.min(pageNo, pages - 1));
@@ -107,7 +107,7 @@ public final class TechGui implements InventoryHolder, StationMenu {
             int lv = rows.get(idx).getKey();
             boolean reached = level >= lv;
             ItemStack badge = Text.item(reached ? Material.EXPERIENCE_BOTTLE : Material.GLASS_BOTTLE,
-                    (reached ? "&a" : "&7") + "Lv." + lv, List.of(reached ? "&7해금할 수 있는 레벨이에요." : "&c레벨 " + lv + "이 되면 열려요."));
+                    (reached ? "&a" : "&7") + "Lv." + lv, List.of(reached ? "&7해금할 수 있는 레벨이에요." : "&c개척 레벨 " + lv + "이 되면 열려요."));
             badge.setAmount(Math.max(1, Math.min(64, lv)));
             inventory.setItem(r * 9, badge);
             List<TechEntry> list = rows.get(idx).getValue();
@@ -116,9 +116,10 @@ public final class TechGui implements InventoryHolder, StationMenu {
 
         if (pageNo > 0) set(45, Text.item(Material.ARROW, "&7◀ 이전", List.of()), (p, c) -> { pageNo--; render(); });
         if (pageNo < pages - 1) set(53, Text.item(Material.ARROW, "&7다음 ▶", List.of()), (p, c) -> { pageNo++; render(); });
-        inventory.setItem(49, Text.item(Material.NETHER_STAR, "&b기술 포인트 &f" + d.points, List.of(
-                "&7레벨이 오를 때마다 &f" + reg().pointsPerLevel + "포인트&7를 받아요.",
-                "&7지금 레벨: &f" + level,
+        long need = plugin.pioneer().need(level);
+        inventory.setItem(49, Text.item(Material.NETHER_STAR, "&b연구 포인트 &f" + d.points, List.of(
+                "&7개척 레벨이 오를 때마다 &f" + reg().pointsPerLevel + "포인트&7를 받아요.",
+                "&7개척 레벨: &f" + level + (level >= plugin.pioneer().maxLevel() ? " &6(MAX)" : " &7(" + d.exp + "/" + need + ")"),
                 "&7해금한 기술: &f" + d.unlocked.size() + "/" + reg().entries().size())));
         if (admin) {
             set(47, Text.item(Material.LIME_DYE, "&a새 기술: 작업장 · 음식통", List.of("&7아직 기술에 없는 작업장 · 음식통을 골라 넣어요.")),
@@ -155,8 +156,8 @@ public final class TechGui implements InventoryHolder, StationMenu {
             return;
         }
         if (admin) lore.add("&8ID: " + e.id);
-        lore.add("&7필요 레벨: " + (level >= e.level ? "&a" : "&c") + e.level);
-        lore.add("&7기술 포인트: " + (unlocked ? "&a해금함" : (d.points >= e.points ? "&a" : "&c") + e.points));
+        lore.add("&7필요 개척 레벨: " + (level >= e.level ? "&a" : "&c") + e.level);
+        lore.add("&7연구 포인트: " + (unlocked ? "&a연구함" : (d.points >= e.points ? "&a" : "&c") + e.points));
         lore.add("&7만들 때 재료:");
         for (ItemStack m : e.materials) {
             int have = count(viewer, m);
@@ -166,9 +167,9 @@ public final class TechGui implements InventoryHolder, StationMenu {
         if (e.gold > 0) lore.add("&7골드: &6" + Text.money(e.gold));
         lore.add("");
         if (admin) lore.add("&e클릭: 편집");
-        else if (unlocked) lore.add("&a해금함 &7- &e클릭: 만들기");
-        else if (level < e.level) lore.add("&c레벨 " + e.level + "이 되면 해금할 수 있어요.");
-        else lore.add("&e클릭: 해금 (" + e.points + "포인트)");
+        else if (unlocked) lore.add("&a연구함 &7- &e클릭: 만들기");
+        else if (level < e.level) lore.add("&c개척 레벨 " + e.level + "이 되면 연구할 수 있어요.");
+        else lore.add("&e클릭: 연구 (" + e.points + "포인트)");
 
         String name = unlocked || admin || level >= e.level ? reg().name(e) : "&8" + TechRegistry.text(reg().name(e));
         set(slot, decorate(result, name, lore, unlocked && !admin), (p, c) -> {
@@ -183,46 +184,12 @@ public final class TechGui implements InventoryHolder, StationMenu {
     }
 
     private void unlock(Player p, TechEntry e, TechRegistry.Data d) {
-        if (p.getLevel() < e.level) {
-            plugin.msg(p, "&c레벨 " + e.level + "이 되어야 해금할 수 있어요.");
-            return;
-        }
-        if (d.points < e.points) {
-            plugin.msg(p, "&c기술 포인트가 부족해요. &7(" + d.points + "/" + e.points + ")");
-            return;
-        }
-        d.points -= e.points;
-        d.unlocked.add(e.id);
-        reg().save(p.getUniqueId());
-        p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1.2f);
-        plugin.msg(p, "&a" + TechRegistry.text(reg().name(e)) + " &a해금! &7다시 클릭하면 만들 수 있어요.");
+        String err = reg().unlock(p, e);
+        if (err != null) plugin.msg(p, err);
     }
 
     private void build(Player p, TechEntry e) {
-        ItemStack result = reg().result(e);
-        if (result == null) return;
-        for (ItemStack m : e.materials) {
-            if (count(p, m) < m.getAmount()) {
-                plugin.msg(p, "&c재료가 부족해요: &f" + itemName(m) + " ×" + m.getAmount());
-                return;
-            }
-        }
-        if (e.gold > 0) {
-            if (!plugin.economy().ok() || plugin.economy().balance(p) < e.gold) {
-                plugin.msg(p, "&c골드가 부족해요. &7(" + Text.money(e.gold) + " 필요)");
-                return;
-            }
-        }
-        if (e.gold > 0 && !plugin.economy().withdraw(p, e.gold)) {
-            plugin.msg(p, "&c골드를 내지 못했어요.");
-            return;
-        }
-        for (ItemStack m : e.materials) {
-            ItemStack rm = m.clone();
-            p.getInventory().removeItem(rm);
-        }
-        p.getInventory().addItem(result).values().forEach(r -> p.getWorld().dropItemNaturally(p.getLocation(), r));
-        p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_USE, 0.4f, 1.4f);
-        plugin.msg(p, "&a" + TechRegistry.text(reg().name(e)) + " &a을(를) 만들었어요.");
+        String err = reg().build(p, e);
+        if (err != null) plugin.msg(p, err);
     }
 }

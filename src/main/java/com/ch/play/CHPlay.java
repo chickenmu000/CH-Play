@@ -44,6 +44,8 @@ public final class CHPlay extends JavaPlugin {
     private RecipeRegistry recipes;
     private FoodService food;
     private TechRegistry tech;
+    private PioneerService pioneer;
+    private ResearchNet research;
 
     public static CHPlay get() { return instance; }
 
@@ -131,9 +133,12 @@ public final class CHPlay extends JavaPlugin {
         // 기술 (레벨업 → 포인트 → 해금 → 만들기)
         tech = new TechRegistry(this);
         tech.load();
+        pioneer = new PioneerService(this);
+        getServer().getPluginManager().registerEvents(pioneer, this);
+        research = new ResearchNet(this);
         getServer().getPluginManager().registerEvents(new TechListener(this), this);
         TechCommands tcmd = new TechCommands(this);
-        for (String n : new String[]{"기술", "기술관리"}) {
+        for (String n : new String[]{"기술", "기술관리", "연구소", "개척"}) {
             PluginCommand pc = getCommand(n);
             if (pc != null) {
                 pc.setExecutor(tcmd);
@@ -213,6 +218,8 @@ public final class CHPlay extends JavaPlugin {
     public RecipeRegistry recipes() { return recipes; }
     public FoodService food() { return food; }
     public TechRegistry tech() { return tech; }
+    public PioneerService pioneer() { return pioneer; }
+    public ResearchNet research() { return research; }
 
     /** 땅 밖에서도 아무것도 못 하게 막는 월드 (거주구역 월드) */
     public boolean protectedWorld(World w) {

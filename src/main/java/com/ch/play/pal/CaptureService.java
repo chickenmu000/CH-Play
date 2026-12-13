@@ -225,6 +225,7 @@ public final class CaptureService {
                     pal.speed = reg().rollSpeed(t);
                     plugin.palStorage().get(p.getUniqueId()).add(pal);
                     plugin.palStorage().save(p.getUniqueId());
+                    if (p.isOnline()) plugin.pioneer().onCapture(p, t);
                     l.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, l.clone().add(0, 0.5, 0), 20, 0.4, 0.4, 0.4, 0);
                     l.getWorld().playSound(l, Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);
                     if (p.isOnline()) {
@@ -291,7 +292,11 @@ public final class CaptureService {
 
     /** 클라 모드 아이콘: 아이템ID#아이템모델#커스텀모델숫자#문자열 */
     public static String iconSpec(PalType t) {
-        ItemStack it = t.icon;
+        return spec(t.icon);
+    }
+
+    /** 아이템 → 클라 모드 아이콘 (재료#item_model#floats#strings) */
+    public static String spec(ItemStack it) {
         if (it == null) return "";
         StringBuilder sb = new StringBuilder(it.getType().getKey().toString());
         String model = "", floats = "", strings = "";

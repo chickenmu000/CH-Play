@@ -22,6 +22,16 @@ public final class TechRegistry {
         /** 포인트를 이미 받은 가장 높은 레벨 */
         public int rewarded = -1;
         public final Set<String> unlocked = new LinkedHashSet<>();
+        /** 개척 레벨 · 경험치 */
+        public int level = 1;
+        public long exp;
+        /** 한 번이라도 만든 기술 (처음 만들 때 경험치) */
+        public final Set<String> built = new HashSet<>();
+        /** 한 번이라도 잡은 펠 종류 (처음 잡을 때 경험치 ×3) */
+        public final Set<String> caught = new HashSet<>();
+        /** 하루 상한: 날짜 · 종류별 받은 양 */
+        public String day = "";
+        public final Map<String, Integer> daily = new HashMap<>();
     }
 
     private final CHPlay plugin;
@@ -72,6 +82,13 @@ public final class TechRegistry {
                 d.points = y.getInt("points", 0);
                 d.rewarded = y.getInt("rewarded", -1);
                 d.unlocked.addAll(y.getStringList("unlocked"));
+                d.level = Math.max(1, y.getInt("level", 1));
+                d.exp = Math.max(0, y.getLong("exp", 0));
+                d.built.addAll(y.getStringList("built"));
+                d.caught.addAll(y.getStringList("caught"));
+                d.day = y.getString("day", "");
+                var ds = y.getConfigurationSection("daily");
+                if (ds != null) for (String k : ds.getKeys(false)) d.daily.put(k, ds.getInt(k));
             }
             return d;
         });
@@ -84,6 +101,12 @@ public final class TechRegistry {
         y.set("points", d.points);
         y.set("rewarded", d.rewarded);
         y.set("unlocked", new ArrayList<>(d.unlocked));
+        y.set("level", d.level);
+        y.set("exp", d.exp);
+        y.set("built", new ArrayList<>(d.built));
+        y.set("caught", new ArrayList<>(d.caught));
+        y.set("day", d.day);
+        for (Map.Entry<String, Integer> en : d.daily.entrySet()) y.set("daily." + en.getKey(), en.getValue());
         try {
             file(id).getParentFile().mkdirs();
             y.save(file(id));
@@ -134,6 +157,7 @@ public final class TechRegistry {
             e.level = Math.max(0, s.getInt("level", 1));
             e.points = Math.max(0, s.getInt("points", 1));
             e.gold = Math.max(0, s.getDouble("gold", 0));
+            e.desc = s.getString("desc", "");
             ConfigurationSection ms = s.getConfigurationSection("materials");
             if (ms != null) for (String k : ms.getKeys(false)) {
                 ItemStack it = ms.getItemStack(k);
@@ -151,6 +175,7 @@ public final class TechRegistry {
             y.set(e.id + ".level", e.level);
             y.set(e.id + ".points", e.points);
             y.set(e.id + ".gold", e.gold);
+            if (e.desc != null && !e.desc.isEmpty()) y.set(e.id + ".desc", e.desc);
             for (int i = 0; i < e.materials.size(); i++) y.set(e.id + ".materials." + i, e.materials.get(i));
         }
         try {
@@ -214,6 +239,73 @@ public final class TechRegistry {
             for (int i = 0; i < l.size(); i += 8) out.add(Map.entry(en.getKey(), new ArrayList<>(l.subList(i, Math.min(l.size(), i + 8)))));
         }
         return out;
+    }
+
+    // ------------------------------------------------------------------ 해금 · 만들기 (상자 창 · 모드 화면 공용)
+
+    /** 설명 (비어 있으면 종류에 맞게) */
+    public String description(TechEntry e) {
+        if (e.desc != null && !e.desc.isEmpty()) return e.desc;
+        if (e.ref.equals("foodbox")) return "배고픈 펠이 알아서 음식을 꺼내 먹는 통";
+        if (e.ref.startsWith("station:")) {
+            StationType t = plugin.stationTypes().type(e.ref.substring(8));
+            if (t == null) return "";
+            if (t.work == com.ch.play.pal.WorkType.CRAFT) return "제작 특성을 가진 펠을 배치하면 재료로 물건을 만들어 주는 건물";
+            StringJoiner pj = new StringJoiner(", ");
+            for (StationType.Product pr : t.products) pj.add(itemName(pr.item));
+            return t.work.korean + " 특성을 가진 펠을 배치하면 " + (pj.length() == 0 ? "자원" : pj) + " 을(를) 생산하는 건물";
+        }
+        return "";
+    }
+
+    public static String itemName(ItemStack it) {
+        if (it.hasItemMeta() && it.getItemMeta().hasDisplayName()) {
+            return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(it.getItemMeta().displayName());
+        }
+        return it.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+    }
+
+    public static int count(Player p, ItemStack like) {
+        int n = 0;
+        for (ItemStack it : p.getInventory().getStorageContents()) if (it != null && it.isSimilar(like)) n += it.getAmount();
+        return n;
+    }
+
+    /** 해금. 실패하면 이유 */
+    public String unlock(Player p, TechEntry e) {
+        Data d = data(p);
+        if (d.unlocked.contains(e.id)) return null;
+        if (d.level < e.level) return "&c개척 레벨 " + e.level + "이 되어야 연구할 수 있어요.";
+        if (d.points < e.points) return "&c연구 포인트가 부족해요. &7(" + d.points + "/" + e.points + ")";
+        d.points -= e.points;
+        d.unlocked.add(e.id);
+        save(p.getUniqueId());
+        p.playSound(p.getLocation(), org.bukkit.Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1.2f);
+        plugin.msg(p, "&a" + text(name(e)) + " &a연구 완료! &7이제 만들 수 있어요.");
+        plugin.pioneer().sendHud(p);
+        return null;
+    }
+
+    /** 만들기 (재료 · 골드). 실패하면 이유 */
+    public String build(Player p, TechEntry e) {
+        Data d = data(p);
+        if (!d.unlocked.contains(e.id)) return "&c먼저 연구해야 해요.";
+        ItemStack result = result(e);
+        if (result == null) return "&c없어진 항목이에요.";
+        for (ItemStack m : e.materials) {
+            if (count(p, m) < m.getAmount()) return "&c재료가 부족해요: &f" + itemName(m) + " ×" + m.getAmount();
+        }
+        if (e.gold > 0) {
+            if (!plugin.economy().ok() || plugin.economy().balance(p) < e.gold) return "&c골드가 부족해요. &7(" + Text.money(e.gold) + " 필요)";
+            if (!plugin.economy().withdraw(p, e.gold)) return "&c골드를 내지 못했어요.";
+        }
+        for (ItemStack m : e.materials) p.getInventory().removeItem(m.clone());
+        p.getInventory().addItem(result).values().forEach(r -> p.getWorld().dropItemNaturally(p.getLocation(), r));
+        p.playSound(p.getLocation(), org.bukkit.Sound.BLOCK_ANVIL_USE, 0.4f, 1.4f);
+        plugin.msg(p, "&a" + text(name(e)) + " &a을(를) 만들었어요.");
+        if (d.built.add(e.id)) plugin.pioneer().addExp(p, plugin.getConfig().getInt("pioneer.exp.first-build", 50), "처음 만들기");
+        else save(p.getUniqueId());
+        return null;
     }
 
     static String text(String s) {

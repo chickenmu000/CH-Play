@@ -10,7 +10,7 @@ protected-worlds: []
 # 땅 하나에 설치할 수 있는 작업장 수 (0 = 제한 없음)
 stations-per-plot: 8
 
-# 마인크래프트 레벨이 1 오를 때마다 받는 기술 포인트 (가장 높았던 레벨 기준)
+# 개척 레벨이 1 오를 때마다 받는 연구 포인트
 tech-points-per-level: 3
 
 # 땅 높이 제한: 땅을 만들 때 도구로 찍은 블록 높이가 바닥이에요.
@@ -72,3 +72,26 @@ mount:
 pal:
   # 스폰되고 이 시간(초)이 지나면 사라져요. 체력바 위에 남은 시간이 보여요 (CH-MOB)
   despawn-seconds: 300
+
+# 개척 레벨 (마인크래프트 레벨과 따로)
+pioneer:
+  max-level: 50
+  # 레벨 n -> n+1 필요 경험치 = base × n^1.5
+  base: 100
+  # 몬스터를 잡으면 경험치를 주는 월드
+  kill-worlds: [adventure]
+  exp:
+    capture:          # 펠 포획 (희귀도 1 일반 ~ 6 전설)
+      '1': 10
+      '2': 20
+      '3': 40
+      '4': 80
+      '5': 150
+      '6': 300
+    first-capture-multiplier: 3   # 처음 잡는 펠 종류
+    kill-per-level: 2             # 몬스터 레벨 × 이 값 (이름의 [Lv.N])
+    station-each: 1               # 작업장 생산품 받기 (개당)
+    station-daily-cap: 300
+    craft-each: 2                 # 제작대 완성품 받기 (개당)
+    craft-daily-cap: 200
+    first-build: 50               # 연구한 건축물 처음 만들기

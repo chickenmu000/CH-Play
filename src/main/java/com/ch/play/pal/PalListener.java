@@ -71,10 +71,11 @@ public final class PalListener implements Listener, PluginMessageListener {
     @Override
     public void onPluginMessageReceived(String channel, Player player, byte[] message) {
         String text = Net.decode(message);
-        if (text == null || !(text.startsWith("cap_") || text.startsWith("palbox_"))) return;
+        if (text == null || !(text.startsWith("cap_") || text.startsWith("palbox_") || text.startsWith("res_"))) return;
         Runnable r = () -> {
             if (!player.isOnline()) return;
-            if (text.startsWith("palbox_")) plugin.palBox().onMessage(player, text);
+            if (text.startsWith("res_")) plugin.research().onMessage(player, text);
+            else if (text.startsWith("palbox_")) plugin.palBox().onMessage(player, text);
             else plugin.capture().onMessage(player, text);
         };
         if (Bukkit.isPrimaryThread()) r.run();

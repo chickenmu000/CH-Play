@@ -302,9 +302,13 @@ public final class StationGui implements InventoryHolder, StationMenu {
     private boolean take(Player p, int idx) {
         ItemStack it = station.storage[idx];
         if (it == null || it.getType().isAir()) return true;
+        int before = it.getAmount();
         Map<Integer, ItemStack> left = p.getInventory().addItem(it.clone());
         station.storage[idx] = left.isEmpty() ? null : left.values().iterator().next();
         plugin.stations().changed(station);
+        int took = before - (left.isEmpty() ? 0 : left.values().iterator().next().getAmount());
+        StationType tt = plugin.stationTypes().type(station.typeId);
+        plugin.pioneer().onCollect(p, took, isCraft(tt));
         if (!left.isEmpty()) {
             plugin.msg(p, "&c인벤토리가 가득 찼어요.");
             return false;
