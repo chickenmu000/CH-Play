@@ -293,7 +293,8 @@ public final class PalGui implements InventoryHolder {
         List<PalType> list = new ArrayList<>(plugin.pals().types().values());
         for (int i = 0; i < Math.min(45, list.size()); i++) {
             PalType t = list.get(i);
-            boolean ok = Mythic.exists(t.mob);
+            boolean ok = !t.mobs().isEmpty();
+            for (String m : t.mobs()) if (!Mythic.exists(m)) ok = false;
             set(i, named(icon(t), "&f" + t.name, List.of(
                     "&8ID: " + t.id,
                     "&7야생 몹: &f" + (t.mob.isEmpty() ? "&c없음" : t.mob + (ok ? "" : " &c(MythicMobs 에 없음)")),
@@ -337,7 +338,9 @@ public final class PalGui implements InventoryHolder {
             plugin.msg(p, "&cMythicMobs 몹이 아니에요.");
             return;
         }
-        t.mob = mythic;
+        boolean has = false;
+        for (String m : t.mobs()) if (m.equalsIgnoreCase(mythic)) has = true;
+        if (!has) t.mob = t.mob.isBlank() ? mythic : t.mob + "," + mythic; // 색 변형은 여러 개 연결
         plugin.pals().saveTypes();
         plugin.msg(p, "&a야생 몹 연결: &f" + mythic);
         new PalGui(plugin, Page.TYPE, p, t).open(p);
@@ -372,11 +375,11 @@ public final class PalGui implements InventoryHolder {
                     plugin.pals().saveTypes();
                 }));
         set(12, Text.item(Material.ZOMBIE_SPAWN_EGG, "&e야생 몹 &f" + (t.mob.isEmpty() ? "&c없음" : t.mob), List.of(
-                        "&7이 MythicMobs 몹을 스피어로 잡을 수 있어요.", "",
+                        "&7이 MythicMobs 몹을 스피어로 잡을 수 있어요.", "&8여러 개면 쉼표로 (색 변형)", "",
                         "&e좌클릭: 몹을 직접 우클릭해서 연결", "&e우클릭: 채팅으로 몹 이름 입력")),
                 (p, c) -> {
                     if (c.isRightClick()) {
-                        ask(p, "&fMythicMobs 몹 내부 이름을 입력하세요.", text -> {
+                        ask(p, "&fMythicMobs 몹 내부 이름을 입력하세요. &7(색 변형 등 여러 개는 쉼표로)", text -> {
                             t.mob = text.trim();
                             plugin.pals().saveTypes();
                         });

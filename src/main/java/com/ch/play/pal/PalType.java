@@ -61,8 +61,17 @@ public final class PalType {
         this.name = "&f" + id;
     }
 
+    /** 야생 몹 목록 (mob 에 쉼표로 여러 개: 색 변형 등) */
+    public java.util.List<String> mobs() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (mob != null) for (String m : mob.split(",")) if (!m.isBlank()) out.add(m.trim());
+        return out;
+    }
+
     public String workMob() {
-        return workMob == null || workMob.isEmpty() ? mob : workMob;
+        if (workMob != null && !workMob.isEmpty()) return workMob;
+        java.util.List<String> l = mobs();
+        return l.isEmpty() ? "" : l.get(0);
     }
 
     public String worksText() {

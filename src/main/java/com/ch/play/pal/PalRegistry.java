@@ -53,7 +53,7 @@ public final class PalRegistry {
 
     public PalType byMob(String mythic) {
         if (mythic == null) return null;
-        for (PalType t : types.values()) if (t.mob.equalsIgnoreCase(mythic)) return t;
+        for (PalType t : types.values()) for (String m : t.mobs()) if (m.equalsIgnoreCase(mythic)) return t;
         return null;
     }
 
