@@ -109,9 +109,16 @@ public final class KnuckleService implements Listener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent e) {
-        if (!(e.getEntity() instanceof LivingEntity pal)) return;
-        PalType t = plugin.capture().wildType(pal);
-        if (t == null) return;
+        PalType t = e.getEntity() instanceof LivingEntity le ? plugin.capture().wildType(le) : null;
+        if (t == null) {
+            // 너클은 야생 펠한테만 (몬스터 · 동물 · 플레이어 · 일하는 펠 X)
+            if (e.getDamager() instanceof Player hitter && of(hitter.getInventory().getItemInMainHand()) != null) {
+                e.setCancelled(true);
+                hitter.sendActionBar(Text.c("&7펠 타격 너클은 &f야생 펠&7한테만 쓸 수 있어요."));
+            }
+            return;
+        }
+        LivingEntity pal = (LivingEntity) e.getEntity();
         e.setCancelled(true); // 펠은 너클 말고는 안 맞아요 (스킬 · 화살 · 다른 무기)
         Entity d = e.getDamager();
         Player p = d instanceof Player pp ? pp : d instanceof Projectile pr && pr.getShooter() instanceof Player ps ? ps : null;
