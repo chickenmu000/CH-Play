@@ -15,6 +15,7 @@ import java.util.List;
  * /펠                         내 펠 상자
  * /펠관리                     펠 종류 · 스피어 GUI
  * /펠관리 스피어 <이름> [개수] [닉]
+ * /펠관리 너클 <ID> [개수] [닉] · 너클모양 <ID>
  * /펠관리 리로드
  */
 public final class PalCommands implements TabExecutor {
@@ -66,11 +67,52 @@ public final class PalCommands implements TabExecutor {
                 }
                 plugin.msg(sender, to.getName() + " 에게 " + s.id + " 스피어 " + amount + "개를 줬어요.");
             }
+            case "너클" -> {
+                // /펠관리 너클 <ID> [개수] [닉]
+                if (args.length < 2) {
+                    plugin.msg(sender, "&7/펠관리 너클 <ID> [개수] [닉] &8(" + String.join(", ", plugin.knuckles().all().keySet()) + ")");
+                    return true;
+                }
+                KnuckleService.Knuckle k = plugin.knuckles().all().get(args[1]);
+                if (k == null) {
+                    plugin.msg(sender, "&c그런 너클이 없어요. (" + String.join(", ", plugin.knuckles().all().keySet()) + ")");
+                    return true;
+                }
+                int amount = args.length >= 3 ? Integer.parseInt(args[2]) : 1;
+                Player to = args.length >= 4 ? Bukkit.getPlayerExact(args[3]) : (sender instanceof Player p ? p : null);
+                if (to == null) {
+                    plugin.msg(sender, "&c플레이어를 찾지 못했어요.");
+                    return true;
+                }
+                for (int i = 0; i < amount; i++) {
+                    to.getInventory().addItem(plugin.knuckles().item(k)).values().forEach(r -> to.getWorld().dropItemNaturally(to.getLocation(), r));
+                }
+                plugin.msg(sender, to.getName() + " 에게 " + k.id + " " + amount + "개를 줬어요.");
+            }
+            case "너클모양" -> {
+                // /펠관리 너클모양 <ID> : 손에 든 아이템으로
+                if (!(sender instanceof Player p) || args.length < 2) {
+                    plugin.msg(sender, "&7/펠관리 너클모양 <ID> &8(손에 든 아이템)");
+                    return true;
+                }
+                KnuckleService.Knuckle k = plugin.knuckles().all().get(args[1]);
+                ItemStack hand = p.getInventory().getItemInMainHand();
+                if (k == null || hand.getType().isAir()) {
+                    plugin.msg(sender, "&c너클 ID 를 확인하고, 모양으로 쓸 아이템을 손에 드세요.");
+                    return true;
+                }
+                ItemStack proto = hand.clone();
+                proto.setAmount(1);
+                k.item = proto;
+                plugin.knuckles().save();
+                plugin.msg(sender, "&a" + k.id + " 모양을 바꿨어요. &7(새로 받는 너클부터)");
+            }
             case "리로드" -> {
+                plugin.knuckles().load();
                 plugin.pals().load();
                 plugin.msg(sender, "펠 · 스피어를 다시 불러왔어요.");
             }
-            default -> plugin.msg(sender, "&7/펠관리 [스피어|리로드]");
+            default -> plugin.msg(sender, "&7/펠관리 [스피어|너클|너클모양|리로드]");
         }
         return true;
     }
@@ -79,8 +121,9 @@ public final class PalCommands implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (!command.getName().equals("펠관리")) return out;
-        if (args.length == 1) out.addAll(List.of("스피어", "리로드"));
+        if (args.length == 1) out.addAll(List.of("스피어", "너클", "너클모양", "리로드"));
         else if (args.length == 2 && args[0].equals("스피어")) out.addAll(plugin.pals().spheres().keySet());
+        else if (args.length == 2 && args[0].startsWith("너클")) out.addAll(plugin.knuckles().all().keySet());
         else if (args.length == 4) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         String last = args.length == 0 ? "" : args[args.length - 1];
         out.removeIf(s -> !s.startsWith(last));

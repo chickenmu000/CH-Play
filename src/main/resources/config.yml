@@ -67,3 +67,8 @@ mount:
     max: 14
   # 탈 수 없는 월드
   disabled-worlds: []
+
+# 야생 펠
+pal:
+  # 스폰되고 이 시간(초)이 지나면 사라져요. 체력바 위에 남은 시간이 보여요 (CH-MOB)
+  despawn-seconds: 300

@@ -36,6 +36,8 @@ public final class CHPlay extends JavaPlugin {
     private PalListener palListener;
     private PalBoxNet palBox;
     private MountService mounts;
+    private WildPalService wildPals;
+    private KnuckleService knuckles;
     private String channel;
     private StationRegistry stationTypes;
     private StationService stations;
@@ -88,6 +90,12 @@ public final class CHPlay extends JavaPlugin {
         palBox = new PalBoxNet(this);
         mounts = new MountService(this);
         getServer().getPluginManager().registerEvents(mounts, this);
+        wildPals = new WildPalService(this);
+        getServer().getPluginManager().registerEvents(wildPals, this);
+        wildPals.start();
+        knuckles = new KnuckleService(this);
+        knuckles.load();
+        getServer().getPluginManager().registerEvents(knuckles, this);
         palListener = new PalListener(this);
         getServer().getPluginManager().registerEvents(palListener, this);
         channel = Net.channel();
@@ -163,6 +171,7 @@ public final class CHPlay extends JavaPlugin {
             if (h instanceof BuyGui || h instanceof LandAdminGui || h instanceof PalGui || h instanceof StationMenu) p.closeInventory();
         }
         if (mounts != null) mounts.endAll();
+        if (wildPals != null) wildPals.stop();
         if (stations != null) {
             stations.stop();
             stations.save();
@@ -197,6 +206,8 @@ public final class CHPlay extends JavaPlugin {
     public PalListener palListener() { return palListener; }
     public PalBoxNet palBox() { return palBox; }
     public MountService mounts() { return mounts; }
+    public WildPalService wildPals() { return wildPals; }
+    public KnuckleService knuckles() { return knuckles; }
     public StationRegistry stationTypes() { return stationTypes; }
     public StationService stations() { return stations; }
     public RecipeRegistry recipes() { return recipes; }

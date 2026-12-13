@@ -32,6 +32,8 @@ public final class CaptureService {
     private final CHPlay plugin;
     private final Map<UUID, Flying> flying = new HashMap<>();
     private final Set<UUID> shaking = new HashSet<>();
+
+    public boolean isShaking(UUID id) { return shaking.contains(id); }
     private final Map<UUID, String> lastWild = new HashMap<>();
 
     public CaptureService(CHPlay plugin) {
