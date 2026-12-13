@@ -45,7 +45,23 @@ public final class Mythic {
 
     private static final class M {
         static String type(Entity e) {
-            return MythicBukkit.inst().getMobManager().getActiveMob(e.getUniqueId()).map(ActiveMob::getMobType).orElse(null);
+            ActiveMob am = MythicBukkit.inst().getMobManager().getActiveMob(e.getUniqueId()).orElse(null);
+            if (am == null) return null;
+            // 몹 설정의 Type 과 실제 엔티티 종류가 다르면 진짜 몹이 아니에요
+            // (모델 · 스킬이 만든 보조 엔티티가 같은 몹으로 잡히는 경우: 투명 좀벌레 등)
+            try {
+                String cfg = am.getType().getConfig().getString("Type");
+                if (cfg != null && !cfg.isBlank()) {
+                    org.bukkit.entity.EntityType want = null;
+                    try {
+                        want = org.bukkit.entity.EntityType.valueOf(cfg.trim().toUpperCase(java.util.Locale.ROOT).replace(' ', '_'));
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                    if (want != null && want != e.getType()) return null;
+                }
+            } catch (Throwable ignored) {
+            }
+            return am.getMobType();
         }
 
         static Entity spawn(String type, Location at) {

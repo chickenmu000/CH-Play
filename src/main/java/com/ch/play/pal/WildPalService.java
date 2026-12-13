@@ -56,8 +56,13 @@ public final class WildPalService implements Listener {
         if (!(e instanceof LivingEntity) || !e.isValid()) return;
         if (plugin.stations().isWorker(e) || plugin.mounts().isMount(e)) return;
         PalType t = plugin.pals().byMob(Mythic.type(e));
-        if (t == null) return;
         var pdc = e.getPersistentDataContainer();
+        if (t == null) {
+            // 예전에 잘못 붙은 펠 표시 지우기
+            pdc.remove(nameKey);
+            pdc.remove(despawnKey);
+            return;
+        }
         pdc.set(nameKey, PersistentDataType.STRING, t.name);
         if (!pdc.has(despawnKey, PersistentDataType.LONG)) {
             pdc.set(despawnKey, PersistentDataType.LONG, System.currentTimeMillis() + lifeMillis());
@@ -71,6 +76,17 @@ public final class WildPalService implements Listener {
         if (!(ent instanceof LivingEntity)) return;
         // MythicMobs 는 스폰한 다음에 몹 종류를 붙여요 -> 한 틱 뒤에 확인
         Bukkit.getScheduler().runTaskLater(plugin, () -> mark(ent), 2L);
+    }
+
+    /** 청크가 다시 올라올 때: 펠 다시 추적 (잘못 붙은 표시는 지우기) */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onLoad(org.bukkit.event.world.EntitiesLoadEvent e) {
+        List<Entity> list = new ArrayList<>(e.getEntities());
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            for (Entity ent : list) {
+                if (ent instanceof LivingEntity && (ent.getPersistentDataContainer().has(nameKey) || Mythic.type(ent) != null)) mark(ent);
+            }
+        }, 2L);
     }
 
     private void tick() {
