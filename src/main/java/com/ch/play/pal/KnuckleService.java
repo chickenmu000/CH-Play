@@ -31,7 +31,7 @@ import java.util.*;
  *   damage    한 번 때릴 때 피해
  *   durability 내구도 (한 번 때릴 때 1, 0 이 되면 부서져요)
  *   item      모양 (/펠관리 너클모양 <ID> : 손에 든 아이템)
- * 너클로는 펠을 죽이지 않아요: 체력 1 에서 멈춰요 (그때 스피어를 던지세요).
+ * 너클로 체력이 0 이 되면 펠은 쓰러져요 (포획 기회를 놓쳐요).
  */
 public final class KnuckleService implements Listener {
 
@@ -93,7 +93,7 @@ public final class KnuckleService implements Listener {
                 "",
                 "&8야생 펠은 이 너클로만 때릴 수 있어요.",
                 "&8펠 등급이 더 높으면 피해가 1/4 이에요.",
-                "&8체력 1 에서 멈춰요 → 스피어를 던지세요.");
+                "&8너무 세게 때리면 쓰러져요. 약해졌을 때 스피어를!");
         List<net.kyori.adventure.text.Component> out = new ArrayList<>();
         for (String s : l) out.add(Text.c(s).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
         return out;
@@ -128,20 +128,21 @@ public final class KnuckleService implements Listener {
         }
         if (p.getAttackCooldown() < 0.9f) return; // 연타 막기
         double hp = pal.getHealth();
-        if (hp <= 1.0) {
-            p.sendActionBar(Text.c("&e충분히 약해졌어요! 스피어를 던지세요."));
-            return;
-        }
         boolean weak = k.grade < t.requiredTier();
         double dmg = k.damage * (weak ? 0.25 : 1.0);
-        pal.setHealth(Math.max(1.0, hp - dmg));
+        if (hp - dmg <= 0) {
+            pal.setKiller(p);
+            pal.setHealth(0); // 너클로 쓰러뜨릴 수도 있어요
+            useDurability(p, hand, k);
+            return;
+        }
+        pal.setHealth(hp - dmg);
         pal.playHurtAnimation(p.getLocation().getYaw());
         pal.getWorld().playSound(pal.getLocation(), Sound.ENTITY_PLAYER_ATTACK_STRONG, 0.6f, 1.2f);
         pal.getWorld().spawnParticle(Particle.CRIT, pal.getLocation().add(0, pal.getHeight() * 0.6, 0), 8, 0.3, 0.3, 0.3, 0.1);
         Vector kb = pal.getLocation().toVector().subtract(p.getLocation().toVector()).setY(0);
         if (kb.lengthSquared() > 1e-4) pal.setVelocity(kb.normalize().multiply(0.35).setY(0.2));
         if (weak) p.sendActionBar(Text.c("&c너클 등급이 낮아서 피해가 약해요. &7(펠 " + t.requiredTier() + "등급)"));
-        else if (pal.getHealth() <= 1.0) p.sendActionBar(Text.c("&e충분히 약해졌어요! 스피어를 던지세요."));
         useDurability(p, hand, k);
     }
 
