@@ -29,6 +29,16 @@ public final class PalType {
     public int rarity = 1;
     /** 펠 설명 (펠 상자에 보여요) */
     public String description = "";
+    /** 탑승 가능 */
+    public boolean mount;
+    /** 탑승할 때 소환할 몹 (비어 있으면 일할 때 몹) */
+    public String mountMob = "";
+    /** 좌석 높이 (몹 발밑에서 블록 단위) */
+    public double seatHeight = 1.2;
+
+    public String mountMob() {
+        return mountMob == null || mountMob.isEmpty() ? workMob() : mountMob;
+    }
 
     public static final String[] RARITY = {"", "일반", "고급", "희귀", "레어", "에픽", "전설"};
     public static final String[] RARITY_COLOR = {"&f", "&f", "&a", "&b", "&9", "&d", "&6"};

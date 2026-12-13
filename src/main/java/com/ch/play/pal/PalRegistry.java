@@ -97,6 +97,9 @@ public final class PalRegistry {
             t.grade = s.getInt("grade", 0);
             t.rarity = Math.max(1, Math.min(6, s.getInt("rarity", 1)));
             t.description = s.getString("description", "");
+            t.mount = s.getBoolean("mount", false);
+            t.mountMob = s.getString("mount-mob", "");
+            t.seatHeight = s.getDouble("seat-height", 1.2);
             t.icon = s.getItemStack("icon");
             ConfigurationSection ws = s.getConfigurationSection("works");
             if (ws != null) {
@@ -162,6 +165,15 @@ public final class PalRegistry {
                 : best.id);
     }
 
+    /** 잡을 때 정하는 탑승 속도 1~100 (희귀도마다 하한선) */
+    public int rollSpeed(PalType t) {
+        java.util.List<Integer> floors = plugin.getConfig().getIntegerList("mount.speed-floor");
+        if (floors.size() < 6) floors = java.util.List.of(10, 20, 35, 50, 65, 80);
+        int r = t == null ? 1 : Math.max(1, Math.min(6, t.rarity));
+        int min = Math.max(1, Math.min(100, floors.get(r - 1)));
+        return min + java.util.concurrent.ThreadLocalRandom.current().nextInt(101 - min);
+    }
+
     public void saveTypes() {
         YamlConfiguration y = new YamlConfiguration();
         for (PalType t : types.values()) {
@@ -173,6 +185,9 @@ public final class PalRegistry {
             s.set("grade", t.grade);
             s.set("rarity", t.rarity);
             s.set("description", t.description);
+            s.set("mount", t.mount);
+            if (!t.mountMob.isEmpty()) s.set("mount-mob", t.mountMob);
+            s.set("seat-height", t.seatHeight);
             if (t.icon != null) s.set("icon", t.icon);
             for (Map.Entry<WorkType, Integer> e : t.works.entrySet()) s.set("works." + e.getKey().korean, e.getValue());
         }

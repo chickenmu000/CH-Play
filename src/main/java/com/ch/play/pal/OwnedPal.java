@@ -11,6 +11,8 @@ public final class OwnedPal {
     public String station = "";
     /** 배고픔 (100 = 배부름) */
     public double hunger = 100;
+    /** 탑승 속도 1~100 (0 = 아직 안 정함) */
+    public int speed;
     public final long caughtAt;
 
     public OwnedPal(UUID id, String type, long caughtAt) {

@@ -43,6 +43,7 @@ public final class PalStorage {
                 p.nick = s.getString("nick", "");
                 p.station = s.getString("station", "");
                 p.hunger = s.getDouble("hunger", 100);
+                p.speed = s.getInt("speed", 0);
                 out.add(p);
             } catch (IllegalArgumentException ignored) {
             }
@@ -58,6 +59,7 @@ public final class PalStorage {
         for (OwnedPal p : list) {
             String b = "pals." + p.id + ".";
             y.set(b + "type", p.type);
+            if (p.speed > 0) y.set(b + "speed", p.speed);
             y.set(b + "nick", p.nick);
             y.set(b + "caught", p.caughtAt);
             if (p.station != null && !p.station.isEmpty()) y.set(b + "station", p.station);

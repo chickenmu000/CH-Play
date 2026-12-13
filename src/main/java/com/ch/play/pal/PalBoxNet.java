@@ -12,8 +12,8 @@ import java.util.*;
 /**
  * 클라 모드 펠 보관함 화면
  *   서버 → 클라: palbox|칸|최대칸|잠긴칸가격,..|펠...
- *     펠 = id~이름~종류~희귀도~희귀도이름~설명~포획일~배고픔~일하는곳~필요스피어~작업(이름:레벨,..)~아이콘~등급
- *   클라 → 서버: palbox_buy · palbox_rename|id · palbox_release|id
+ *     펠 = id~이름~종류~희귀도~희귀도이름~설명~포획일~배고픔~일하는곳~필요스피어~작업(이름:레벨,..)~아이콘~등급~탑승(0/1)~탑승속도
+ *   클라 → 서버: palbox_buy · palbox_rename|id · palbox_release|id · palbox_ride|id
  */
 public final class PalBoxNet {
 
@@ -69,7 +69,9 @@ public final class PalBoxNet {
                     t == null ? "" : Text.plainName(plugin.pals().sphereNameForTier(t.requiredTier())),
                     works.toString(),
                     t == null ? "" : CaptureService.iconSpec(t),
-                    String.valueOf(t == null ? 1 : t.requiredTier())};
+                    String.valueOf(t == null ? 1 : t.requiredTier()),
+                    t != null && t.mount ? "1" : "0",
+                    String.valueOf(t != null && t.mount ? plugin.mounts().speedOf(me, pal) : 0)};
             sb.append('|');
             for (int i = 0; i < f.length; i++) {
                 if (i > 0) sb.append('~');
@@ -110,6 +112,10 @@ public final class PalBoxNet {
                     pal.nick = text.trim().equals("-") ? "" : text.trim().replace('|', ' ').replace('~', ' ');
                     plugin.palStorage().save(p.getUniqueId());
                 }, () -> send(p));
+            }
+            case "palbox_ride" -> {
+                OwnedPal pal = a.length > 1 ? find(p, a[1]) : null;
+                if (pal != null) plugin.mounts().ride(p, pal);
             }
             case "palbox_release" -> {
                 OwnedPal pal = a.length > 1 ? find(p, a[1]) : null;

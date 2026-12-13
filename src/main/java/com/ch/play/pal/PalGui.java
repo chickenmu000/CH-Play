@@ -183,6 +183,17 @@ public final class PalGui implements InventoryHolder {
             if (t != null) inventory.setItem(11, Text.item(Material.ENDER_EYE, "&d필요 스피어", List.of(
                     "&f" + plugin.pals().sphereNameForTier(t.requiredTier()) + " 이상 &8(등급 " + t.requiredTier() + ")")));
 
+            if (t != null && t.mount) {
+                int sp = plugin.mounts().speedOf(viewer.getUniqueId(), pal);
+                set(21, Text.item(Material.SADDLE, "&a탑승하기", List.of(
+                        "&7탑승 속도: &f" + sp + " &8/ 100",
+                        "&7WASD 이동 · 스페이스 점프 · 웅크리면 내려요",
+                        working ? "&c일하는 펠은 탈 수 없어요." : "&e클릭: 소환해서 타기")), (p, c) -> {
+                    p.closeInventory();
+                    plugin.mounts().ride(p, pal);
+                });
+            }
+
             boolean armed = pal.id.equals(releaseArmed) && System.currentTimeMillis() - releaseAt < 3000;
             set(22, Text.item(Material.BARRIER, armed ? "&c&l한 번 더 누르면 놓아줘요" : "&c놓아주기",
                     List.of(working ? "&7일하는 펠은 작업장에서 먼저 빼 주세요." : "&7쉬프트+우클릭 두 번")), (p, c) -> {
@@ -336,6 +347,25 @@ public final class PalGui implements InventoryHolder {
 
     private void renderType() {
         PalType t = type;
+        set(11, Text.item(t.mount ? Material.SADDLE : Material.LEAD, t.mount ? "&a탑승 가능" : "&7탑승 불가", List.of(
+                "&7켜면 펠 보관함에 [탑승하기] 버튼이 생겨요.",
+                "&7탑승 속도는 잡을 때 희귀도 하한선 ~ 100 사이 무작위", "", "&e클릭: 켜기 · 끄기")), (p, c) -> {
+            t.mount = !t.mount;
+            plugin.pals().saveTypes();
+            render();
+        });
+        set(13, Text.item(Material.ARMOR_STAND, "&e탑승할 때 몹 &f" + (t.mountMob.isEmpty() ? "&8(일할 때 몹과 같음: " + t.workMob() + ")" : t.mountMob), List.of(
+                "&7MythicMobs 몹 이름. 야생 AI 가 없는 몹이 좋아요.", "", "&e클릭: 입력 (- = 일할 때 몹과 같게)")), (p, c) ->
+                ask(p, "&f탑승할 때 소환할 MythicMobs 몹 이름을 입력하세요. &7(- = 일할 때 몹)", text -> {
+                    t.mountMob = text.trim().equals("-") ? "" : text.trim();
+                    plugin.pals().saveTypes();
+                }));
+        set(15, Text.item(Material.OAK_STAIRS, "&e좌석 높이 &f" + Text.money(t.seatHeight) + "칸", List.of(
+                "&7몹 발밑에서 플레이어가 앉는 높이", "&8예: 들소 1.6 · 코끼리 2.6 · 기린 2.2", "", "&e클릭: 입력")), (p, c) ->
+                ask(p, "&f좌석 높이를 입력하세요. &7(블록, 예: 1.6)", text -> {
+                    t.seatHeight = Math.max(0.1, Math.min(8, Double.parseDouble(text.trim())));
+                    plugin.pals().saveTypes();
+                }));
         set(10, Text.item(Material.NAME_TAG, "&e이름 &f" + t.name, List.of("", "&e클릭: 바꾸기 (& 색코드)")),
                 (p, c) -> ask(p, "&f이름을 입력하세요.", text -> {
                     t.name = text.contains("&") ? text : "&f" + text;

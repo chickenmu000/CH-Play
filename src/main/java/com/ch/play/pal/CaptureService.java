@@ -45,6 +45,7 @@ public final class CaptureService {
     public PalType wildType(Entity e) {
         if (!(e instanceof LivingEntity le) || e instanceof Player || le.isDead() || shaking.contains(e.getUniqueId())) return null;
         if (plugin.stations() != null && plugin.stations().isWorker(e)) return null;
+        if (plugin.mounts() != null && plugin.mounts().isMount(e)) return null;
         return reg().byMob(Mythic.type(e));
     }
 
@@ -219,6 +220,7 @@ public final class CaptureService {
                 if (caught && target.isValid()) {
                     target.remove();
                     OwnedPal pal = new OwnedPal(UUID.randomUUID(), t.id, System.currentTimeMillis());
+                    pal.speed = reg().rollSpeed(t);
                     plugin.palStorage().get(p.getUniqueId()).add(pal);
                     plugin.palStorage().save(p.getUniqueId());
                     l.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, l.clone().add(0, 0.5, 0), 20, 0.4, 0.4, 0.4, 0);
@@ -226,7 +228,8 @@ public final class CaptureService {
                     if (p.isOnline()) {
                         p.showTitle(Title.title(Text.c("&a포획 성공!"), Text.c("&f" + t.name),
                                 Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(1500), Duration.ofMillis(400))));
-                        plugin.msg(p, "&a" + Text.plainName(t.name) + " &f을(를) 잡았어요! &7(/펠 로 확인)");
+                        plugin.msg(p, "&a" + Text.plainName(t.name) + " &f을(를) 잡았어요! &7(/펠 로 확인)"
+                                + (t.mount ? " &8· 탑승 속도 &f" + pal.speed : ""));
                     }
                 } else {
                     if (target.isValid()) {

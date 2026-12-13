@@ -35,6 +35,7 @@ public final class CHPlay extends JavaPlugin {
     private CaptureService capture;
     private PalListener palListener;
     private PalBoxNet palBox;
+    private MountService mounts;
     private String channel;
     private StationRegistry stationTypes;
     private StationService stations;
@@ -85,6 +86,8 @@ public final class CHPlay extends JavaPlugin {
         palStorage = new PalStorage(this);
         capture = new CaptureService(this);
         palBox = new PalBoxNet(this);
+        mounts = new MountService(this);
+        getServer().getPluginManager().registerEvents(mounts, this);
         palListener = new PalListener(this);
         getServer().getPluginManager().registerEvents(palListener, this);
         channel = Net.channel();
@@ -159,6 +162,7 @@ public final class CHPlay extends JavaPlugin {
             Object h = p.getOpenInventory().getTopInventory().getHolder();
             if (h instanceof BuyGui || h instanceof LandAdminGui || h instanceof PalGui || h instanceof StationMenu) p.closeInventory();
         }
+        if (mounts != null) mounts.endAll();
         if (stations != null) {
             stations.stop();
             stations.save();
@@ -192,6 +196,7 @@ public final class CHPlay extends JavaPlugin {
     public CaptureService capture() { return capture; }
     public PalListener palListener() { return palListener; }
     public PalBoxNet palBox() { return palBox; }
+    public MountService mounts() { return mounts; }
     public StationRegistry stationTypes() { return stationTypes; }
     public StationService stations() { return stations; }
     public RecipeRegistry recipes() { return recipes; }
