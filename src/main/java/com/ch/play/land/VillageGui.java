@@ -151,7 +151,7 @@ public final class VillageGui implements InventoryHolder, StationMenu {
         inventory.setItem(4, Text.item(Material.OAK_SAPLING, "&a" + v.name, List.of(
                 "&7촌장: &f" + v.ownerName,
                 "&7주민: &f" + (v.trusted.size() + 1) + "/" + (vs().maxMembers() + 1) + "명",
-                "&7크기: &f" + v.sizeX() + "x" + v.sizeZ() + " &7· 지면에서 &f" + (v.height == null ? plugin.land().buildHeight() : v.height) + "칸&7까지",
+                "&7크기: &f" + v.sizeX() + "x" + v.sizeZ() + (plugin.land().buildHeight(v) >= 100000 ? " &7· &f높이 제한 없음" : " &7· 지면에서 &f" + plugin.land().buildHeight(v) + "칸&7까지"),
                 "&7만든 날: &f" + df.format(new Date(v.created)))));
 
         // 주민 (촌장 먼저)

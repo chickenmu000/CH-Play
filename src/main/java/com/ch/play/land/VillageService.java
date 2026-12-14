@@ -38,7 +38,7 @@ public final class VillageService {
             size = Math.max(16, c.getInt("village.size", 100));
             spacing = Math.max(size + 32, c.getInt("village.spacing", 1000));
             ground = c.getInt("village.ground-y", 64);
-            height = Math.max(1, c.getInt("village.height", 30));
+            height = c.getInt("village.max-height", 0);
             maxMembers = Math.max(1, c.getInt("village.max-members", 10));
             Material m = Material.matchMaterial(c.getString("village.top-block", "GRASS_BLOCK"));
             top = m != null && m.isBlock() ? m : Material.GRASS_BLOCK;
@@ -153,7 +153,7 @@ public final class VillageService {
         v.owner = p.getUniqueId();
         v.ownerName = p.getName();
         v.floor = c.ground;
-        v.height = c.height;
+        v.height = c.height > 0 ? c.height : null;
         v.visitor = EnumSet.of(Perm.DOOR);
         v.created = System.currentTimeMillis();
         pm.save();

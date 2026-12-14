@@ -108,7 +108,13 @@ public final class LandListener implements Listener {
     }
 
     public int buildHeight(Plot plot) {
+        // 마을: village.height 가 0 이하면 제한 없음 (월드 꼭대기까지)
+        if (plot != null && plot.village && plugin.getConfig().getInt("village.max-height", 0) <= 0) return 100000;
         return plot != null && plot.height != null ? plot.height : buildHeight();
+    }
+
+    private boolean unlimited(Plot plot) {
+        return buildHeight(plot) >= 100000;
     }
 
     /** 높이 제한에 걸리면 이유, 아니면 null. place = 놓기 (false = 부수기) */
@@ -408,7 +414,7 @@ public final class LandListener implements Listener {
                     // 관리자 도구: 바닥이 정해진 땅 = 초록 (바닥 위 + 쌓기 한계 높이), 안 정해진 땅 = 회색
                     if (pl.floor != null) {
                         outline(p, pl.minX, pl.minZ, pl.maxX + 1, pl.maxZ + 1, Color.fromRGB(0x3DDC5A), pl.floor + 1.1);
-                        outline(p, pl.minX, pl.minZ, pl.maxX + 1, pl.maxZ + 1, Color.fromRGB(0xA8F0B4), pl.floor + buildHeight(pl) + 1.0);
+                        if (!unlimited(pl)) outline(p, pl.minX, pl.minZ, pl.maxX + 1, pl.maxZ + 1, Color.fromRGB(0xA8F0B4), pl.floor + buildHeight(pl) + 1.0);
                     } else {
                         outline(p, pl.minX, pl.minZ, pl.maxX + 1, pl.maxZ + 1, Color.fromRGB(0x9A9A9A), l.getY() + 0.3);
                     }

@@ -48,8 +48,8 @@ village:
   spacing: 1000
   # 지면 높이 (지면은 못 부숴요)
   ground-y: 64
-  # 지면에서 쌓을 수 있는 칸 수
-  height: 30
+  # 지면에서 쌓을 수 있는 칸 수 (0 = 제한 없음, 월드 꼭대기까지)
+  max-height: 0
   # 촌장 말고 주민 수
   max-members: 10
   # 지면 블록
