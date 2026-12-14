@@ -9,6 +9,7 @@ import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.*;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
@@ -76,9 +77,20 @@ public final class CaptureService {
         return slot < 0 ? null : reg().sphereOf(p.getInventory().getItem(slot));
     }
 
-    /** 등급이 모자라거나 스피어가 없으면 0% */
+    /** 포획하려면 체력을 이 % 이하로 깎아야 해요 (pal.capture-hp-percent, 기본 30) */
+    public int hpGate() {
+        return Math.max(1, Math.min(100, plugin.getConfig().getInt("pal.capture-hp-percent", 30)));
+    }
+
+    /** 체력이 아직 높으면 true */
+    public boolean tooHealthy(LivingEntity e) {
+        double max = e.getAttribute(Attribute.MAX_HEALTH) == null ? e.getHealth() : e.getAttribute(Attribute.MAX_HEALTH).getValue();
+        return max > 0 && e.getHealth() / max * 100 > hpGate() + 1e-6;
+    }
+
+    /** 등급이 모자라거나 스피어가 없거나 체력이 높으면 0% */
     public double chance(PalType t, LivingEntity e, PalRegistry.Sphere s) {
-        if (s == null || s.tier < t.requiredTier()) return 0;
+        if (s == null || s.tier < t.requiredTier() || tooHealthy(e)) return 0;
         double max = e.getAttribute(Attribute.MAX_HEALTH) == null ? e.getHealth() : e.getAttribute(Attribute.MAX_HEALTH).getValue();
         double lost = max <= 0 ? 0 : Math.max(0, Math.min(1, 1 - e.getHealth() / max));
         double c = t.capture * (s == null ? 1 : s.power) * (1 + 2 * lost);
@@ -111,6 +123,11 @@ public final class CaptureService {
         }
         if (target.getLocation().distanceSquared(p.getLocation()) > RANGE * RANGE || !p.hasLineOfSight(target)) {
             p.sendActionBar(Text.c("&7너무 멀거나 가려져 있어요."));
+            return;
+        }
+        if (tooHealthy(target)) {
+            p.sendActionBar(Text.c("&c체력을 " + hpGate() + "% 이하로 깎아야 잡을 수 있어요. &7(펠 타격 너클)"));
+            p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.5f, 1f);
             return;
         }
         if (plugin.palStorage().full(p.getUniqueId())) {
@@ -168,12 +185,24 @@ public final class CaptureService {
         double chance = chance(t, target, sphere);
         boolean success = ThreadLocalRandom.current().nextDouble() * 100 < chance;
         shaking.add(target.getUniqueId());
-        boolean hadAI = target instanceof Mob m && m.hasAI();
-        if (target instanceof Mob m) m.setAI(false);
-        target.setInvulnerable(true);
-        target.setInvisible(true);
-
         Location at = target.getLocation().add(0, 0.25, 0);
+        // 볼에 들어가면 펠을 숨겨요: 몹을 잠깐 없애고, 빠져나오면 같은 자리에 다시 (체력 · 소멸 시간 그대로)
+        Location home = target.getLocation();
+        String mobType = Mythic.type(target);
+        double hp = target.getHealth();
+        var pdc = target.getPersistentDataContainer();
+        NamespacedKey despawnKey = new NamespacedKey(plugin, "despawn_at");
+        Long despawnAt = pdc.get(despawnKey, PersistentDataType.LONG);
+        boolean hidden = mobType != null && Mythic.exists(mobType);
+        boolean hadAI = target instanceof Mob m && m.hasAI();
+        if (hidden) {
+            target.remove();
+        } else {
+            if (target instanceof Mob m) m.setAI(false);
+            target.setInvulnerable(true);
+            target.setInvisible(true);
+        }
+
         ItemDisplay ball = target.getWorld().spawn(at, ItemDisplay.class, d -> {
             d.setItemStack(reg().sphereItem(sphere, 1));
             d.setPersistent(false);
@@ -190,7 +219,7 @@ public final class CaptureService {
             @Override
             public void run() {
                 tick++;
-                if (!target.isValid() || !ball.isValid()) {
+                if ((!hidden && !target.isValid()) || !ball.isValid()) {
                     end(false);
                     return;
                 }
@@ -219,8 +248,8 @@ public final class CaptureService {
                 shaking.remove(target.getUniqueId());
                 Location l = ball.getLocation();
                 ball.remove();
-                if (caught && target.isValid()) {
-                    target.remove();
+                if (caught && (hidden || target.isValid())) {
+                    if (!hidden) target.remove();
                     OwnedPal pal = new OwnedPal(UUID.randomUUID(), t.id, System.currentTimeMillis());
                     pal.speed = reg().rollSpeed(t);
                     plugin.palStorage().get(p.getUniqueId()).add(pal);
@@ -235,7 +264,14 @@ public final class CaptureService {
                                 + (t.mount ? " &8· 탑승 속도 &f" + pal.speed : ""));
                     }
                 } else {
-                    if (target.isValid()) {
+                    if (hidden) {
+                        Entity back = Mythic.spawn(mobType, home);
+                        if (back instanceof LivingEntity nl) {
+                            if (despawnAt != null) nl.getPersistentDataContainer().set(despawnKey, PersistentDataType.LONG, despawnAt);
+                            double max = nl.getAttribute(Attribute.MAX_HEALTH) == null ? nl.getHealth() : nl.getAttribute(Attribute.MAX_HEALTH).getValue();
+                            nl.setHealth(Math.max(1, Math.min(max, hp)));
+                        }
+                    } else if (target.isValid()) {
                         target.setInvisible(false);
                         target.setInvulnerable(false);
                         if (target instanceof Mob m) m.setAI(hadAI);
@@ -280,7 +316,8 @@ public final class CaptureService {
                 Net.send(p, "cap_chance|" + id + "|-1|");
             } else {
                 PalRegistry.Sphere s = sphereAt(p, sphereSlot(p, t));
-                String need = s == null ? reg().sphereNameForTier(t.requiredTier()) + " 이상 필요" : "";
+                String need = tooHealthy(le) ? "체력을 " + hpGate() + "% 이하로 깎아야 해요"
+                        : s == null ? reg().sphereNameForTier(t.requiredTier()) + " 이상 필요" : "";
                 Net.send(p, "cap_chance|" + id + "|" + Text.money(Math.round(chance(t, le, s) * 10) / 10.0) + "|"
                         + Text.plainName(t.name).replace('|', ' ') + "|" + (s == null ? 0 : 1) + "|" + iconSpec(t)
                         + "|" + need.replace('|', ' '));
