@@ -78,6 +78,58 @@ public final class WildPalService implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> mark(ent), 2L);
     }
 
+    // ------------------------------------------------------------------ 안 죽게
+
+    private static final Set<org.bukkit.event.entity.EntityDamageEvent.DamageCause> ENV = EnumSet.of(
+            org.bukkit.event.entity.EntityDamageEvent.DamageCause.SUFFOCATION,
+            org.bukkit.event.entity.EntityDamageEvent.DamageCause.FIRE,
+            org.bukkit.event.entity.EntityDamageEvent.DamageCause.FIRE_TICK,
+            org.bukkit.event.entity.EntityDamageEvent.DamageCause.LAVA,
+            org.bukkit.event.entity.EntityDamageEvent.DamageCause.HOT_FLOOR,
+            org.bukkit.event.entity.EntityDamageEvent.DamageCause.CAMPFIRE,
+            org.bukkit.event.entity.EntityDamageEvent.DamageCause.DROWNING,
+            org.bukkit.event.entity.EntityDamageEvent.DamageCause.CONTACT,
+            org.bukkit.event.entity.EntityDamageEvent.DamageCause.CRAMMING,
+            org.bukkit.event.entity.EntityDamageEvent.DamageCause.FALL,
+            org.bukkit.event.entity.EntityDamageEvent.DamageCause.FREEZE);
+
+    public boolean isWild(Entity e) {
+        return e != null && e.getPersistentDataContainer().has(nameKey);
+    }
+
+    /**
+     * 야생 펠: 벽 끼임 · 불 · 용암 · 익사 · 낙하로는 안 죽어요.
+     * pal.invincible-worlds (기본 adventure) 에서는 아무 피해도 안 받아요 (너클은 체력을 직접 깎아서 상관없어요)
+     */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDamage(org.bukkit.event.entity.EntityDamageEvent e) {
+        Entity ent = e.getEntity();
+        if (!isWild(ent)) return;
+        boolean world = plugin.getConfig().getStringList("pal.invincible-worlds").contains(ent.getWorld().getName());
+        if (world || ENV.contains(e.getCause())) {
+            e.setCancelled(true);
+            ent.setFireTicks(0);
+            if (e.getCause() == org.bukkit.event.entity.EntityDamageEvent.DamageCause.SUFFOCATION) unstuck(ent);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onCombust(org.bukkit.event.entity.EntityCombustEvent e) {
+        if (isWild(e.getEntity()) || plugin.stations().isWorker(e.getEntity())) e.setCancelled(true);
+    }
+
+    /** 벽에 끼면 위로 빼주기 */
+    public static void unstuck(Entity ent) {
+        Location l = ent.getLocation();
+        for (int dy = 1; dy <= 6; dy++) {
+            Location to = l.clone().add(0, dy, 0);
+            if (to.getBlock().isPassable() && to.clone().add(0, 1, 0).getBlock().isPassable()) {
+                ent.teleport(to.getBlock().getLocation().add(0.5, 0, 0.5).setDirection(l.getDirection()));
+                return;
+            }
+        }
+    }
+
     /** 청크가 다시 올라올 때: 펠 다시 추적 (잘못 붙은 표시는 지우기) */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onLoad(org.bukkit.event.world.EntitiesLoadEvent e) {

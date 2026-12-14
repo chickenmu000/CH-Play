@@ -72,6 +72,13 @@ mount:
 pal:
   # 스폰되고 이 시간(초)이 지나면 사라져요. 체력바 위에 남은 시간이 보여요 (CH-MOB)
   despawn-seconds: 300
+  # 이 월드의 야생 펠은 아무 피해도 안 받아요 (펠 타격 너클만 통해요)
+  # 다른 월드에서도 벽 끼임 · 불 · 용암 · 익사 · 낙하로는 안 죽어요
+  invincible-worlds: [adventure]
+
+station:
+  # 일하는 펠이 작업장에서 이 칸 수보다 멀어지면 제자리로 텔레포트
+  worker-leash: 6
 
 # 개척 레벨 (마인크래프트 레벨과 따로)
 pioneer:

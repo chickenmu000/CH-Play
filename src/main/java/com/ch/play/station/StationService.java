@@ -474,9 +474,22 @@ public final class StationService {
         });
         if (!Mythic.available()) return;
         List<Location> spots = null;
+        double far = plugin.getConfig().getDouble("station.worker-leash", 6);
+        Location center = new Location(w, st.x + 0.5, st.y, st.z + 0.5);
         for (int i = 0; i < st.workers.size(); i++) {
             Station.Worker wk = st.workers.get(i);
-            if (st.mobs.containsKey(wk.pal())) continue;
+            Entity have = st.mobs.get(wk.pal());
+            if (have != null) {
+                // 작업장에서 너무 멀어지거나 벽에 끼면 제자리로
+                boolean away = have.getWorld() != w || have.getLocation().distanceSquared(center) > far * far;
+                boolean stuck = !have.getLocation().getBlock().isPassable();
+                if (away || stuck) {
+                    if (spots == null) spots = spots(w, st);
+                    have.teleport(spots.get(i % spots.size()));
+                }
+                if (have.getFireTicks() > 0) have.setFireTicks(0);
+                continue;
+            }
             PalType pt = plugin.pals().type(wk.type());
             if (pt == null || pt.workMob() == null || pt.workMob().isEmpty()) continue;
             if (spots == null) spots = spots(w, st);
