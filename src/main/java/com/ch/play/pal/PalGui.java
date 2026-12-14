@@ -508,17 +508,15 @@ public final class PalGui implements InventoryHolder {
                     "&7등급 &f" + s.tier + " &7(이 등급 이하 펠을 잡아요)",
                     "&7포획 확률 배율 ×" + Text.money(s.power), "",
                     "&e좌클릭: 배율·등급 입력", "&e우클릭: 16개 받기",
-                    "&e쉬프트+좌클릭: 손에 든 아이템 모양으로", "&c쉬프트+우클릭: 삭제")), (p, c) -> {
+                    "&e쉬프트+좌클릭: 손에 든 아이템으로 아이콘 바꾸기", "&c쉬프트+우클릭: 삭제")), (p, c) -> {
                 if (c == ClickType.SHIFT_LEFT) {
                     ItemStack hand = p.getInventory().getItemInMainHand();
                     if (hand.getType().isAir()) {
                         plugin.msg(p, "&c모양으로 쓸 아이템을 손에 들어 주세요.");
                         return;
                     }
-                    ItemStack proto = hand.clone();
-                    proto.setAmount(1);
-                    s.item = proto;
-                    plugin.pals().saveSpheres();
+                    plugin.pals().setSphereLook(s, hand);
+                    plugin.msg(p, "&a" + s.id + " 아이콘을 바꿨어요. &7(이름 · 설명은 그대로, 가진 스피어도 바뀌어요)");
                     render();
                 } else if (c == ClickType.SHIFT_RIGHT) {
                     plugin.pals().spheres().remove(s.id);

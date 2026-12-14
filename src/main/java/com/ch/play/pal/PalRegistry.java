@@ -75,6 +75,34 @@ public final class PalRegistry {
         return it;
     }
 
+    /** 스피어 모양(아이콘)만 바꾸기: 손에 든 아이템의 생김새 + 원래 이름 · 설명 */
+    public void setSphereLook(Sphere s, ItemStack look) {
+        ItemStack it = look.clone();
+        it.setAmount(1);
+        ItemMeta old = s.item.getItemMeta();
+        ItemMeta meta = it.getItemMeta();
+        if (old != null && meta != null) {
+            if (old.hasDisplayName()) meta.displayName(old.displayName());
+            if (old.hasLore()) meta.lore(old.lore());
+            meta.getPersistentDataContainer().remove(sphereKey);
+            it.setItemMeta(meta);
+        }
+        s.item = it;
+        saveSpheres();
+        for (org.bukkit.entity.Player p : org.bukkit.Bukkit.getOnlinePlayers()) refresh(p);
+    }
+
+    /** 가방 속 스피어를 지금 모양으로 바꾸기 (개수 그대로) */
+    public void refresh(org.bukkit.entity.Player p) {
+        ItemStack[] inv = p.getInventory().getContents();
+        for (int i = 0; i < inv.length; i++) {
+            Sphere s = sphereOf(inv[i]);
+            if (s == null) continue;
+            ItemStack now = sphereItem(s, inv[i].getAmount());
+            if (!now.isSimilar(inv[i])) p.getInventory().setItem(i, now);
+        }
+    }
+
     public Sphere sphereOf(ItemStack it) {
         if (it == null || it.getType().isAir() || !it.hasItemMeta()) return null;
         String id = it.getItemMeta().getPersistentDataContainer().get(sphereKey, PersistentDataType.STRING);

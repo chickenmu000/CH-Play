@@ -81,4 +81,9 @@ public final class PalListener implements Listener, PluginMessageListener {
         if (Bukkit.isPrimaryThread()) r.run();
         else Bukkit.getScheduler().runTask(plugin, r);
     }
+
+    @EventHandler
+    public void onJoinSpheres(org.bukkit.event.player.PlayerJoinEvent e) {
+        plugin.pals().refresh(e.getPlayer());
+    }
 }

@@ -15,7 +15,7 @@ import java.util.List;
  * /펠                         내 펠 상자
  * /펠관리                     펠 종류 · 스피어 GUI
  * /펠관리 스피어 <이름> [개수] [닉]
- * /펠관리 너클 <ID> [개수] [닉] · 너클모양 <ID>
+ * /펠관리 너클 <ID> [개수] [닉] · 너클모양 <ID> · 스피어모양 <스피어>
  * /펠관리 리로드
  */
 public final class PalCommands implements TabExecutor {
@@ -89,6 +89,21 @@ public final class PalCommands implements TabExecutor {
                 }
                 plugin.msg(sender, to.getName() + " 에게 " + k.id + " " + amount + "개를 줬어요.");
             }
+            case "스피어모양", "스피어아이콘" -> {
+                // /펠관리 스피어모양 <스피어> : 손에 든 아이템 생김새로 (이름 · 설명은 그대로)
+                if (!(sender instanceof Player p) || args.length < 2) {
+                    plugin.msg(sender, "&7/펠관리 스피어모양 <스피어> &8(손에 든 아이템 생김새로)");
+                    return true;
+                }
+                PalRegistry.Sphere s = plugin.pals().spheres().get(args[1].replace("_", ""));
+                ItemStack hand = p.getInventory().getItemInMainHand();
+                if (s == null || hand.getType().isAir()) {
+                    plugin.msg(sender, "&c스피어 이름을 확인하고, 아이콘으로 쓸 아이템을 손에 드세요. (" + String.join(", ", plugin.pals().spheres().keySet()) + ")");
+                    return true;
+                }
+                plugin.pals().setSphereLook(s, hand);
+                plugin.msg(sender, "&a" + s.id + " 아이콘을 바꿨어요. &7(가진 스피어도 바뀌어요)");
+            }
             case "너클모양" -> {
                 // /펠관리 너클모양 <ID> : 손에 든 아이템으로
                 if (!(sender instanceof Player p) || args.length < 2) {
@@ -112,7 +127,7 @@ public final class PalCommands implements TabExecutor {
                 plugin.pals().load();
                 plugin.msg(sender, "펠 · 스피어를 다시 불러왔어요.");
             }
-            default -> plugin.msg(sender, "&7/펠관리 [스피어|너클|너클모양|리로드]");
+            default -> plugin.msg(sender, "&7/펠관리 [스피어|스피어모양|너클|너클모양|리로드]");
         }
         return true;
     }
@@ -121,8 +136,8 @@ public final class PalCommands implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (!command.getName().equals("펠관리")) return out;
-        if (args.length == 1) out.addAll(List.of("스피어", "너클", "너클모양", "리로드"));
-        else if (args.length == 2 && args[0].equals("스피어")) out.addAll(plugin.pals().spheres().keySet());
+        if (args.length == 1) out.addAll(List.of("스피어", "스피어모양", "너클", "너클모양", "리로드"));
+        else if (args.length == 2 && (args[0].equals("스피어") || args[0].equals("스피어모양"))) out.addAll(plugin.pals().spheres().keySet());
         else if (args.length == 2 && args[0].startsWith("너클")) out.addAll(plugin.knuckles().all().keySet());
         else if (args.length == 4) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         String last = args.length == 0 ? "" : args[args.length - 1];
