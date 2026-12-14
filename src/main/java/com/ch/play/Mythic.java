@@ -25,10 +25,24 @@ public final class Mythic {
         }
     }
 
+    /** MythicMobs 몹 레벨 (없으면 1) */
+    public static int level(Entity e) {
+        if (!available() || e == null) return 1;
+        try {
+            return Math.max(1, (int) Math.floor(MythicBukkit.inst().getMobManager().getActiveMob(e.getUniqueId()).map(ActiveMob::getLevel).orElse(1.0)));
+        } catch (Throwable t) {
+            return 1;
+        }
+    }
+
     public static Entity spawn(String type, Location at) {
+        return spawn(type, at, 1);
+    }
+
+    public static Entity spawn(String type, Location at, double level) {
         if (!available()) return null;
         try {
-            return M.spawn(type, at);
+            return M.spawn(type, at, level);
         } catch (Throwable t) {
             return null;
         }
@@ -64,10 +78,10 @@ public final class Mythic {
             return am.getMobType();
         }
 
-        static Entity spawn(String type, Location at) {
+        static Entity spawn(String type, Location at, double level) {
             var mm = MythicBukkit.inst().getMobManager().getMythicMob(type).orElse(null);
             if (mm == null) return null;
-            ActiveMob am = mm.spawn(BukkitAdapter.adapt(at), 1);
+            ActiveMob am = mm.spawn(BukkitAdapter.adapt(at), level);
             return am == null ? null : am.getEntity().getBukkitEntity();
         }
     }

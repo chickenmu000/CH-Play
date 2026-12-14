@@ -356,7 +356,9 @@ public final class StationService {
                 int lv = level(wk, t);
                 if (lv < t.level) continue;
                 double h = st.hunger(wk.pal());
-                if (working) h -= drain;
+                OwnedPal op = plugin.palStorage().find(wk.owner(), wk.pal());
+                double cut = op == null ? 0 : plugin.palStorage().hungerCut(op.level);
+                if (working) h -= drain * (1 - cut / 100.0);
                 if (h < food.eatBelow) h += food.eat(plot);
                 h = Math.max(0, Math.min(100, h));
                 st.hunger.put(wk.pal(), h);

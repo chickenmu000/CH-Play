@@ -13,6 +13,8 @@ public final class OwnedPal {
     public double hunger = 100;
     /** 탑승 속도 1~100 (0 = 아직 안 정함) */
     public int speed;
+    /** 잡을 때의 레벨 (높을수록 배고픔이 천천히 줄어요) */
+    public int level = 1;
     public final long caughtAt;
 
     public OwnedPal(UUID id, String type, long caughtAt) {

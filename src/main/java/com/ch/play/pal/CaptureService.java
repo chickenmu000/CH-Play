@@ -190,6 +190,7 @@ public final class CaptureService {
         Location home = target.getLocation();
         String mobType = Mythic.type(target);
         double hp = target.getHealth();
+        int mobLevel = Mythic.level(target);
         var pdc = target.getPersistentDataContainer();
         NamespacedKey despawnKey = new NamespacedKey(plugin, "despawn_at");
         Long despawnAt = pdc.get(despawnKey, PersistentDataType.LONG);
@@ -252,6 +253,7 @@ public final class CaptureService {
                     if (!hidden) target.remove();
                     OwnedPal pal = new OwnedPal(UUID.randomUUID(), t.id, System.currentTimeMillis());
                     pal.speed = reg().rollSpeed(t);
+                    pal.level = mobLevel;
                     plugin.palStorage().get(p.getUniqueId()).add(pal);
                     plugin.palStorage().save(p.getUniqueId());
                     if (p.isOnline()) plugin.pioneer().onCapture(p, t);
@@ -260,12 +262,12 @@ public final class CaptureService {
                     if (p.isOnline()) {
                         p.showTitle(Title.title(Text.c("&a포획 성공!"), Text.c("&f" + t.name),
                                 Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(1500), Duration.ofMillis(400))));
-                        plugin.msg(p, "&a" + Text.plainName(t.name) + " &f을(를) 잡았어요! &7(/펠 로 확인)"
+                        plugin.msg(p, "&a" + Text.plainName(t.name) + " &7Lv." + pal.level + " &f을(를) 잡았어요! &7(/펠 로 확인)"
                                 + (t.mount ? " &8· 탑승 속도 &f" + pal.speed : ""));
                     }
                 } else {
                     if (hidden) {
-                        Entity back = Mythic.spawn(mobType, home);
+                        Entity back = Mythic.spawn(mobType, home, mobLevel);
                         if (back instanceof LivingEntity nl) {
                             if (despawnAt != null) nl.getPersistentDataContainer().set(despawnKey, PersistentDataType.LONG, despawnAt);
                             double max = nl.getAttribute(Attribute.MAX_HEALTH) == null ? nl.getHealth() : nl.getAttribute(Attribute.MAX_HEALTH).getValue();

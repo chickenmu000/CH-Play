@@ -178,7 +178,8 @@ public final class PalGui implements InventoryHolder {
 
             double hg = plugin.stations().hungerOf(pal);
             inventory.setItem(20, Text.item(Material.BREAD, "&e배고픔 " + com.ch.play.station.StationService.bar((int) hg) + " &f" + (int) Math.ceil(hg) + "/100",
-                    List.of(working ? "&a일하는 중: &f" + plugin.stations().stationName(pal.station) : "&7쉬는 중 &8(작업장을 우클릭해서 배치)")));
+                    List.of(working ? "&a일하는 중: &f" + plugin.stations().stationName(pal.station) : "&7쉬는 중 &8(작업장을 우클릭해서 배치)",
+                            "&bLv." + pal.level + " &7· 배고픔 &f" + Text.money(plugin.palStorage().hungerCut(pal.level)) + "% &7덜 줄어요")));
 
             if (t != null) inventory.setItem(11, Text.item(Material.ENDER_EYE, "&d필요 스피어", List.of(
                     "&f" + plugin.pals().sphereNameForTier(t.requiredTier()) + " 이상 &8(등급 " + t.requiredTier() + ")")));

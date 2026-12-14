@@ -77,6 +77,9 @@ pal:
   invincible-worlds: [adventure]
   # 체력을 이 % 이하로 깎아야 잡을 수 있어요 (그 전엔 포획 확률 0%)
   capture-hp-percent: 30
+  # 펠 레벨(잡을 때 몹 레벨) 1당 일할 때 배고픔이 덜 줄어드는 % / 최대 %
+  hunger-level-bonus: 2
+  hunger-level-max: 60
 
 station:
   # 일하는 펠이 작업장에서 이 칸 수보다 멀어지면 제자리로 텔레포트
