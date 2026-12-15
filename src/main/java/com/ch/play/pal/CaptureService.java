@@ -92,8 +92,15 @@ public final class CaptureService {
     public double chance(PalType t, LivingEntity e, PalRegistry.Sphere s) {
         if (s == null || s.tier < t.requiredTier() || tooHealthy(e)) return 0;
         double max = e.getAttribute(Attribute.MAX_HEALTH) == null ? e.getHealth() : e.getAttribute(Attribute.MAX_HEALTH).getValue();
-        double lost = max <= 0 ? 0 : Math.max(0, Math.min(1, 1 - e.getHealth() / max));
-        double c = t.capture * (s == null ? 1 : s.power) * (1 + 2 * lost);
+        var cfg = plugin.getConfig();
+        // 체력 보너스: 포획 가능 선(30%)에서 x1 → 체력이 0에 가까울수록 x(1 + low-hp-bonus)
+        double hpPct = max <= 0 ? 0 : Math.max(0, Math.min(1, e.getHealth() / max)) * 100;
+        double gate = hpGate();
+        double hpBonus = 1 + cfg.getDouble("pal.capture-low-hp-bonus", 1.0) * Math.max(0, Math.min(1, (gate - hpPct) / gate));
+        // 레벨이 높을수록 어려워요 (1레벨당 level-penalty %, 최대 50%)
+        int lv = Mythic.level(e);
+        double lvMul = 1 - Math.min(0.5, Math.max(0, lv - 1) * cfg.getDouble("pal.capture-level-penalty", 1.5) / 100.0);
+        double c = t.capture * (s == null ? 1 : s.power) * cfg.getDouble("pal.capture-multiplier", 0.5) * hpBonus * lvMul;
         return Math.max(0.5, Math.min(100, c));
     }
 
