@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.8.0'
+version: '2.8.1'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -34,6 +34,18 @@ commands:
     description: 펠 도감 (잡은 펠 · 모으기 보상)
     aliases: [dex]
     usage: /도감
+  물고기판매:
+    description: 물고기 판매 창 (관리자/콘솔 - /물고기판매 <닉> 무역)
+    aliases: [물고기, 물판, fishsell, anfrhrlvksao, anfvks]
+    usage: /물고기판매
+  물고기저장:
+    description: 손에 든 아이템 모델로 물고기 저장
+    permission: chplay.admin
+    usage: /물고기저장 <등급> <이름> <최소길이> <최대길이>
+  물고기관리:
+    description: 낚시 관리
+    permission: chplay.admin
+    usage: /물고기관리 [리로드|낚싯대|목록]
   의뢰:
     description: 오늘의 일일 의뢰
     aliases: [daily]

@@ -136,3 +136,33 @@ life:
     max-entries: 200  # 방명록 하나에 남는 글 수 (넘으면 오래된 것부터 지워져요)
     max-length: 60    # 글 길이
     cooldown: 60      # 한 사람이 다시 쓰기까지 (초)
+
+# 낚시 (연구소에서 낚싯대 연구 → 작업대에서 만들기)
+fishing:
+  time-limit: 5          # 물고기가 걸린 뒤 L/R 입력 제한시간 (초)
+  bite:
+    base: 23             # 입질까지 (초) - 미끼 레벨 × per-lure 만큼 빨라져요
+    per-lure: 4
+    min: 4
+  level-bonus: 0.1       # 개척 레벨 1당 높은 등급 확률 보너스
+  mending-chance: 0.1    # 수선 인챈트북 확률 (%)
+  tooltip: false         # fish_db.yml 의 tooltip(아이템 테두리) 쓰기
+  exp:                   # 등급별 개척 경험치
+    커먼: 4
+    언커먼: 6
+    레어: 10
+    에픽: 25
+    레전더리: 100
+  rod:
+    name: "&b낚싯대"
+    custom-model-data: 0
+  sell:
+    length-divisor: 150  # 길이 영향 (클수록 작아요)
+    trade-mult: 1.5      # 무역 판매 배율 (/물고기판매 <닉> 무역)
+    button-model: 10193  # 판매 버튼 종이 모델 번호
+    base:
+      커먼: 5
+      언커먼: 14
+      레어: 40
+      에픽: 200
+      레전더리: 3000
