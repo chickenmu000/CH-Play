@@ -102,6 +102,7 @@ public final class TechAdminGui implements InventoryHolder, StationMenu {
                 TechEntry e = new TechEntry(reg().newId(TechRegistry.idBase(ref)));
                 e.ref = ref;
                 reg().entries().put(e.id, e);
+                if (reg().ensureBench(e)) plugin.recipes().save();
                 reg().save();
                 Bukkit.getScheduler().runTask(plugin, () -> new TechAdminGui(plugin, Page.EDIT, e).open(p));
             });

@@ -165,6 +165,7 @@ public final class TechRegistry {
         if (!f.exists()) {
             defaults();
             benchV1();
+            benchV2();
             save();
             return;
         }
@@ -211,6 +212,11 @@ public final class TechRegistry {
             benchV1();
             save();
         }
+        bench2 = y.getBoolean("_bench-v2", false);
+        if (!bench2) {
+            benchV2();
+            save();
+        }
         matAdded = y.getBoolean("_mat-v1", false);
         if (!matAdded) {
             if (entries.values().stream().noneMatch(x -> x.ref.equals("recipe:강철"))) def("recipe:강철", 1, 1);
@@ -244,6 +250,7 @@ public final class TechRegistry {
         if (order2) y.set("_order-v2", true);
         if (matAdded) y.set("_mat-v1", true);
         if (benchAdded) y.set("_bench-v1", true);
+        if (bench2) y.set("_bench-v2", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -350,6 +357,44 @@ public final class TechRegistry {
 
     private boolean benchAdded;
 
+    private boolean bench2;
+
+    /** 처음 하급 제작대 (이것만 연구소에서 바로 만들어요) */
+    public boolean starter(TechEntry e) {
+        if (!e.ref.startsWith("station:")) return false;
+        StationType t = plugin.stationTypes().type(e.ref.substring(8));
+        return t != null && t.work == com.ch.play.pal.WorkType.CRAFT && t.tier <= 1;
+    }
+
+    /** 작업장 기술이면 제작대 레시피를 만들어 둬요 (없을 때만). 만들었으면 true */
+    public boolean ensureBench(TechEntry e) {
+        if (!e.ref.startsWith("station:") || starter(e) || benchRecipe(e) != null) return false;
+        StationType t = plugin.stationTypes().type(e.ref.substring(8));
+        ItemStack res = result(e);
+        if (t == null || res == null) return false;
+        String rid = text(name(e)).replaceAll("[.\\s:'\"&]+", "");
+        if (rid.isEmpty()) rid = idBase(e.ref);
+        String b = rid;
+        int n = 2;
+        while (plugin.recipes().all().containsKey(rid)) rid = b + n++;
+        com.ch.play.station.CraftRecipe r = new com.ch.play.station.CraftRecipe(rid, res);
+        // 제작대는 한 단계 아래 제작대에서, 다른 작업장은 같은 등급 제작대에서
+        r.tier = Math.max(1, Math.min(3, t.work == com.ch.play.pal.WorkType.CRAFT ? t.tier - 1 : t.tier));
+        r.seconds = 30 * Math.max(1, t.tier);
+        r.research = e.ref;
+        for (ItemStack m : e.materials) r.ingredients.add(m.clone());
+        plugin.recipes().all().put(rid, r);
+        return true;
+    }
+
+    private void benchV2() {
+        if (bench2) return;
+        bench2 = true;
+        boolean changed = false;
+        for (TechEntry e : new ArrayList<>(entries.values())) changed |= ensureBench(e);
+        if (changed) plugin.recipes().save();
+    }
+
     private void defaults() {
         order2 = true;
         matAdded = true;
@@ -450,7 +495,9 @@ public final class TechRegistry {
     public String build(Player p, TechEntry e) {
         Data d = data(p);
         if (!d.unlocked.contains(e.id)) return "&c먼저 연구해야 해요.";
-        if (benchRecipe(e) != null) return "&e제작대에서 만들 수 있어요.";
+        if (ensureBench(e)) plugin.recipes().save();
+        com.ch.play.station.CraftRecipe bench = benchRecipe(e);
+        if (bench != null) return "&e" + StationType.tierName(bench.tier) + " 제작대에서 만들 수 있어요.";
         ItemStack result = result(e);
         if (result == null) return "&c없어진 항목이에요.";
         for (ItemStack m : e.materials) {
