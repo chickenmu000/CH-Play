@@ -89,6 +89,7 @@ public final class TechAdminGui implements InventoryHolder, StationMenu {
         List<String> refs = new ArrayList<>();
         if (!used.contains("foodbox")) refs.add("foodbox");
         for (StationType t : plugin.stationTypes().types().values()) if (!used.contains("station:" + t.id)) refs.add("station:" + t.id);
+        for (String rid : plugin.recipes().all().keySet()) if (!used.contains("recipe:" + rid)) refs.add("recipe:" + rid);
         int slot = 0;
         for (String ref : refs) {
             if (slot >= 45) break;
@@ -96,15 +97,15 @@ public final class TechAdminGui implements InventoryHolder, StationMenu {
             probe.ref = ref;
             ItemStack it = reg().result(probe);
             if (it == null) continue;
-            set(slot++, TechGui.decorate(it, reg().name(probe), List.of("&8" + ref, "", "&e클릭: 기술로 넣기"), false), (p, c) -> {
-                TechEntry e = new TechEntry(reg().newId(ref.startsWith("station:") ? ref.substring(8) : "음식통"));
+            set(slot++, TechGui.decorate(it, reg().name(probe), List.of("&8" + ref, ref.startsWith("recipe:") ? "&7연구하면 제작대에서 이 레시피를 쓸 수 있어요." : "", "&e클릭: 기술로 넣기"), false), (p, c) -> {
+                TechEntry e = new TechEntry(reg().newId(TechRegistry.idBase(ref)));
                 e.ref = ref;
                 reg().entries().put(e.id, e);
                 reg().save();
                 Bukkit.getScheduler().runTask(plugin, () -> new TechAdminGui(plugin, Page.EDIT, e).open(p));
             });
         }
-        if (slot == 0) inventory.setItem(22, Text.item(Material.BARRIER, "&7모든 작업장 · 음식통이 이미 기술에 있어요", List.of()));
+        if (slot == 0) inventory.setItem(22, Text.item(Material.BARRIER, "&7모든 작업장 · 음식통 · 레시피가 이미 연구에 있어요", List.of()));
         set(45, Text.item(Material.OAK_DOOR, "&7◀ 뒤로", List.of()), (p, c) -> back(p));
     }
 

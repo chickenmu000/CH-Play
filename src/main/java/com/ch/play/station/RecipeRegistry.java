@@ -33,6 +33,7 @@ public final class RecipeRegistry {
             return;
         }
         YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
+        matV1 = y.getBoolean("_mat-v1", false);
         for (String id : y.getKeys(false)) {
             ConfigurationSection s = y.getConfigurationSection(id);
             if (s == null) continue;
@@ -48,10 +49,33 @@ public final class RecipeRegistry {
             }
             recipes.put(id, r);
         }
+        if (!matV1) {
+            // 하급 제작대 레시피 정리: 기존 하급 레시피는 빼고 강철 · 단단한 판자
+            recipes.values().removeIf(r -> r.tier <= 1);
+            addMaterials();
+            matV1 = true;
+            save();
+        }
+    }
+
+    private boolean matV1;
+
+    private void addMaterials() {
+        CraftRecipe st = new CraftRecipe("강철", Materials.steel(1));
+        st.seconds = 30;
+        st.tier = 1;
+        st.ingredients.add(new ItemStack(Material.IRON_INGOT, 10));
+        recipes.put(st.id, st);
+        CraftRecipe hp = new CraftRecipe("단단한판자", Materials.hardPlank(1));
+        hp.seconds = 30;
+        hp.tier = 1;
+        hp.ingredients.add(new ItemStack(Material.OAK_LOG, 10));
+        recipes.put(hp.id, hp);
     }
 
     public void save() {
         YamlConfiguration y = new YamlConfiguration();
+        if (matV1) y.set("_mat-v1", true);
         for (CraftRecipe r : recipes.values()) {
             y.set(r.id + ".result", r.result);
             y.set(r.id + ".seconds", r.seconds);
@@ -75,11 +99,8 @@ public final class RecipeRegistry {
     }
 
     private void defaults() {
-        def("참나무판자", Material.OAK_PLANKS, 4, 10, 1, Material.OAK_LOG, 1);
-        def("막대기", Material.STICK, 4, 10, 1, Material.OAK_PLANKS, 2);
-        def("횃불", Material.TORCH, 4, 10, 1, Material.STICK, 1, Material.COAL, 1);
-        def("빵", Material.BREAD, 1, 20, 1, Material.WHEAT, 3);
-        def("구운감자", Material.BAKED_POTATO, 1, 15, 1, Material.POTATO, 1);
+        matV1 = true;
+        addMaterials();
         def("철주괴", Material.IRON_INGOT, 1, 30, 2, Material.RAW_IRON, 1);
         def("금주괴", Material.GOLD_INGOT, 1, 30, 2, Material.RAW_GOLD, 1);
         def("구운연어", Material.COOKED_SALMON, 1, 20, 2, Material.SALMON, 1);

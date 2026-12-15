@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.9.5'
+version: '2.10.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -64,8 +64,8 @@ commands:
     usage: /기술
   기술관리:
     description: 기술 관리 (관리자)
-    aliases: [techadmin]
-    usage: /기술관리 [포인트|레벨|경험치|초기화|리로드]
+    aliases: [techadmin, 연구관리]
+    usage: /기술관리 [포인트|레벨|경험치|초기화|재료|리로드]
   마을:
     description: 내 마을 (생성 · 초대 · 권한)
     aliases: [village, town]

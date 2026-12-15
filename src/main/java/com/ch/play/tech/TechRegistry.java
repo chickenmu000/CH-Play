@@ -58,6 +58,10 @@ public final class TechRegistry {
             StationType t = plugin.stationTypes().type(e.ref.substring(8));
             return t == null ? null : plugin.stationTypes().item(t, 1);
         }
+        if (e.ref.startsWith("recipe:")) {
+            com.ch.play.station.CraftRecipe r = plugin.recipes().get(e.ref.substring(7));
+            return r == null ? null : r.result.clone();
+        }
         if (e.ref.equals("foodbox")) return plugin.food().item(1);
         if (e.ref.equals("guestbook")) return plugin.guestbooks().item(1);
         if (e.ref.equals("fishrod")) return plugin.fishing().rod(1);
@@ -197,6 +201,13 @@ public final class TechRegistry {
             order2 = true;
             save();
         }
+        matAdded = y.getBoolean("_mat-v1", false);
+        if (!matAdded) {
+            if (entries.values().stream().noneMatch(x -> x.ref.equals("recipe:강철"))) def("recipe:강철", 1, 1);
+            if (entries.values().stream().noneMatch(x -> x.ref.equals("recipe:단단한판자"))) def("recipe:단단한판자", 1, 1);
+            matAdded = true;
+            save();
+        }
         expeditionAdded = y.getBoolean("_expedition-added", false);
         if (!expeditionAdded) {
             if (entries.values().stream().noneMatch(x -> x.ref.equals("expedition"))) def("expedition", 5, 2, Material.OAK_PLANKS, 16, Material.MAP, 1, Material.COMPASS, 1);
@@ -209,6 +220,8 @@ public final class TechRegistry {
 
     private boolean order2;
 
+    private boolean matAdded;
+
     private boolean fishrodAdded;
 
     private boolean guestbookAdded;
@@ -219,6 +232,7 @@ public final class TechRegistry {
         if (fishrodAdded) y.set("_fishrod-added", true);
         if (expeditionAdded) y.set("_expedition-added", true);
         if (order2) y.set("_order-v2", true);
+        if (matAdded) y.set("_mat-v1", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -246,7 +260,7 @@ public final class TechRegistry {
     }
 
     private void def(String ref, int level, int points, Object... mats) {
-        String id = newId(ref.startsWith("station:") ? ref.substring(8) : ref);
+        String id = newId(idBase(ref));
         TechEntry e = new TechEntry(id);
         e.ref = ref;
         e.level = level;
@@ -255,8 +269,32 @@ public final class TechRegistry {
         entries.put(id, e);
     }
 
+    /** 새 기술 ID 바탕 이름 */
+    public static String idBase(String ref) {
+        if (ref.startsWith("station:")) return ref.substring(8);
+        if (ref.startsWith("recipe:")) return ref.substring(7);
+        if (ref.equals("foodbox")) return "음식통";
+        return ref;
+    }
+
+    /** 레시피가 연구로 잠겨 있는지 (그 레시피를 주는 기술이 있고, 아직 연구 안 했으면) */
+    public boolean recipeLocked(Player p, String recipeId) {
+        String ref = "recipe:" + recipeId;
+        Data d = data(p);
+        boolean any = false;
+        for (TechEntry e : entries.values()) {
+            if (!e.ref.equals(ref)) continue;
+            if (d.unlocked.contains(e.id)) return false;
+            any = true;
+        }
+        return any;
+    }
+
     private void defaults() {
         order2 = true;
+        matAdded = true;
+        def("recipe:강철", 1, 1);
+        def("recipe:단단한판자", 1, 1);
         def("foodbox", 1, 1, Material.OAK_PLANKS, 16);
         def("guestbook", 2, 1, Material.OAK_PLANKS, 8, Material.BOOK, 1);
         guestbookAdded = true;
@@ -341,7 +379,7 @@ public final class TechRegistry {
         d.unlocked.add(e.id);
         save(p.getUniqueId());
         p.playSound(p.getLocation(), org.bukkit.Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1.2f);
-        plugin.msg(p, "&a" + text(name(e)) + " &a연구 완료! &7이제 만들 수 있어요."
+        plugin.msg(p, "&a" + text(name(e)) + " &a연구 완료! &7이제 " + (e.ref.startsWith("recipe:") ? "제작대에서 " : "") + "만들 수 있어요."
                 + (e.ref.equals("fishrod") ? " &8(작업대: 막대기 3 + 실 2, 바닐라 낚싯대 모양)" : ""));
         if (e.ref.equals("fishrod")) plugin.fishing().discover(p);
         plugin.pioneer().sendHud(p);
@@ -352,6 +390,7 @@ public final class TechRegistry {
     public String build(Player p, TechEntry e) {
         Data d = data(p);
         if (!d.unlocked.contains(e.id)) return "&c먼저 연구해야 해요.";
+        if (e.ref.startsWith("recipe:")) return "&e제작대에서 만들 수 있어요.";
         ItemStack result = result(e);
         if (result == null) return "&c없어진 항목이에요.";
         for (ItemStack m : e.materials) {

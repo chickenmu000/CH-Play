@@ -122,7 +122,7 @@ public final class TechGui implements InventoryHolder, StationMenu {
                 "&7개척 레벨: &f" + level + (level >= plugin.pioneer().maxLevel() ? " &6(MAX)" : " &7(" + d.exp + "/" + need + ")"),
                 "&7해금한 기술: &f" + d.unlocked.size() + "/" + reg().entries().size())));
         if (admin) {
-            set(47, Text.item(Material.LIME_DYE, "&a새 기술: 작업장 · 음식통", List.of("&7아직 기술에 없는 작업장 · 음식통을 골라 넣어요.")),
+            set(47, Text.item(Material.LIME_DYE, "&a새 연구: 작업장 · 음식통 · 레시피", List.of("&7아직 연구에 없는 작업장 · 음식통 · 제작대 레시피를 골라 넣어요.", "&7레시피를 넣으면 연구해야 제작대에서 만들 수 있어요.")),
                     (p, c) -> go(p, new TechAdminGui(plugin, TechAdminGui.Page.PICK, null)));
             set(51, Text.item(Material.CHEST, "&a새 기술: 손에 든 아이템", List.of("&7다른 건축물 · 가구 · 아이템도 돼요.", "&7(ItemsAdder 아이템 가능)")), (p, c) -> {
                 ItemStack hand = p.getInventory().getItemInMainHand();
@@ -158,6 +158,26 @@ public final class TechGui implements InventoryHolder, StationMenu {
         if (admin) lore.add("&8ID: " + e.id);
         lore.add("&7필요 개척 레벨: " + (level >= e.level ? "&a" : "&c") + e.level);
         lore.add("&7연구 포인트: " + (unlocked ? "&a연구함" : (d.points >= e.points ? "&a" : "&c") + e.points));
+        if (e.ref.startsWith("recipe:")) {
+            com.ch.play.station.CraftRecipe rc = plugin.recipes().get(e.ref.substring(7));
+            lore.add("&7연구하면 &f제작대&7에서 만들 수 있어요.");
+            if (rc != null) {
+                lore.add("&7제작대 재료:");
+                for (ItemStack m : rc.ingredients) lore.add("&8- &f" + itemName(m) + " ×" + m.getAmount());
+            }
+            lore.add("");
+            if (admin) lore.add("&e클릭: 편집");
+            else if (unlocked) lore.add("&a연구함");
+            else if (level < e.level) lore.add("&c개척 레벨 " + e.level + "이 되면 연구할 수 있어요.");
+            else lore.add("&e클릭: 연구 (" + e.points + "포인트)");
+            String nm = unlocked || admin || level >= e.level ? reg().name(e) : "&8" + TechRegistry.text(reg().name(e));
+            set(slot, decorate(result, nm, lore, unlocked && !admin), (p, c) -> {
+                if (admin) { go(p, new TechAdminGui(plugin, TechAdminGui.Page.EDIT, e)); return; }
+                if (!unlocked) unlock(p, e, d);
+                render();
+            });
+            return;
+        }
         lore.add("&7만들 때 재료:");
         for (ItemStack m : e.materials) {
             int have = count(viewer, m);

@@ -277,14 +277,16 @@ public final class StationGui implements InventoryHolder, StationMenu {
         int slot = 0;
         for (CraftRecipe r : plugin.recipes().all().values()) {
             if (slot >= 45) break;
-            boolean ok = r.tier <= t.tier;
+            boolean tierOk = r.tier <= t.tier;
+            boolean locked = plugin.tech().recipeLocked(viewer, r.id);
+            boolean ok = tierOk && !locked;
             List<String> lore = new ArrayList<>();
             lore.add("&7재료:");
             for (ItemStack ing : r.ingredients) lore.add("&8- &f" + itemName(ing) + " ×" + ing.getAmount());
             lore.add("&7시간: &f" + r.seconds() + "초");
             lore.add("&7필요 제작대: &f" + StationType.tierName(r.tier) + " 이상");
             lore.add("");
-            lore.add(ok ? "&e클릭: 고르기" : "&c이 제작대로는 못 만들어요");
+            lore.add(ok ? "&e클릭: 고르기" : locked ? "&c연구소에서 먼저 연구해야 해요" : "&c이 제작대로는 못 만들어요");
             ItemStack icon = ok ? r.result.clone() : new ItemStack(Material.GRAY_DYE);
             set(slot++, withLore(icon, (ok ? "&f" : "&7") + itemName(r.result) + " ×" + r.result.getAmount(), lore), (p, c) -> {
                 if (!ok) return;

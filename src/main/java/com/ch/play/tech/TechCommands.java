@@ -101,11 +101,24 @@ public final class TechCommands implements TabExecutor {
                 plugin.pioneer().addExp(to, Long.parseLong(args[2].replace("+", "")), "관리자");
                 plugin.msg(sender, to.getName() + " 에게 개척 경험치 " + args[2]);
             }
+            case "재료" -> {
+                Player to = args.length >= 3 ? Bukkit.getPlayerExact(args[1]) : null;
+                int n = 1;
+                try { if (args.length >= 4) n = Integer.parseInt(args[3]); } catch (NumberFormatException ignored) { }
+                org.bukkit.inventory.ItemStack it = args.length >= 3 ? com.ch.play.station.Materials.byId(args[2], Math.min(64, n)) : null;
+                if (to == null || it == null) {
+                    plugin.msg(sender, "&7/기술관리 재료 <닉> <강철|단단한판자> [개수]");
+                    return true;
+                }
+                to.getInventory().addItem(it).values().forEach(r -> to.getWorld().dropItemNaturally(to.getLocation(), r));
+                plugin.msg(sender, to.getName() + " 에게 " + args[2] + " ×" + it.getAmount());
+            }
             case "리로드" -> {
+                plugin.recipes().load();
                 plugin.tech().load();
                 plugin.msg(sender, "기술 목록을 다시 불러왔어요.");
             }
-            default -> plugin.msg(sender, "&7/기술관리 [포인트|레벨|경험치|초기화|리로드]");
+            default -> plugin.msg(sender, "&7/기술관리 [포인트|레벨|경험치|초기화|재료|리로드]");
         }
         return true;
     }
@@ -114,8 +127,9 @@ public final class TechCommands implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (!command.getName().equals("기술관리")) return out;
-        if (args.length == 1) out.addAll(List.of("포인트", "레벨", "경험치", "초기화", "리로드"));
+        if (args.length == 1) out.addAll(List.of("포인트", "레벨", "경험치", "초기화", "재료", "리로드"));
         else if (args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+        else if (args.length == 3 && args[0].equals("재료")) out.addAll(List.of("강철", "단단한판자"));
         String last = args.length == 0 ? "" : args[args.length - 1];
         out.removeIf(s -> !s.startsWith(last));
         return out;
