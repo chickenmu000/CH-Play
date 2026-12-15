@@ -43,6 +43,12 @@ public final class PioneerService implements Listener {
         instance = this;
     }
 
+    /** 다른 플러그인(CH-RPGcore 장비 착용 레벨)용: 개척 레벨 (없으면 -1) */
+    public static int level(Player p) {
+        if (instance == null || p == null) return -1;
+        return instance.reg().data(p).level;
+    }
+
     /** 다른 플러그인(CH-Quest)용: 개척 경험치 주기 (리플렉션으로 불러요) */
     public static boolean give(Player p, int amount) {
         if (instance == null || p == null || amount <= 0) return false;

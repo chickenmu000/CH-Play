@@ -60,6 +60,12 @@ public final class MountService implements Listener {
         this.key = new NamespacedKey(plugin, "mount");
     }
 
+    /** 이 펠을 타고 있는지 */
+    public boolean riding(UUID player, UUID pal) {
+        Ride r = rides.get(player);
+        return r != null && r.pal.id.equals(pal);
+    }
+
     public boolean isMount(Entity e) {
         return e != null && e.getPersistentDataContainer().has(key, PersistentDataType.STRING);
     }
@@ -87,6 +93,7 @@ public final class MountService implements Listener {
         if (!t.mount) return "&c이 펠은 탈 수 없어요.";
         plugin.stations().fixPal(pal);
         if (pal.station != null && !pal.station.isEmpty()) return "&c일하는 펠은 탈 수 없어요. 작업장에서 먼저 빼 주세요.";
+        if (plugin.expeditions().away(p.getUniqueId(), pal.id)) return "&c원정 중인 펠은 탈 수 없어요.";
         if (!Mythic.available()) return "&cMythicMobs 가 없어요.";
         if (plugin.getConfig().getStringList("mount.disabled-worlds").contains(p.getWorld().getName())) return "&c이 월드에서는 펠을 탈 수 없어요.";
         if (p.isInsideVehicle() && !(p.getVehicle() instanceof Interaction s && isMount(s))) return "&c지금은 탈 수 없어요.";

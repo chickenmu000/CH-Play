@@ -52,6 +52,7 @@ public final class PalBoxNet {
         for (OwnedPal pal : pals) {
             PalType t = plugin.pals().type(pal.type);
             plugin.stations().fixPal(pal);
+            boolean away = plugin.expeditions().away(me, pal.id);
             boolean working = pal.station != null && !pal.station.isEmpty();
             String name = pal.nick.isEmpty() ? (t == null ? "&c" + pal.type : t.name) : "&f" + pal.nick;
             StringJoiner works = new StringJoiner(",");
@@ -65,7 +66,7 @@ public final class PalBoxNet {
                     t == null ? "" : sec(t.description),
                     df.format(new Date(pal.caughtAt)),
                     String.valueOf((int) Math.ceil(plugin.stations().hungerOf(pal))),
-                    working ? plugin.stations().stationName(pal.station) : "",
+                    away ? "원정 중" : working ? plugin.stations().stationName(pal.station) : "",
                     t == null ? "" : Text.plainName(plugin.pals().sphereNameForTier(t.requiredTier())),
                     works.toString(),
                     t == null ? "" : CaptureService.iconSpec(t),
@@ -125,6 +126,10 @@ public final class PalBoxNet {
                 plugin.stations().fixPal(pal);
                 if (pal.station != null && !pal.station.isEmpty()) {
                     plugin.msg(p, "&c일하는 펠은 놓아줄 수 없어요. 작업장에서 먼저 빼 주세요.");
+                    return;
+                }
+                if (plugin.expeditions().away(p.getUniqueId(), pal.id)) {
+                    plugin.msg(p, "&c원정 중인 펠은 놓아줄 수 없어요.");
                     return;
                 }
                 plugin.palStorage().get(p.getUniqueId()).remove(pal);

@@ -61,6 +61,7 @@ public final class TechRegistry {
         if (e.ref.equals("foodbox")) return plugin.food().item(1);
         if (e.ref.equals("guestbook")) return plugin.guestbooks().item(1);
         if (e.ref.equals("fishrod")) return plugin.fishing().rod(1);
+        if (e.ref.equals("expedition")) return plugin.expeditions().item(1);
         return e.item == null ? null : e.item.clone();
     }
 
@@ -188,7 +189,15 @@ public final class TechRegistry {
             fishrodAdded = true;
             save();
         }
+        expeditionAdded = y.getBoolean("_expedition-added", false);
+        if (!expeditionAdded) {
+            if (entries.values().stream().noneMatch(x -> x.ref.equals("expedition"))) def("expedition", 5, 2, Material.OAK_PLANKS, 16, Material.MAP, 1, Material.COMPASS, 1);
+            expeditionAdded = true;
+            save();
+        }
     }
+
+    private boolean expeditionAdded;
 
     private boolean fishrodAdded;
 
@@ -198,6 +207,7 @@ public final class TechRegistry {
         YamlConfiguration y = new YamlConfiguration();
         if (guestbookAdded) y.set("_guestbook-added", true);
         if (fishrodAdded) y.set("_fishrod-added", true);
+        if (expeditionAdded) y.set("_expedition-added", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -240,6 +250,8 @@ public final class TechRegistry {
         guestbookAdded = true;
         def("fishrod", 2, 1, Material.STICK, 3, Material.STRING, 2);
         fishrodAdded = true;
+        def("expedition", 5, 2, Material.OAK_PLANKS, 16, Material.MAP, 1, Material.COMPASS, 1);
+        expeditionAdded = true;
         def("station:벌목_하급", 2, 1, Material.OAK_LOG, 16, Material.COBBLESTONE, 8);
         def("station:채집_하급", 2, 1, Material.OAK_LOG, 16, Material.COBBLESTONE, 8);
         def("station:농사_하급", 3, 1, Material.OAK_LOG, 16, Material.WHEAT_SEEDS, 16);
@@ -281,6 +293,7 @@ public final class TechRegistry {
         if (e.desc != null && !e.desc.isEmpty()) return e.desc;
         if (e.ref.equals("foodbox")) return "배고픈 펠이 알아서 음식을 꺼내 먹는 통";
         if (e.ref.equals("guestbook")) return "마을에 놀러 온 사람이 글을 남기는 방명록";
+        if (e.ref.equals("expedition")) return "마을에 설치하고 우클릭해서 펠을 원정 보내 재료 · 골드 · 경험치를 모아요";
         if (e.ref.equals("fishrod")) return "연구하면 작업대에서 낚싯대를 만들 수 있어요. 물고기가 걸리면 L/R 을 빠르게!";
         if (e.ref.startsWith("station:")) {
             StationType t = plugin.stationTypes().type(e.ref.substring(8));

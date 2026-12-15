@@ -49,6 +49,7 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.life.GuestbookService guestbooks;
     private com.ch.play.life.DailyService daily;
     private com.ch.play.fish.FishService fishing;
+    private com.ch.play.life.ExpeditionService expeditions;
     private com.ch.play.fish.FishSellGui fishSell;
     private ResearchNet research;
 
@@ -154,6 +155,12 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(daily, this);
         PluginCommand dexCmd = getCommand("도감");
         if (dexCmd != null) dexCmd.setExecutor(new com.ch.play.life.DexGui.Cmd(this));
+        // 펠 원정
+        expeditions = new com.ch.play.life.ExpeditionService(this);
+        expeditions.load();
+        expeditions.start();
+        getServer().getPluginManager().registerEvents(expeditions, this);
+
         // 낚시
         fishing = new com.ch.play.fish.FishService(this);
         fishing.load();
@@ -264,6 +271,7 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.life.GuestbookService guestbooks() { return guestbooks; }
     public com.ch.play.life.DailyService daily() { return daily; }
     public com.ch.play.fish.FishService fishing() { return fishing; }
+    public com.ch.play.life.ExpeditionService expeditions() { return expeditions; }
     public com.ch.play.fish.FishSellGui fishSell() { return fishSell; }
     public ResearchNet research() { return research; }
 

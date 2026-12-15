@@ -134,6 +134,7 @@ public final class StationService {
         if (t == null) return "&c없어진 작업장 종류예요.";
         if (st.workers.size() >= t.slots) return "&c펠 칸이 꽉 찼어요.";
         if (pal.station != null && !pal.station.isEmpty()) return "&c이미 다른 작업장에서 일하고 있어요.";
+        if (plugin.expeditions().awayAny(pal.id)) return "&c원정 중인 펠은 배치할 수 없어요.";
         PalType pt = plugin.pals().type(pal.type);
         int lv = pt == null ? 0 : pt.works.getOrDefault(t.work, 0);
         if (lv < t.level) return "&c" + t.work.korean + " " + t.level + "레벨 이상인 펠만 배치할 수 있어요.";

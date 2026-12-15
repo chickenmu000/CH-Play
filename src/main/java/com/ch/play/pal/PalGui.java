@@ -150,7 +150,7 @@ public final class PalGui implements InventoryHolder {
             OwnedPal pal = sel;
             PalType t = plugin.pals().type(pal.type);
             plugin.stations().fixPal(pal);
-            boolean working = pal.station != null && !pal.station.isEmpty();
+            boolean working = pal.station != null && !pal.station.isEmpty() || plugin.expeditions().awayAny(pal.id);
             String name = pal.nick.isEmpty() ? (t == null ? "&c" + pal.type : t.name) : "&f" + pal.nick;
             List<String> il = new ArrayList<>();
             il.add("&7종류: &f" + (t == null ? "&c없어진 종류" : Text.plainName(t.name)));
@@ -178,7 +178,7 @@ public final class PalGui implements InventoryHolder {
 
             double hg = plugin.stations().hungerOf(pal);
             inventory.setItem(20, Text.item(Material.BREAD, "&e배고픔 " + com.ch.play.station.StationService.bar((int) hg) + " &f" + (int) Math.ceil(hg) + "/100",
-                    List.of(working ? "&a일하는 중: &f" + plugin.stations().stationName(pal.station) : "&7쉬는 중 &8(작업장을 우클릭해서 배치)",
+                    List.of(plugin.expeditions().awayAny(pal.id) ? "&6원정 중" : working ? "&a일하는 중: &f" + plugin.stations().stationName(pal.station) : "&7쉬는 중 &8(작업장을 우클릭해서 배치)",
                             "&bLv." + pal.level + " &7· 배고픔 &f" + Text.money(plugin.palStorage().hungerCut(pal.level)) + "% &7덜 줄어요")));
 
             if (t != null) inventory.setItem(11, Text.item(Material.ENDER_EYE, "&d필요 스피어", List.of(
@@ -237,7 +237,7 @@ public final class PalGui implements InventoryHolder {
                 OwnedPal pal = pals.get(idx);
                 PalType t = plugin.pals().type(pal.type);
                 String name = pal.nick.isEmpty() ? (t == null ? "&c" + pal.type : t.name) : "&f" + pal.nick;
-                boolean working = pal.station != null && !pal.station.isEmpty();
+                boolean working = pal.station != null && !pal.station.isEmpty() || plugin.expeditions().awayAny(pal.id);
                 ItemStack it = named(icon(t), name, List.of(
                         "&7" + (t == null ? "?" : t.rarityText()) + (working ? " &a· 일하는 중" : ""),
                         "", "&e클릭: 정보 보기"));
