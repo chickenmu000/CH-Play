@@ -155,6 +155,22 @@ public final class CaptureService {
         ball.setItem(reg().sphereItem(sphere, 1));
         flying.put(ball.getUniqueId(), new Flying(p.getUniqueId(), sphere.id, target.getUniqueId()));
         p.playSound(p.getLocation(), Sound.ENTITY_SNOWBALL_THROW, 0.6f, 0.8f);
+        p.playSound(p.getLocation(), Sound.ENTITY_BREEZE_WIND_BURST, 0.25f, 1.6f);
+        // 날아가는 동안 반짝이는 꼬리
+        new BukkitRunnable() {
+            int n;
+
+            @Override
+            public void run() {
+                if (!ball.isValid() || ++n > 60) {
+                    cancel();
+                    return;
+                }
+                Location l = ball.getLocation();
+                l.getWorld().spawnParticle(Particle.END_ROD, l, 1, 0.02, 0.02, 0.02, 0.005);
+                if (n % 2 == 0) l.getWorld().spawnParticle(Particle.WAX_OFF, l, 1, 0.05, 0.05, 0.05, 0);
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
         // 3초 안에 안 맞으면 사라져요 (돌려받지 않아요)
         UUID ballId = ball.getUniqueId();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -197,6 +213,8 @@ public final class CaptureService {
         NamespacedKey despawnKey = new NamespacedKey(plugin, "despawn_at");
         Long despawnAt = pdc.get(despawnKey, PersistentDataType.LONG);
         boolean hidden = mobType != null && Mythic.exists(mobType);
+        org.bukkit.util.BoundingBox box = target.getBoundingBox().clone();
+        double palH = Math.max(0.6, target.getHeight());
         boolean hadAI = target instanceof Mob m && m.hasAI();
         if (hidden) {
             target.remove();
@@ -206,18 +224,36 @@ public final class CaptureService {
             target.setInvisible(true);
         }
 
-        ItemDisplay ball = target.getWorld().spawn(at, ItemDisplay.class, d -> {
+        // ---- 연출: 빨려 들어가기 → 땅에 떨어지기 → 3번 흔들기 → 딸깍! ----
+        Location mid = home.clone().add(0, palH * 0.55, 0);
+        Location ground = home.clone();
+        var hitDown = home.getWorld().rayTraceBlocks(home.clone().add(0, 0.5, 0), new Vector(0, -1, 0), 6,
+                org.bukkit.FluidCollisionMode.NEVER, true);
+        if (hitDown != null) ground.setY(hitDown.getHitPosition().getY());
+        ground.add(0, 0.2, 0);
+        final float S = 0.55f;
+        ItemDisplay ball = target.getWorld().spawn(mid, ItemDisplay.class, d -> {
             d.setItemStack(reg().sphereItem(sphere, 1));
             d.setPersistent(false);
+            d.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+            d.setTeleportDuration(0);
+            d.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.Quaternionf(),
+                    new org.joml.Vector3f(0.05f, 0.05f, 0.05f), new org.joml.Quaternionf()));
         });
-        at.getWorld().spawnParticle(Particle.END_ROD, at.clone().add(0, 0.3, 0), 10, 0.2, 0.2, 0.2, 0.05);
-        at.getWorld().playSound(at, Sound.BLOCK_AMETHYST_BLOCK_HIT, 0.8f, 1.4f);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> pose(ball, 0, 0, S * 1.25f, 4), 1L);
+        World w = mid.getWorld();
+        w.spawnParticle(Particle.END_ROD, mid, 12, 0.05, 0.05, 0.05, 0.25);
+        w.spawnParticle(Particle.END_ROD, mid, 25, 0.25, 0.25, 0.25, 0.12);
+        w.playSound(mid, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 0.8f, 1.6f);
+        w.playSound(mid, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.4f, 1.8f);
         p.sendActionBar(Text.c("&e" + Text.plainName(t.name) + " &7포획 중... &f" + Text.money(Math.round(chance * 10) / 10.0) + "%"));
 
         // 실패면 1~3번째 흔들림 중 하나에서 깨져요
         int breakAt = success ? 99 : 1 + ThreadLocalRandom.current().nextInt(3);
+        final int SHAKE0 = 30, GAP = 22;
         new BukkitRunnable() {
             int tick = 0;
+            float spin = 0;
 
             @Override
             public void run() {
@@ -226,23 +262,69 @@ public final class CaptureService {
                     end(false);
                     return;
                 }
-                int shakeNo = tick / 15; // 15틱마다 한 번
-                if (tick % 15 == 0 && shakeNo <= 3) {
-                    if (shakeNo >= breakAt) {
+                Location bl = ball.getLocation();
+                // 1) 0~12틱: 펠이 빛이 되어 빨려 들어가요 + 볼이 빙글빙글
+                if (tick <= 12) {
+                    ThreadLocalRandom r = ThreadLocalRandom.current();
+                    for (int k = 0; k < 5; k++) {
+                        Location from = new Location(w, r.nextDouble(box.getMinX(), box.getMaxX() + 1e-3),
+                                r.nextDouble(box.getMinY(), box.getMaxY() + 1e-3), r.nextDouble(box.getMinZ(), box.getMaxZ() + 1e-3));
+                        Vector v = mid.toVector().subtract(from.toVector());
+                        w.spawnParticle(Particle.END_ROD, from, 0, v.getX(), v.getY(), v.getZ(), 0.12);
+                    }
+                    if (tick % 3 == 0) w.spawnParticle(Particle.ELECTRIC_SPARK, mid, 4, 0.2, 0.2, 0.2, 0.05);
+                    spin += 70;
+                    if (tick % 2 == 0) pose(ball, spin, 0, S * (tick < 8 ? 1.25f : 1.0f), 2);
+                    if (tick == 12) w.playSound(mid, Sound.BLOCK_BEACON_DEACTIVATE, 0.35f, 2.0f);
+                    return;
+                }
+                // 2) 13틱: 툭 떨어지기 → 19틱 착지 · 통통 튀기
+                if (tick == 13) {
+                    pose(ball, 0, 0, S, 4);
+                    ball.setTeleportDuration(6);
+                    ball.teleport(ground);
+                    return;
+                }
+                if (tick == 19) {
+                    w.playSound(ground, Sound.BLOCK_NOTE_BLOCK_HAT, 0.6f, 0.8f);
+                    w.spawnParticle(Particle.DUST_PLUME, ground, 6, 0.15, 0.02, 0.15, 0.01);
+                    ball.setTeleportDuration(3);
+                    ball.teleport(ground.clone().add(0, 0.28, 0));
+                    return;
+                }
+                if (tick == 22) {
+                    ball.teleport(ground);
+                    return;
+                }
+                if (tick == 25) {
+                    w.playSound(ground, Sound.BLOCK_NOTE_BLOCK_HAT, 0.4f, 1.1f);
+                    ball.setTeleportDuration(0);
+                    return;
+                }
+                // 3) 흔들기 (한 번에 22틱): 왼쪽 → 오른쪽 → 가운데
+                if (tick < SHAKE0) return;
+                int k = (tick - SHAKE0) / GAP + 1; // 몇 번째 흔들림
+                int at2 = (tick - SHAKE0) % GAP;
+                if (k > 3) {
+                    end(true);
+                    return;
+                }
+                if (at2 == 0) {
+                    pose(ball, 0, -28, S, 3);
+                    w.playSound(bl, Sound.BLOCK_WOODEN_BUTTON_CLICK_ON, 0.8f, 1.2f + 0.15f * k);
+                    w.spawnParticle(Particle.CRIT, bl.clone().add(0, 0.2, 0), 5, 0.12, 0.1, 0.12, 0.05);
+                } else if (at2 == 4) {
+                    pose(ball, 0, 28, S, 5);
+                    w.playSound(bl, Sound.BLOCK_WOODEN_BUTTON_CLICK_OFF, 0.6f, 1.3f + 0.15f * k);
+                } else if (at2 == 9) {
+                    pose(ball, 0, 0, S, 3);
+                } else if (at2 == 13) {
+                    if (k >= breakAt) {
                         end(false);
                         return;
                     }
-                    if (shakeNo == 3) {
-                        end(true);
-                        return;
-                    }
-                    Location l = ball.getLocation();
-                    float yaw = (shakeNo % 2 == 0) ? 25 : -25;
-                    ball.setRotation(yaw, 0);
-                    l.getWorld().playSound(l, Sound.BLOCK_STONE_BUTTON_CLICK_ON, 0.6f, 1.6f);
-                    l.getWorld().spawnParticle(Particle.CRIT, l.clone().add(0, 0.3, 0), 6, 0.15, 0.15, 0.15, 0.05);
-                } else if (tick % 15 == 7) {
-                    ball.setRotation(0, 0);
+                    // 흔들림이 끝날 때마다 작은 별 하나씩 (1 · 2 · 3)
+                    w.spawnParticle(Particle.WAX_ON, bl.clone().add(0, 0.45, 0), 3 * k, 0.12, 0.05, 0.12, 0);
                 }
             }
 
@@ -250,7 +332,16 @@ public final class CaptureService {
                 cancel();
                 shaking.remove(target.getUniqueId());
                 Location l = ball.getLocation();
-                ball.remove();
+                if (caught) {
+                    // 반짝이며 작아져서 사라지기
+                    ball.setGlowing(true);
+                    ball.setGlowColorOverride(org.bukkit.Color.fromRGB(0xFFE066));
+                    pose(ball, 0, 0, S * 1.2f, 3);
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> pose(ball, 360, 0, 0.01f, 10), 6L);
+                    Bukkit.getScheduler().runTaskLater(plugin, ball::remove, 17L);
+                } else {
+                    ball.remove();
+                }
                 if (caught && (hidden || target.isValid())) {
                     if (!hidden) target.remove();
                     OwnedPal pal = new OwnedPal(UUID.randomUUID(), t.id, System.currentTimeMillis());
@@ -259,8 +350,13 @@ public final class CaptureService {
                     plugin.palStorage().get(p.getUniqueId()).add(pal);
                     plugin.palStorage().save(p.getUniqueId());
                     if (p.isOnline()) plugin.pioneer().onCapture(p, t, mobLevel);
-                    l.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, l.clone().add(0, 0.5, 0), 20, 0.4, 0.4, 0.4, 0);
-                    l.getWorld().playSound(l, Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);
+                    // 딸깍! → 별이 팡 터져요
+                    w.playSound(l, Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 0.7f, 1.8f);
+                    w.playSound(l, Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1.7f);
+                    w.playSound(l, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.2f);
+                    w.spawnParticle(Particle.FIREWORK, l.clone().add(0, 0.4, 0), 30, 0.1, 0.1, 0.1, 0.15);
+                    w.spawnParticle(Particle.HAPPY_VILLAGER, l.clone().add(0, 0.5, 0), 18, 0.45, 0.35, 0.45, 0);
+                    w.spawnParticle(Particle.TOTEM_OF_UNDYING, l.clone().add(0, 0.5, 0), 25, 0.2, 0.3, 0.2, 0.35);
                     if (p.isOnline()) {
                         p.showTitle(Title.title(Text.c("&a포획 성공!"), Text.c("&f" + t.name),
                                 Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(1500), Duration.ofMillis(400))));
@@ -282,12 +378,26 @@ public final class CaptureService {
                         target.setInvulnerable(false);
                         if (target instanceof Mob m) m.setAI(hadAI);
                     }
-                    l.getWorld().spawnParticle(Particle.CLOUD, l.clone().add(0, 0.4, 0), 12, 0.3, 0.3, 0.3, 0.02);
-                    l.getWorld().playSound(l, Sound.ENTITY_ITEM_BREAK, 0.7f, 1.2f);
+                    // 펑! 볼이 열리면서 튀어나와요
+                    w.spawnParticle(Particle.EXPLOSION, l.clone().add(0, 0.3, 0), 1, 0, 0, 0, 0);
+                    w.spawnParticle(Particle.POOF, l.clone().add(0, 0.4, 0), 20, 0.3, 0.3, 0.3, 0.06);
+                    w.spawnParticle(Particle.END_ROD, l.clone().add(0, 0.4, 0), 15, 0.1, 0.1, 0.1, 0.2);
+                    w.playSound(l, Sound.ENTITY_ITEM_BREAK, 0.7f, 1.2f);
+                    w.playSound(l, Sound.ENTITY_BREEZE_WIND_BURST, 0.4f, 1.2f);
                     if (p.isOnline()) p.sendActionBar(Text.c("&c" + Text.plainName(t.name) + " 이(가) 빠져나왔어요!"));
                 }
             }
         }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    /** 볼 모양 바꾸기 (yaw = 빙글, roll = 좌우 기울기, scale, 부드럽게 ticks) */
+    private static void pose(ItemDisplay d, float yawDeg, float rollDeg, float scale, int ticks) {
+        if (!d.isValid()) return;
+        org.joml.Quaternionf q = new org.joml.Quaternionf().rotateY((float) Math.toRadians(yawDeg)).rotateZ((float) Math.toRadians(rollDeg));
+        d.setInterpolationDelay(0);
+        d.setInterpolationDuration(ticks);
+        d.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(0, 0, 0), q,
+                new org.joml.Vector3f(scale, scale, scale), new org.joml.Quaternionf()));
     }
 
     // ------------------------------------------------------------------ 클라 모드
