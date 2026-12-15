@@ -90,7 +90,13 @@ public final class CaptureService {
 
     /** 등급이 모자라거나 스피어가 없거나 체력이 높으면 0% */
     public double chance(PalType t, LivingEntity e, PalRegistry.Sphere s) {
-        if (s == null || s.tier < t.requiredTier() || tooHealthy(e)) return 0;
+        if (tooHealthy(e)) return 0;
+        return preview(t, e, s);
+    }
+
+    /** 체력 조건 없이 계산한 확률 (체력이 높으면 30% 일 때 기준) - 조준 화면에 미리 보여주기용 */
+    public double preview(PalType t, LivingEntity e, PalRegistry.Sphere s) {
+        if (s == null || s.tier < t.requiredTier()) return 0;
         double max = e.getAttribute(Attribute.MAX_HEALTH) == null ? e.getHealth() : e.getAttribute(Attribute.MAX_HEALTH).getValue();
         var cfg = plugin.getConfig();
         // 체력 보너스: 포획 가능 선(30%)에서 x1 → 체력이 0에 가까울수록 x(1 + low-hp-bonus)
@@ -439,9 +445,9 @@ public final class CaptureService {
                 Net.send(p, "cap_chance|" + id + "|-1|");
             } else {
                 PalRegistry.Sphere s = sphereAt(p, sphereSlot(p, t));
-                String need = tooHealthy(le) ? "체력을 " + hpGate() + "% 이하로 깎아야 해요"
+                String need = tooHealthy(le) ? "체력을 " + hpGate() + "% 이하로 깎으면 잡을 수 있어요"
                         : s == null ? reg().sphereNameForTier(t.requiredTier()) + " 이상 필요" : "";
-                Net.send(p, "cap_chance|" + id + "|" + Text.money(Math.round(chance(t, le, s) * 10) / 10.0) + "|"
+                Net.send(p, "cap_chance|" + id + "|" + Text.money(Math.round(preview(t, le, s) * 10) / 10.0) + "|"
                         + Text.plainName(t.name).replace('|', ' ') + "|" + (s == null ? 0 : 1) + "|" + iconSpec(t)
                         + "|" + need.replace('|', ' '));
             }
