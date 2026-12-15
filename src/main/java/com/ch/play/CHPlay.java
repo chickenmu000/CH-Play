@@ -45,6 +45,9 @@ public final class CHPlay extends JavaPlugin {
     private FoodService food;
     private TechRegistry tech;
     private PioneerService pioneer;
+    private com.ch.play.life.PetService pets;
+    private com.ch.play.life.GuestbookService guestbooks;
+    private com.ch.play.life.DailyService daily;
     private ResearchNet research;
 
     public static CHPlay get() { return instance; }
@@ -136,6 +139,24 @@ public final class CHPlay extends JavaPlugin {
         pioneer = new PioneerService(this);
         getServer().getPluginManager().registerEvents(pioneer, this);
         research = new ResearchNet(this);
+
+        // 힐링 콘텐츠: 쓰다듬기 · 방명록 · 일일 의뢰
+        pets = new com.ch.play.life.PetService(this);
+        getServer().getPluginManager().registerEvents(pets, this);
+        guestbooks = new com.ch.play.life.GuestbookService(this);
+        guestbooks.load();
+        getServer().getPluginManager().registerEvents(guestbooks, this);
+        daily = new com.ch.play.life.DailyService(this);
+        daily.load();
+        daily.start();
+        getServer().getPluginManager().registerEvents(daily, this);
+        for (String n : new String[]{"의뢰", "의뢰관리"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(daily);
+                pc.setTabCompleter(daily);
+            }
+        }
         getServer().getPluginManager().registerEvents(new TechListener(this), this);
         TechCommands tcmd = new TechCommands(this);
         for (String n : new String[]{"기술", "기술관리", "연구소", "개척"}) {
@@ -186,6 +207,7 @@ public final class CHPlay extends JavaPlugin {
             food.save();
         }
         if (tech != null) tech.saveAll();
+        if (daily != null) daily.saveAll();
         if (plots != null) plots.save();
         if (palStorage != null) palStorage.saveAll();
         if (channel != null) getServer().getMessenger().unregisterIncomingPluginChannel(this, channel);
@@ -219,6 +241,9 @@ public final class CHPlay extends JavaPlugin {
     public FoodService food() { return food; }
     public TechRegistry tech() { return tech; }
     public PioneerService pioneer() { return pioneer; }
+    public com.ch.play.life.PetService pets() { return pets; }
+    public com.ch.play.life.GuestbookService guestbooks() { return guestbooks; }
+    public com.ch.play.life.DailyService daily() { return daily; }
     public ResearchNet research() { return research; }
 
     /** 땅 밖에서도 아무것도 못 하게 막는 월드 (거주구역 월드) */

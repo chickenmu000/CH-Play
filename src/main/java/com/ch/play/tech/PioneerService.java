@@ -123,6 +123,7 @@ public final class PioneerService implements Listener {
         long exp = by[r];
         TechRegistry.Data d = reg().data(p);
         boolean first = d.caught.add(t.id);
+        plugin.daily().progress(p, "capture", 1);
         if (first) exp *= Math.max(1, cfg("first-capture-multiplier", 3));
         addExp(p, exp, first ? "처음 잡은 펠!" : "포획");
     }
@@ -130,6 +131,7 @@ public final class PioneerService implements Listener {
     /** 작업장 보관함에서 받기 */
     public void onCollect(Player p, int amount, boolean craft) {
         if (amount <= 0) return;
+        plugin.daily().progress(p, craft ? "craft" : "collect", amount);
         if (craft) addCapped(p, "craft", cfg("craft-daily-cap", 200), (long) amount * cfg("craft-each", 2), "제작대");
         else addCapped(p, "station", cfg("station-daily-cap", 300), (long) amount * cfg("station-each", 1), "작업장");
     }
@@ -151,6 +153,7 @@ public final class PioneerService implements Listener {
             }
         }
         addExp(killer, (long) lv * cfg("kill-per-level", 2), "처치");
+        plugin.daily().progress(killer, "kill", 1);
     }
 
     // ------------------------------------------------------------------ HUD (모드)

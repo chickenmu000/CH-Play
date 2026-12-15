@@ -61,6 +61,18 @@ public final class StationService {
                 || e.getPersistentDataContainer().has(modelKey, PersistentDataType.STRING));
     }
 
+    /** 일하는 펠 몹이면 그 펠 (아니면 null) */
+    public Station.Worker workerOf(Entity e) {
+        if (e == null || !e.getPersistentDataContainer().has(workerKey, PersistentDataType.BYTE)) return null;
+        for (Station st : stations.values()) {
+            for (Map.Entry<UUID, Entity> m : st.mobs.entrySet()) {
+                if (m.getValue() != e && !m.getValue().getUniqueId().equals(e.getUniqueId())) continue;
+                for (Station.Worker wk : st.workers) if (wk.pal().equals(m.getKey())) return wk;
+            }
+        }
+        return null;
+    }
+
     /** 작업장 모델 몹이면 그 작업장 */
     public Station modelStation(Entity e) {
         if (e == null) return null;
@@ -366,7 +378,7 @@ public final class StationService {
                     hungry = true;
                     continue;
                 }
-                rate += speed(lv);
+                rate += speed(lv) * plugin.pets().boost(wk.pal());
             }
             st.hungry = hungry;
             if (!st.active) rate /= 10.0;

@@ -46,4 +46,19 @@ public final class Text {
                 java.text.DecimalFormatSymbols.getInstance(java.util.Locale.ROOT));
         return df.format(bd);
     }
+
+    public static List<Component> lines(List<String> l) {
+        List<Component> out = new ArrayList<>();
+        for (String s : l) out.add(c(s));
+        return out;
+    }
+
+    /** 초 → "3분 20초" */
+    public static String time(long sec) {
+        sec = Math.max(0, sec);
+        long h = sec / 3600, m = sec % 3600 / 60, s = sec % 60;
+        if (h > 0) return h + "시간 " + m + "분";
+        if (m > 0) return s > 0 ? m + "분 " + s + "초" : m + "분";
+        return s + "초";
+    }
 }

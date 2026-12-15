@@ -41,6 +41,16 @@ public final class Economy {
         }
     }
 
+    public boolean deposit(Player p, double amount) {
+        if (amount <= 0 || eco == null) return false;
+        try {
+            V.deposit(eco, p, amount);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     private static final class V {
         static Object get() {
             RegisteredServiceProvider<net.milkbowl.vault.economy.Economy> rsp =
@@ -50,6 +60,10 @@ public final class Economy {
 
         static double balance(Object e, Player p) {
             return ((net.milkbowl.vault.economy.Economy) e).getBalance(p);
+        }
+
+        static void deposit(Object e, Player p, double a) {
+            ((net.milkbowl.vault.economy.Economy) e).depositPlayer(p, a);
         }
 
         static void withdraw(Object e, Player p, double a) {

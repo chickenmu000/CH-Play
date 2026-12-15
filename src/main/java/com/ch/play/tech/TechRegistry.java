@@ -55,6 +55,7 @@ public final class TechRegistry {
             return t == null ? null : plugin.stationTypes().item(t, 1);
         }
         if (e.ref.equals("foodbox")) return plugin.food().item(1);
+        if (e.ref.equals("guestbook")) return plugin.guestbooks().item(1);
         return e.item == null ? null : e.item.clone();
     }
 
@@ -165,10 +166,19 @@ public final class TechRegistry {
             }
             entries.put(id, e);
         }
+        guestbookAdded = y.getBoolean("_guestbook-added", false);
+        if (!guestbookAdded) {
+            if (entries.values().stream().noneMatch(x -> x.ref.equals("guestbook"))) def("guestbook", 2, 1, Material.OAK_PLANKS, 8, Material.BOOK, 1);
+            guestbookAdded = true;
+            save();
+        }
     }
+
+    private boolean guestbookAdded;
 
     public void save() {
         YamlConfiguration y = new YamlConfiguration();
+        if (guestbookAdded) y.set("_guestbook-added", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -207,6 +217,8 @@ public final class TechRegistry {
 
     private void defaults() {
         def("foodbox", 1, 1, Material.OAK_PLANKS, 16);
+        def("guestbook", 2, 1, Material.OAK_PLANKS, 8, Material.BOOK, 1);
+        guestbookAdded = true;
         def("station:벌목_하급", 2, 1, Material.OAK_LOG, 16, Material.COBBLESTONE, 8);
         def("station:채집_하급", 2, 1, Material.OAK_LOG, 16, Material.COBBLESTONE, 8);
         def("station:농사_하급", 3, 1, Material.OAK_LOG, 16, Material.WHEAT_SEEDS, 16);
@@ -247,6 +259,7 @@ public final class TechRegistry {
     public String description(TechEntry e) {
         if (e.desc != null && !e.desc.isEmpty()) return e.desc;
         if (e.ref.equals("foodbox")) return "배고픈 펠이 알아서 음식을 꺼내 먹는 통";
+        if (e.ref.equals("guestbook")) return "마을에 놀러 온 사람이 글을 남기는 방명록";
         if (e.ref.startsWith("station:")) {
             StationType t = plugin.stationTypes().type(e.ref.substring(8));
             if (t == null) return "";
