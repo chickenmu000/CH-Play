@@ -212,6 +212,8 @@ public final class LandListener implements Listener {
         }
         if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null) return;
         Location l = e.getClickedBlock().getLocation();
+        // 방명록 · 의뢰 게시판은 누구나
+        if (plugin.guestbooks().at(e.getClickedBlock()) != null || plugin.daily().isBoard(e.getClickedBlock())) return;
         if (e.getClickedBlock().getType().isInteractable() && !allowed(p, l, permFor(e.getClickedBlock()))) {
             e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
             deny(p, l);

@@ -250,6 +250,10 @@ public final class DailyService implements Listener, TabExecutor {
         return b.getWorld().getName() + "," + b.getX() + "," + b.getY() + "," + b.getZ();
     }
 
+    public boolean isBoard(Block b) {
+        return b != null && boards.contains(key(b));
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent e) {
         if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null) return;
