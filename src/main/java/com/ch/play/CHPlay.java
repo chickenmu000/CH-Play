@@ -48,6 +48,8 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.life.PetService pets;
     private com.ch.play.life.GuestbookService guestbooks;
     private com.ch.play.life.DailyService daily;
+    private com.ch.play.fish.FishService fishing;
+    private com.ch.play.fish.FishSellGui fishSell;
     private ResearchNet research;
 
     public static CHPlay get() { return instance; }
@@ -152,6 +154,21 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(daily, this);
         PluginCommand dexCmd = getCommand("도감");
         if (dexCmd != null) dexCmd.setExecutor(new com.ch.play.life.DexGui.Cmd(this));
+        // 낚시
+        fishing = new com.ch.play.fish.FishService(this);
+        fishing.load();
+        fishing.registerRecipe();
+        fishing.start();
+        fishSell = new com.ch.play.fish.FishSellGui(this, fishing);
+        getServer().getPluginManager().registerEvents(fishing, this);
+        getServer().getPluginManager().registerEvents(fishSell, this);
+        for (String n : new String[]{"물고기판매", "물고기저장", "물고기관리"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(fishing);
+                pc.setTabCompleter(fishing);
+            }
+        }
         for (String n : new String[]{"의뢰", "의뢰관리"}) {
             PluginCommand pc = getCommand(n);
             if (pc != null) {
@@ -246,6 +263,8 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.life.PetService pets() { return pets; }
     public com.ch.play.life.GuestbookService guestbooks() { return guestbooks; }
     public com.ch.play.life.DailyService daily() { return daily; }
+    public com.ch.play.fish.FishService fishing() { return fishing; }
+    public com.ch.play.fish.FishSellGui fishSell() { return fishSell; }
     public ResearchNet research() { return research; }
 
     /** 땅 밖에서도 아무것도 못 하게 막는 월드 (거주구역 월드) */

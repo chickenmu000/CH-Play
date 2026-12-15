@@ -60,6 +60,7 @@ public final class TechRegistry {
         }
         if (e.ref.equals("foodbox")) return plugin.food().item(1);
         if (e.ref.equals("guestbook")) return plugin.guestbooks().item(1);
+        if (e.ref.equals("fishrod")) return plugin.fishing().rod(1);
         return e.item == null ? null : e.item.clone();
     }
 
@@ -181,13 +182,22 @@ public final class TechRegistry {
             guestbookAdded = true;
             save();
         }
+        fishrodAdded = y.getBoolean("_fishrod-added", false);
+        if (!fishrodAdded) {
+            if (entries.values().stream().noneMatch(x -> x.ref.equals("fishrod"))) def("fishrod", 2, 1, Material.STICK, 3, Material.STRING, 2);
+            fishrodAdded = true;
+            save();
+        }
     }
+
+    private boolean fishrodAdded;
 
     private boolean guestbookAdded;
 
     public void save() {
         YamlConfiguration y = new YamlConfiguration();
         if (guestbookAdded) y.set("_guestbook-added", true);
+        if (fishrodAdded) y.set("_fishrod-added", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -228,6 +238,8 @@ public final class TechRegistry {
         def("foodbox", 1, 1, Material.OAK_PLANKS, 16);
         def("guestbook", 2, 1, Material.OAK_PLANKS, 8, Material.BOOK, 1);
         guestbookAdded = true;
+        def("fishrod", 2, 1, Material.STICK, 3, Material.STRING, 2);
+        fishrodAdded = true;
         def("station:벌목_하급", 2, 1, Material.OAK_LOG, 16, Material.COBBLESTONE, 8);
         def("station:채집_하급", 2, 1, Material.OAK_LOG, 16, Material.COBBLESTONE, 8);
         def("station:농사_하급", 3, 1, Material.OAK_LOG, 16, Material.WHEAT_SEEDS, 16);
@@ -269,6 +281,7 @@ public final class TechRegistry {
         if (e.desc != null && !e.desc.isEmpty()) return e.desc;
         if (e.ref.equals("foodbox")) return "배고픈 펠이 알아서 음식을 꺼내 먹는 통";
         if (e.ref.equals("guestbook")) return "마을에 놀러 온 사람이 글을 남기는 방명록";
+        if (e.ref.equals("fishrod")) return "연구하면 작업대에서 낚싯대를 만들 수 있어요. 물고기가 걸리면 L/R 을 빠르게!";
         if (e.ref.startsWith("station:")) {
             StationType t = plugin.stationTypes().type(e.ref.substring(8));
             if (t == null) return "";
@@ -303,7 +316,9 @@ public final class TechRegistry {
         d.unlocked.add(e.id);
         save(p.getUniqueId());
         p.playSound(p.getLocation(), org.bukkit.Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1.2f);
-        plugin.msg(p, "&a" + text(name(e)) + " &a연구 완료! &7이제 만들 수 있어요.");
+        plugin.msg(p, "&a" + text(name(e)) + " &a연구 완료! &7이제 만들 수 있어요."
+                + (e.ref.equals("fishrod") ? " &8(작업대: 막대기 3 + 실 2, 바닐라 낚싯대 모양)" : ""));
+        if (e.ref.equals("fishrod")) plugin.fishing().discover(p);
         plugin.pioneer().sendHud(p);
         return null;
     }

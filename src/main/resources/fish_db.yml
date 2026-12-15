@@ -1,0 +1,339 @@
+레어:
+    철갑상어:
+        min: 100
+        max: 300
+        cmd: 10566
+        tooltip: _iainternal:tooltip/rare
+    빙하물고기:
+        min: 30
+        max: 70
+        cmd: 10563
+        tooltip: _iainternal:tooltip/rare
+    넙치:
+        min: 40
+        max: 250
+        cmd: 10571
+        tooltip: _iainternal:tooltip/rare
+    혈피라냐:
+        min: 20
+        max: 45
+        cmd: 10587
+        tooltip: _iainternal:tooltip/rare
+    개복치:
+        min: 100
+        max: 300
+        cmd: 10560
+        tooltip: _iainternal:tooltip/rare
+    쏠배감펭:
+        min: 30
+        max: 50
+        cmd: 10567
+        tooltip: _iainternal:tooltip/rare
+    머드샤크:
+        min: 60
+        max: 180
+        cmd: 10572
+        tooltip: _iainternal:tooltip/rare
+    슬라임잭:
+        min: 30
+        max: 90
+        cmd: 10564
+        tooltip: _iainternal:tooltip/rare
+    타이거송어:
+        min: 30
+        max: 80
+        cmd: 10591
+        tooltip: _iainternal:tooltip/rare
+    붉은해파리:
+        min: 10
+        max: 50
+        cmd: 10595
+        tooltip: _iainternal:tooltip/rare
+    흑단잉어:
+        min: 40
+        max: 90
+        cmd: 10605
+        tooltip: _iainternal:tooltip/rare
+    아귀:
+        min: 30
+        max: 100
+        cmd: 10599
+        tooltip: _iainternal:tooltip/rare
+    아기고양이:
+        min: 10
+        max: 20
+        cmd: 10628
+        tooltip: _iainternal:tooltip/rare
+    니코피쉬:
+        min: 20
+        max: 55
+        cmd: 10620
+        tooltip: _iainternal:tooltip/rare
+
+커먼:
+    농사:
+        min: 30
+        max: 80
+        cmd: 10575
+        tooltip: _iainternal:tooltip/common
+    오징어:
+        min: 20
+        max: 60
+        cmd: 10561
+        tooltip: _iainternal:tooltip/common
+    흰살생선:
+        min: 20
+        max: 50
+        cmd: 10579
+        tooltip: _iainternal:tooltip/common
+    고등어:
+        min: 25
+        max: 50
+        cmd: 10580
+        tooltip: _iainternal:tooltip/common
+    니모:
+        min: 8
+        max: 15
+        cmd: 10582
+        tooltip: _iainternal:tooltip/common
+    자리돔:
+        min: 5
+        max: 15
+        cmd: 10585
+        tooltip: _iainternal:tooltip/common
+    정어리:
+        min: 10
+        max: 25
+        cmd: 10558
+        tooltip: _iainternal:tooltip/common
+    농어:
+        min: 15
+        max: 50
+        cmd: 10569
+        tooltip: _iainternal:tooltip/common
+    도미:
+        min: 20
+        max: 70
+        cmd: 10559
+        tooltip: _iainternal:tooltip/common
+    청어:
+        min: 20
+        max: 45
+        cmd: 10568
+        tooltip: _iainternal:tooltip/common
+    새우:
+        min: 2
+        max: 20
+        cmd: 10551
+        tooltip: _iainternal:tooltip/common
+    대구:
+        min: 40
+        max: 120
+        cmd: 10550
+        tooltip: _iainternal:tooltip/common
+    물고기:
+        min: 10
+        max: 30
+        cmd: 10548
+        tooltip: _iainternal:tooltip/common
+    잉어:
+        min: 10
+        max: 80
+        cmd: 10545
+        tooltip: _iainternal:tooltip/common
+    네온테트라:
+        min: 2
+        max: 4
+        cmd: 10588
+        tooltip: _iainternal:tooltip/common
+
+레전더리:
+    수소어:
+        min: 50
+        max: 120
+        cmd: 10576
+        tooltip: _iainternal:tooltip/legendary
+    혼돈어:
+        min: 50
+        max: 180
+        cmd: 10552
+        tooltip: _iainternal:tooltip/legendary
+    프리즈마이트:
+        min: 20
+        max: 70
+        cmd: 10593
+        tooltip: _iainternal:tooltip/legendary
+    광폭상어:
+        min: 300
+        max: 800
+        cmd: 10625
+        tooltip: _iainternal:tooltip/legendary
+    죽음의만타가오리:
+        min: 300
+        max: 700
+        cmd: 10646
+        tooltip: _iainternal:tooltip/legendary
+    알타이르:
+        min: 60
+        max: 140
+        cmd: 10617
+        tooltip: _iainternal:tooltip/legendary
+    인어공주:
+        min: 140
+        max: 200
+        cmd: 10650
+        tooltip: _iainternal:tooltip/legendary
+
+언커먼:
+    아이스핍:
+        min: 10
+        max: 25
+        cmd: 10570
+        tooltip: _iainternal:tooltip/uncommon
+    장어:
+        min: 40
+        max: 150
+        cmd: 10577
+        tooltip: _iainternal:tooltip/uncommon
+    도리:
+        min: 15
+        max: 30
+        cmd: 10583
+        tooltip: _iainternal:tooltip/uncommon
+    서리미노우:
+        min: 8
+        max: 20
+        cmd: 10586
+        tooltip: _iainternal:tooltip/uncommon
+    강꼬치고기:
+        min: 40
+        max: 150
+        cmd: 10555
+        tooltip: _iainternal:tooltip/uncommon
+    메기:
+        min: 30
+        max: 200
+        cmd: 10554
+        tooltip: _iainternal:tooltip/uncommon
+    엔젤피쉬:
+        min: 10
+        max: 30
+        cmd: 10553
+        tooltip: _iainternal:tooltip/uncommon
+    붉은수염고기:
+        min: 15
+        max: 40
+        cmd: 10557
+        tooltip: _iainternal:tooltip/uncommon
+    링코드:
+        min: 60
+        max: 150
+        cmd: 10565
+        tooltip: _iainternal:tooltip/uncommon
+    녹아가미:
+        min: 25
+        max: 60
+        cmd: 10573
+        tooltip: _iainternal:tooltip/uncommon
+    피라냐:
+        min: 15
+        max: 35
+        cmd: 10544
+        tooltip: _iainternal:tooltip/uncommon
+    거품피쉬:
+        min: 15
+        max: 40
+        cmd: 10549
+        tooltip: _iainternal:tooltip/uncommon
+    배스:
+        min: 30
+        max: 80
+        cmd: 10546
+        tooltip: _iainternal:tooltip/uncommon
+    흑지느러미참치:
+        min: 50
+        max: 100
+        cmd: 10562
+        tooltip: _iainternal:tooltip/uncommon
+    적도미:
+        min: 30
+        max: 100
+        cmd: 10589
+        tooltip: _iainternal:tooltip/uncommon
+    문어:
+        min: 30
+        max: 300
+        cmd: 10590
+        tooltip: _iainternal:tooltip/uncommon
+    분홍해파리:
+        min: 10
+        max: 40
+        cmd: 10596
+        tooltip: _iainternal:tooltip/uncommon
+    푸른해파리:
+        min: 10
+        max: 40
+        cmd: 10594
+        tooltip: _iainternal:tooltip/uncommon
+    허니핀:
+        min: 15
+        max: 40
+        cmd: 10597
+        tooltip: _iainternal:tooltip/uncommon
+
+에픽:
+    청새치:
+        min: 150
+        max: 400
+        cmd: 10584
+        tooltip: _iainternal:tooltip/epic
+    누프참치:
+        min: 80
+        max: 200
+        cmd: 10556
+        tooltip: _iainternal:tooltip/epic
+    고든메기:
+        min: 50
+        max: 180
+        cmd: 10574
+        tooltip: _iainternal:tooltip/epic
+    만타가오리:
+        min: 200
+        max: 700
+        cmd: 10578
+        tooltip: _iainternal:tooltip/epic
+    심야오징어:
+        min: 40
+        max: 120
+        cmd: 10592
+        tooltip: _iainternal:tooltip/epic
+    이보이:
+        min: 10
+        max: 25
+        cmd: 10603
+        tooltip: _iainternal:tooltip/epic
+    폭탄고기:
+        min: 25
+        max: 60
+        cmd: 10602
+        tooltip: _iainternal:tooltip/epic
+    독사물고기:
+        min: 20
+        max: 35
+        cmd: 10600
+        tooltip: _iainternal:tooltip/epic
+    상어:
+        min: 100
+        max: 600
+        cmd: 10598
+        tooltip: _iainternal:tooltip/epic
+    대요정물고기:
+        min: 50
+        max: 120
+        cmd: 10624
+        tooltip: _iainternal:tooltip/epic
+    공허연어:
+        min: 40
+        max: 90
+        cmd: 10627
+        tooltip: _iainternal:tooltip/epic
