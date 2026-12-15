@@ -89,6 +89,7 @@ public final class TechAdminGui implements InventoryHolder, StationMenu {
         List<String> refs = new ArrayList<>();
         if (!used.contains("foodbox")) refs.add("foodbox");
         for (StationType t : plugin.stationTypes().types().values()) if (!used.contains("station:" + t.id)) refs.add("station:" + t.id);
+        for (String kid : plugin.knuckles().all().keySet()) if (!used.contains("knuckle:" + kid)) refs.add("knuckle:" + kid);
         for (String rid : plugin.recipes().all().keySet()) if (!used.contains("recipe:" + rid)) refs.add("recipe:" + rid);
         int slot = 0;
         for (String ref : refs) {
@@ -105,7 +106,7 @@ public final class TechAdminGui implements InventoryHolder, StationMenu {
                 Bukkit.getScheduler().runTask(plugin, () -> new TechAdminGui(plugin, Page.EDIT, e).open(p));
             });
         }
-        if (slot == 0) inventory.setItem(22, Text.item(Material.BARRIER, "&7모든 작업장 · 음식통 · 레시피가 이미 연구에 있어요", List.of()));
+        if (slot == 0) inventory.setItem(22, Text.item(Material.BARRIER, "&7모든 작업장 · 음식통 · 너클 · 레시피가 이미 연구에 있어요", List.of()));
         set(45, Text.item(Material.OAK_DOOR, "&7◀ 뒤로", List.of()), (p, c) -> back(p));
     }
 

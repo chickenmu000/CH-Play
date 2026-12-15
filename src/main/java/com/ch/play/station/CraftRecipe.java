@@ -12,6 +12,8 @@ public final class CraftRecipe {
     public final List<ItemStack> ingredients = new ArrayList<>();
     public int seconds = 20;
     public int tier = 1;
+    /** 이 레시피를 열어 주는 연구 (기술 ref, 예: station:벌목_하급 · foodbox). 없으면 null */
+    public String research;
 
     public CraftRecipe(String id, ItemStack result) {
         this.id = id;

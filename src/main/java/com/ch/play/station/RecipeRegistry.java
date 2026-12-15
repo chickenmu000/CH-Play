@@ -42,6 +42,7 @@ public final class RecipeRegistry {
             CraftRecipe r = new CraftRecipe(id, result);
             r.seconds = Math.max(1, s.getInt("seconds", 20));
             r.tier = Math.max(1, Math.min(3, s.getInt("tier", 1)));
+            r.research = s.getString("research", null);
             ConfigurationSection is = s.getConfigurationSection("ingredients");
             if (is != null) for (String k : is.getKeys(false)) {
                 ItemStack it = is.getItemStack(k);
@@ -80,6 +81,7 @@ public final class RecipeRegistry {
             y.set(r.id + ".result", r.result);
             y.set(r.id + ".seconds", r.seconds);
             y.set(r.id + ".tier", r.tier);
+            if (r.research != null) y.set(r.id + ".research", r.research);
             for (int i = 0; i < r.ingredients.size(); i++) y.set(r.id + ".ingredients." + i, r.ingredients.get(i));
         }
         try {

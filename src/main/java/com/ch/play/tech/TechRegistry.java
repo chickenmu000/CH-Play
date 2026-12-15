@@ -62,6 +62,10 @@ public final class TechRegistry {
             com.ch.play.station.CraftRecipe r = plugin.recipes().get(e.ref.substring(7));
             return r == null ? null : r.result.clone();
         }
+        if (e.ref.startsWith("knuckle:")) {
+            var k = plugin.knuckles().all().get(e.ref.substring(8));
+            return k == null ? null : plugin.knuckles().item(k);
+        }
         if (e.ref.equals("foodbox")) return plugin.food().item(1);
         if (e.ref.equals("guestbook")) return plugin.guestbooks().item(1);
         if (e.ref.equals("fishrod")) return plugin.fishing().rod(1);
@@ -160,6 +164,7 @@ public final class TechRegistry {
         File f = new File(plugin.getDataFolder(), "tech.yml");
         if (!f.exists()) {
             defaults();
+            benchV1();
             save();
             return;
         }
@@ -201,6 +206,11 @@ public final class TechRegistry {
             order2 = true;
             save();
         }
+        benchAdded = y.getBoolean("_bench-v1", false);
+        if (!benchAdded) {
+            benchV1();
+            save();
+        }
         matAdded = y.getBoolean("_mat-v1", false);
         if (!matAdded) {
             if (entries.values().stream().noneMatch(x -> x.ref.equals("recipe:강철"))) def("recipe:강철", 1, 1);
@@ -233,6 +243,7 @@ public final class TechRegistry {
         if (expeditionAdded) y.set("_expedition-added", true);
         if (order2) y.set("_order-v2", true);
         if (matAdded) y.set("_mat-v1", true);
+        if (benchAdded) y.set("_bench-v1", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -273,22 +284,71 @@ public final class TechRegistry {
     public static String idBase(String ref) {
         if (ref.startsWith("station:")) return ref.substring(8);
         if (ref.startsWith("recipe:")) return ref.substring(7);
+        if (ref.startsWith("knuckle:")) return "너클";
         if (ref.equals("foodbox")) return "음식통";
         return ref;
     }
 
-    /** 레시피가 연구로 잠겨 있는지 (그 레시피를 주는 기술이 있고, 아직 연구 안 했으면) */
-    public boolean recipeLocked(Player p, String recipeId) {
-        String ref = "recipe:" + recipeId;
+    /** 레시피가 연구로 잠겨 있는지 (그 레시피를 열어 주는 기술이 있고, 아직 연구 안 했으면) */
+    public boolean recipeLocked(Player p, com.ch.play.station.CraftRecipe r) {
         Data d = data(p);
         boolean any = false;
         for (TechEntry e : entries.values()) {
-            if (!e.ref.equals(ref)) continue;
+            boolean match = e.ref.equals("recipe:" + r.id) || (r.research != null && e.ref.equals(r.research));
+            if (!match) continue;
             if (d.unlocked.contains(e.id)) return false;
             any = true;
         }
         return any;
     }
+
+    /** 이 기술을 연구하면 제작대에서 만드는 레시피 (없으면 null = 연구소에서 바로 만들기) */
+    public com.ch.play.station.CraftRecipe benchRecipe(TechEntry e) {
+        if (e.ref.startsWith("recipe:")) return plugin.recipes().get(e.ref.substring(7));
+        for (com.ch.play.station.CraftRecipe r : plugin.recipes().all().values()) if (e.ref.equals(r.research)) return r;
+        return null;
+    }
+
+    /** 하급 제작대로 옮기기: 너클 연구 1레벨, 채석장 · 벌목장 · 채집장 2레벨, 낚싯대 · 음식통 · 하급 작업장은 하급 제작대에서 */
+    private void benchV1() {
+        if (benchAdded) return;
+        benchAdded = true;
+        if (entries.values().stream().noneMatch(x -> x.ref.startsWith("knuckle:"))) {
+            var k = plugin.knuckles().all().values().stream().min(java.util.Comparator.comparingInt(x -> x.grade)).orElse(null);
+            if (k != null) def("knuckle:" + k.id, 1, 1, Material.IRON_INGOT, 3, Material.LEATHER, 2);
+        }
+        java.util.Set<String> lv2 = java.util.Set.of("station:채광_하급", "station:벌목_하급", "station:채집_하급");
+        for (TechEntry x : entries.values()) {
+            if (lv2.contains(x.ref)) x.level = 2;
+            if (x.ref.equals("fishrod")) x.level = 1;
+        }
+        boolean changed = false;
+        for (String ref : List.of("foodbox", "fishrod", "station:채집_하급", "station:벌목_하급", "station:채광_하급", "station:농사_하급", "station:낚시_하급")) {
+            TechEntry e = entries.values().stream().filter(x -> x.ref.equals(ref)).findFirst().orElse(null);
+            if (e == null) continue;
+            if (plugin.recipes().all().values().stream().anyMatch(r -> ref.equals(r.research))) continue;
+            ItemStack res = result(e);
+            if (res == null) continue;
+            String rid = text(name(e)).replaceAll("[.\\s:'\"&]+", "");
+            if (rid.isEmpty()) rid = idBase(ref);
+            String b = rid;
+            int n = 2;
+            while (plugin.recipes().all().containsKey(rid)) rid = b + n++;
+            com.ch.play.station.CraftRecipe r = new com.ch.play.station.CraftRecipe(rid, res);
+            r.tier = 1;
+            r.seconds = 30;
+            r.research = ref;
+            if (ref.equals("fishrod")) {
+                r.ingredients.add(new ItemStack(Material.STICK, 3));
+                r.ingredients.add(new ItemStack(Material.STRING, 2));
+            } else for (ItemStack m : e.materials) r.ingredients.add(m.clone());
+            plugin.recipes().all().put(rid, r);
+            changed = true;
+        }
+        if (changed) plugin.recipes().save();
+    }
+
+    private boolean benchAdded;
 
     private void defaults() {
         order2 = true;
@@ -379,8 +439,8 @@ public final class TechRegistry {
         d.unlocked.add(e.id);
         save(p.getUniqueId());
         p.playSound(p.getLocation(), org.bukkit.Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1.2f);
-        plugin.msg(p, "&a" + text(name(e)) + " &a연구 완료! &7이제 " + (e.ref.startsWith("recipe:") ? "제작대에서 " : "") + "만들 수 있어요."
-                + (e.ref.equals("fishrod") ? " &8(작업대: 막대기 3 + 실 2, 바닐라 낚싯대 모양)" : ""));
+        plugin.msg(p, "&a" + text(name(e)) + " &a연구 완료! &7이제 " + (benchRecipe(e) != null ? "제작대에서 " : "") + "만들 수 있어요."
+                );
         if (e.ref.equals("fishrod")) plugin.fishing().discover(p);
         plugin.pioneer().sendHud(p);
         return null;
@@ -390,7 +450,7 @@ public final class TechRegistry {
     public String build(Player p, TechEntry e) {
         Data d = data(p);
         if (!d.unlocked.contains(e.id)) return "&c먼저 연구해야 해요.";
-        if (e.ref.startsWith("recipe:")) return "&e제작대에서 만들 수 있어요.";
+        if (benchRecipe(e) != null) return "&e제작대에서 만들 수 있어요.";
         ItemStack result = result(e);
         if (result == null) return "&c없어진 항목이에요.";
         for (ItemStack m : e.materials) {

@@ -278,7 +278,7 @@ public final class StationGui implements InventoryHolder, StationMenu {
         for (CraftRecipe r : plugin.recipes().all().values()) {
             if (slot >= 45) break;
             boolean tierOk = r.tier <= t.tier;
-            boolean locked = plugin.tech().recipeLocked(viewer, r.id);
+            boolean locked = plugin.tech().recipeLocked(viewer, r);
             boolean ok = tierOk && !locked;
             List<String> lore = new ArrayList<>();
             lore.add("&7재료:");
