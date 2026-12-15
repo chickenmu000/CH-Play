@@ -32,6 +32,10 @@ public final class TechRegistry {
         /** 하루 상한: 날짜 · 종류별 받은 양 */
         public String day = "";
         public final Map<String, Integer> daily = new HashMap<>();
+        /** 펠 종류별 잡은 수 (경험치는 종류당 pioneer.exp.capture-limit 마리까지) */
+        public final Map<String, Integer> catches = new HashMap<>();
+        /** 받은 도감 보상 (종류 수) */
+        public final Set<Integer> dexClaimed = new HashSet<>();
     }
 
     private final CHPlay plugin;
@@ -90,6 +94,9 @@ public final class TechRegistry {
                 d.day = y.getString("day", "");
                 var ds = y.getConfigurationSection("daily");
                 if (ds != null) for (String k : ds.getKeys(false)) d.daily.put(k, ds.getInt(k));
+                var cs = y.getConfigurationSection("catches");
+                if (cs != null) for (String k : cs.getKeys(false)) d.catches.put(k, cs.getInt(k));
+                d.dexClaimed.addAll(y.getIntegerList("dex-claimed"));
             }
             return d;
         });
@@ -108,6 +115,8 @@ public final class TechRegistry {
         y.set("caught", new ArrayList<>(d.caught));
         y.set("day", d.day);
         for (Map.Entry<String, Integer> en : d.daily.entrySet()) y.set("daily." + en.getKey(), en.getValue());
+        for (Map.Entry<String, Integer> en : d.catches.entrySet()) y.set("catches." + en.getKey(), en.getValue());
+        y.set("dex-claimed", new ArrayList<>(d.dexClaimed));
         try {
             file(id).getParentFile().mkdirs();
             y.save(file(id));

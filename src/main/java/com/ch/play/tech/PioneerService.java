@@ -117,15 +117,71 @@ public final class PioneerService implements Listener {
         addExp(p, give, why);
     }
 
-    public void onCapture(Player p, PalType t) {
-        int[] by = {0, cfg("capture.1", 10), cfg("capture.2", 20), cfg("capture.3", 40), cfg("capture.4", 80), cfg("capture.5", 150), cfg("capture.6", 300)};
+    public int captureLimit() {
+        return Math.max(1, cfg("capture-limit", 10));
+    }
+
+    /**
+     * 포획 경험치: 희귀도별 (기본 20 · 40 · 80 · 160 · 300 · 600), 펠 레벨 1당 +3%, 처음 잡는 종류 ×3
+     * 같은 종류는 capture-limit (기본 10) 마리까지만 경험치를 줘요.
+     */
+    public void onCapture(Player p, PalType t, int palLevel) {
+        int[] by = {0, cfg("capture.1", 20), cfg("capture.2", 40), cfg("capture.3", 80), cfg("capture.4", 160), cfg("capture.5", 300), cfg("capture.6", 600)};
         int r = Math.max(1, Math.min(6, t.rarity));
-        long exp = by[r];
         TechRegistry.Data d = reg().data(p);
         boolean first = d.caught.add(t.id);
+        int n = d.catches.merge(t.id, 1, Integer::sum);
         plugin.daily().progress(p, "capture", 1);
+        if (first) dexCheck(p, d);
+        int limit = captureLimit();
+        if (n > limit) {
+            reg().save(p.getUniqueId());
+            p.sendActionBar(Text.c("&7" + Text.plainName(t.name) + " 은(는) 경험치를 다 받았어요. &8(" + limit + "/" + limit + ")"));
+            return;
+        }
+        double exp = by[r] * (1 + Math.max(0, palLevel - 1) * plugin.getConfig().getDouble("pioneer.exp.capture-level-bonus", 3) / 100.0);
         if (first) exp *= Math.max(1, cfg("first-capture-multiplier", 3));
-        addExp(p, exp, first ? "처음 잡은 펠!" : "포획");
+        addExp(p, Math.round(exp), (first ? "처음 잡은 펠!" : "포획") + " " + n + "/" + limit);
+    }
+
+    // ------------------------------------------------------------------ 도감 보상
+
+    /** 도감 보상 (종류 수 → 골드 · 경험치): pioneer.dex-rewards.<수>: "골드,경험치" */
+    public java.util.TreeMap<Integer, long[]> dexRewards() {
+        java.util.TreeMap<Integer, long[]> out = new java.util.TreeMap<>();
+        var sec = plugin.getConfig().getConfigurationSection("pioneer.dex-rewards");
+        if (sec != null) {
+            for (String k : sec.getKeys(false)) {
+                try {
+                    String[] a = sec.getString(k, "0,0").split(",");
+                    out.put(Integer.parseInt(k.trim()), new long[]{Long.parseLong(a[0].trim()), a.length > 1 ? Long.parseLong(a[1].trim()) : 0});
+                } catch (RuntimeException ignored) {
+                }
+            }
+        }
+        if (out.isEmpty()) {
+            out.put(5, new long[]{500, 150});
+            out.put(10, new long[]{1500, 400});
+            out.put(15, new long[]{3000, 800});
+            out.put(20, new long[]{5000, 1500});
+            out.put(25, new long[]{10000, 3000});
+        }
+        return out;
+    }
+
+    private void dexCheck(Player p, TechRegistry.Data d) {
+        int have = d.caught.size();
+        for (var en : dexRewards().entrySet()) {
+            if (have < en.getKey() || d.dexClaimed.contains(en.getKey())) continue;
+            d.dexClaimed.add(en.getKey());
+            long gold = en.getValue()[0], exp = en.getValue()[1];
+            if (gold > 0) plugin.economy().deposit(p, gold);
+            p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&d&l펠 도감 " + en.getKey() + "종 달성!"),
+                    Text.c((gold > 0 ? "&6" + Text.money(gold) + "G " : "") + (exp > 0 ? "&b개척 경험치 " + exp : ""))));
+            for (Player o : Bukkit.getOnlinePlayers()) plugin.msg(o, "&d[도감] &f" + p.getName() + "&7 님이 펠 &f" + en.getKey() + "종&7을 모았어요!");
+            if (exp > 0) addExp(p, exp, "도감 " + en.getKey() + "종");
+        }
+        reg().save(p.getUniqueId());
     }
 
     /** 작업장 보관함에서 받기 */

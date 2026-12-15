@@ -122,6 +122,9 @@ public final class PlotManager {
                 p.name = s.getString("name", "");
                 p.open = s.getBoolean("open", true);
                 p.created = s.getLong("created", 0);
+                p.likes = s.getInt("likes", 0);
+                p.weekLikes = s.getInt("week-likes", 0);
+                p.week = s.getString("week", "");
                 if (s.isList("visitor")) p.visitor = Perm.parse(s.getStringList("visitor"));
                 ConfigurationSection pm = s.getConfigurationSection("perms");
                 if (pm != null) for (String k2 : pm.getKeys(false)) {
@@ -175,6 +178,9 @@ public final class PlotManager {
                 y.set(b + "name", p.name);
                 y.set(b + "open", p.open);
                 y.set(b + "created", p.created);
+                if (p.likes > 0) y.set(b + "likes", p.likes);
+                if (p.weekLikes > 0) y.set(b + "week-likes", p.weekLikes);
+                if (!p.week.isEmpty()) y.set(b + "week", p.week);
             }
             List<String> vis = new ArrayList<>();
             for (Perm pr : p.visitor) vis.add(pr.name());

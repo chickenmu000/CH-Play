@@ -191,6 +191,8 @@ public final class CaptureService {
         String mobType = Mythic.type(target);
         double hp = target.getHealth();
         int mobLevel = Mythic.level(target);
+        var maxAttr = target.getAttribute(Attribute.MAX_HEALTH);
+        double maxBase = maxAttr == null ? 0 : maxAttr.getBaseValue();
         var pdc = target.getPersistentDataContainer();
         NamespacedKey despawnKey = new NamespacedKey(plugin, "despawn_at");
         Long despawnAt = pdc.get(despawnKey, PersistentDataType.LONG);
@@ -256,7 +258,7 @@ public final class CaptureService {
                     pal.level = mobLevel;
                     plugin.palStorage().get(p.getUniqueId()).add(pal);
                     plugin.palStorage().save(p.getUniqueId());
-                    if (p.isOnline()) plugin.pioneer().onCapture(p, t);
+                    if (p.isOnline()) plugin.pioneer().onCapture(p, t, mobLevel);
                     l.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, l.clone().add(0, 0.5, 0), 20, 0.4, 0.4, 0.4, 0);
                     l.getWorld().playSound(l, Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);
                     if (p.isOnline()) {
@@ -270,7 +272,9 @@ public final class CaptureService {
                         Entity back = Mythic.spawn(mobType, home, mobLevel);
                         if (back instanceof LivingEntity nl) {
                             if (despawnAt != null) nl.getPersistentDataContainer().set(despawnKey, PersistentDataType.LONG, despawnAt);
-                            double max = nl.getAttribute(Attribute.MAX_HEALTH) == null ? nl.getHealth() : nl.getAttribute(Attribute.MAX_HEALTH).getValue();
+                            var na = nl.getAttribute(Attribute.MAX_HEALTH);
+                            if (na != null && maxBase > 0) na.setBaseValue(maxBase);
+                            double max = na == null ? nl.getHealth() : na.getValue();
                             nl.setHealth(Math.max(1, Math.min(max, hp)));
                         }
                     } else if (target.isValid()) {

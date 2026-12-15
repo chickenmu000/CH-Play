@@ -150,6 +150,8 @@ public final class CHPlay extends JavaPlugin {
         daily.load();
         daily.start();
         getServer().getPluginManager().registerEvents(daily, this);
+        PluginCommand dexCmd = getCommand("도감");
+        if (dexCmd != null) dexCmd.setExecutor(new com.ch.play.life.DexGui.Cmd(this));
         for (String n : new String[]{"의뢰", "의뢰관리"}) {
             PluginCommand pc = getCommand(n);
             if (pc != null) {

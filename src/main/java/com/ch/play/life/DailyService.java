@@ -34,7 +34,7 @@ import java.util.*;
  * 일일 의뢰 게시판 (/의뢰, 또는 관리자가 정한 게시판 블록 우클릭)
  *   매일 00시(한국 시간)에 바뀌어요. 모두 같은 의뢰를 받아요.
  *   daily.yml: count (하루 의뢰 수), tasks (의뢰 목록 - type · amount · name · gold · exp · icon)
- *   type: capture(펠 포획) · collect(작업장 생산품 받기) · craft(제작대 완성품 받기) · kill(adventure 몬스터) · pet(펠 쓰다듬기) · guestbook(방명록 글)
+ *   type: capture(펠 포획) · collect(작업장 생산품 받기) · craft(제작대 완성품 받기) · kill(adventure 몬스터) · pet(펠 쓰다듬기) · guestbook(방명록 글) · like(마을 좋아요)
  */
 public final class DailyService implements Listener, TabExecutor {
 
@@ -103,7 +103,7 @@ public final class DailyService implements Listener, TabExecutor {
         YamlConfiguration y = new YamlConfiguration();
         y.options().setHeader(List.of(
                 "일일 의뢰 (매일 00시 한국 시간에 count 개를 골라요)",
-                "type: capture(펠 포획) collect(작업장 생산품 받기) craft(제작대 완성품 받기) kill(adventure 몬스터) pet(펠 쓰다듬기) guestbook(방명록 글)",
+                "type: capture(펠 포획) collect(작업장 생산품 받기) craft(제작대 완성품 받기) kill(adventure 몬스터) pet(펠 쓰다듬기) guestbook(방명록 글) · like(마을 좋아요)",
                 "gold: 골드 보상, exp: 개척 경험치 보상, icon: 아이템 종류"));
         y.set("count", 3);
         Object[][] d = {
@@ -115,7 +115,8 @@ public final class DailyService implements Listener, TabExecutor {
                 {"사냥10", "kill", 10, "모험 월드 몬스터 10마리", 150, 40, "IRON_SWORD"},
                 {"사냥30", "kill", 30, "모험 월드 몬스터 30마리", 350, 90, "DIAMOND_SWORD"},
                 {"쓰다듬3", "pet", 3, "일하는 펠 3번 쓰다듬기", 80, 20, "PINK_DYE"},
-                {"방명록1", "guestbook", 1, "다른 마을 방명록에 글 남기기", 100, 25, "WRITABLE_BOOK"}};
+                {"방명록1", "guestbook", 1, "다른 마을 방명록에 글 남기기", 100, 25, "WRITABLE_BOOK"},
+                {"좋아요3", "like", 3, "다른 마을 3곳에 좋아요 누르기", 100, 25, "PINK_TULIP"}};
         for (Object[] t : d) {
             String b = "tasks." + t[0] + ".";
             y.set(b + "type", t[1]);

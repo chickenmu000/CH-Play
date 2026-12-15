@@ -25,6 +25,15 @@ public final class Mythic {
         }
     }
 
+    /** MythicMobs 몹 레벨 바꾸기 */
+    public static void setLevel(Entity e, int level) {
+        if (!available() || e == null) return;
+        try {
+            MythicBukkit.inst().getMobManager().getActiveMob(e.getUniqueId()).ifPresent(am -> am.setLevel(level));
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** MythicMobs 몹 레벨 (없으면 1) */
     public static int level(Entity e) {
         if (!available() || e == null) return 1;

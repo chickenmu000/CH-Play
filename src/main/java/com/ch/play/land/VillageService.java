@@ -324,4 +324,57 @@ public final class VillageService {
         p.teleportAsync(s);
         return true;
     }
+
+    // ------------------------------------------------------------------ 좋아요
+
+    private static final java.time.ZoneId KST = java.time.ZoneId.of("Asia/Seoul");
+    /** 오늘 누른 좋아요: 플레이어 → 마을 id */
+    private final Map<UUID, Set<Integer>> likedToday = new HashMap<>();
+    private String likeDay = "";
+
+    public static String weekKey() {
+        java.time.LocalDate d = java.time.LocalDate.now(KST);
+        return d.getYear() + "-W" + d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR);
+    }
+
+    /** 이번 주 좋아요 (주가 바뀌었으면 0) */
+    public int weekLikes(Plot v) {
+        return weekKey().equals(v.week) ? v.weekLikes : 0;
+    }
+
+    public boolean likedToday(UUID player, Plot v) {
+        String d = java.time.LocalDate.now(KST).toString();
+        if (!d.equals(likeDay)) {
+            likeDay = d;
+            likedToday.clear();
+        }
+        return likedToday.getOrDefault(player, Set.of()).contains(v.id);
+    }
+
+    /** 좋아요 누르기 (마을마다 하루 한 번, 내 마을은 안 돼요) */
+    public void like(Player p, Plot v) {
+        if (v.member(p.getUniqueId())) {
+            p.sendActionBar(Text.c("&7우리 마을에는 좋아요를 누를 수 없어요."));
+            return;
+        }
+        if (likedToday(p.getUniqueId(), v)) {
+            p.sendActionBar(Text.c("&7오늘은 이미 좋아요를 눌렀어요. &8(내일 다시)"));
+            return;
+        }
+        likedToday.computeIfAbsent(p.getUniqueId(), k -> new HashSet<>()).add(v.id);
+        String wk = weekKey();
+        if (!wk.equals(v.week)) {
+            v.week = wk;
+            v.weekLikes = 0;
+        }
+        v.likes++;
+        v.weekLikes++;
+        plugin.plots().save();
+        p.playSound(p.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 0.2f, 1.8f);
+        p.getWorld().spawnParticle(org.bukkit.Particle.HEART, p.getLocation().add(0, 2.2, 0), 5, 0.4, 0.2, 0.4, 0);
+        plugin.msg(p, "&d♥ &f" + v.name + " &7마을에 좋아요를 눌렀어요! &8(이번 주 " + v.weekLikes + "개)");
+        plugin.daily().progress(p, "like", 1);
+        Player owner = Bukkit.getPlayer(v.owner);
+        if (owner != null) plugin.msg(owner, "&d♥ &f" + p.getName() + "&7 님이 우리 마을에 좋아요를 눌렀어요!");
+    }
 }

@@ -112,7 +112,10 @@ public final class VillageGui implements InventoryHolder, StationMenu {
     private void renderList() {
         List<Plot> list = vs().all();
         Plot mine = vs().of(viewer.getUniqueId());
-        list.sort(Comparator.comparing((Plot v) -> v != mine).thenComparing(v -> -v.trusted.size()).thenComparingLong(v -> v.created));
+        // 이번 주 좋아요 많은 순 (주간 인기 랭킹)
+        list.sort(Comparator.comparingInt((Plot v) -> -vs().weekLikes(v)).thenComparingInt(v -> -v.likes).thenComparingLong(v -> v.created));
+        Map<Integer, Integer> rank = new HashMap<>();
+        for (int r = 0; r < list.size() && r < 3; r++) if (vs().weekLikes(list.get(r)) > 0) rank.put(list.get(r).id, r + 1);
         int per = 45;
         int pages = Math.max(1, (list.size() + per - 1) / per);
         pageNo = Math.max(0, Math.min(pageNo, pages - 1));
@@ -126,10 +129,19 @@ public final class VillageGui implements InventoryHolder, StationMenu {
             lore.add("&7촌장: &f" + v.ownerName);
             lore.add("&7주민: &f" + (v.trusted.size() + 1) + "명");
             lore.add("&7만든 날: &f" + df.format(new Date(v.created)));
+            lore.add("&d♥ &f이번 주 " + vs().weekLikes(v) + " &8· 누적 " + v.likes);
             lore.add(v.open ? "&a방문 가능" : "&c방문 막힘");
             lore.add("");
             lore.add(member ? "&e클릭: 우리 마을로 가기" : v.open ? "&e클릭: 방문하기" : "&8방문할 수 없어요");
-            set(i, head(v.owner, (member ? "&a" : "&f") + v.name + (member ? " &7(우리 마을)" : ""), lore), (p, c) -> {
+            if (!member) lore.add(vs().likedToday(viewer.getUniqueId(), v) ? "&8오늘 좋아요 누름" : "&d우클릭: ♥ 좋아요");
+            Integer rk = rank.get(v.id);
+            String crown = rk == null ? "" : rk == 1 ? "&6👑1위 " : rk == 2 ? "&f2위 " : "&c3위 ";
+            set(i, head(v.owner, crown + (member ? "&a" : "&f") + v.name + (member ? " &7(우리 마을)" : ""), lore), (p, c) -> {
+                if (c.isRightClick() && !member) {
+                    vs().like(p, v);
+                    render();
+                    return;
+                }
                 if (vs().visit(p, v)) p.closeInventory();
             });
         }

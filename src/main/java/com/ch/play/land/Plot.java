@@ -35,6 +35,10 @@ public final class Plot {
     /** 다른 사람이 /마을목록 에서 방문할 수 있는지 */
     public boolean open = true;
     public long created;
+    /** 받은 좋아요 (누적) · 이번 주 좋아요 (주간 랭킹) · 주 키 */
+    public int likes;
+    public int weekLikes;
+    public String week = "";
     /** 주민별 권한 (없으면 전부) */
     public final java.util.Map<UUID, java.util.EnumSet<Perm>> perms = new java.util.HashMap<>();
     /** 방문자 권한 */

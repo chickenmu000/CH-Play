@@ -64,6 +64,7 @@ public final class WildPalService implements Listener {
             return;
         }
         pdc.set(nameKey, PersistentDataType.STRING, t.name);
+        if (!pdc.has(despawnKey, PersistentDataType.LONG) && e instanceof LivingEntity le) rollLevel(le, t);
         if (!pdc.has(despawnKey, PersistentDataType.LONG)) {
             pdc.set(despawnKey, PersistentDataType.LONG, System.currentTimeMillis() + lifeMillis());
         }
@@ -127,6 +128,32 @@ public final class WildPalService implements Listener {
                 ent.teleport(to.getBlock().getLocation().add(0.5, 0, 0.5).setDirection(l.getDirection()));
                 return;
             }
+        }
+    }
+
+    /**
+     * 새로 나온 야생 펠 레벨: 희귀도별 범위 (pal.levels.<희귀도>: "최소-최대")
+     * 레벨 1당 최대 체력 +pal.level-health% (기본 5)
+     */
+    private void rollLevel(LivingEntity e, PalType t) {
+        String range = plugin.getConfig().getString("pal.levels." + Math.max(1, Math.min(6, t.rarity)),
+                new String[]{"", "1-5", "3-10", "8-16", "12-22", "18-28", "25-35"}[Math.max(1, Math.min(6, t.rarity))]);
+        int lo = 1, hi = 1;
+        try {
+            String[] a = range.split("-");
+            lo = Math.max(1, Integer.parseInt(a[0].trim()));
+            hi = Math.max(lo, Integer.parseInt(a[a.length - 1].trim()));
+        } catch (RuntimeException ignored) {
+        }
+        int lv = lo + java.util.concurrent.ThreadLocalRandom.current().nextInt(hi - lo + 1);
+        if (lv <= 1) return;
+        Mythic.setLevel(e, lv);
+        double per = plugin.getConfig().getDouble("pal.level-health", 5) / 100.0;
+        var attr = e.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        if (attr != null && per > 0) {
+            double max = attr.getBaseValue() * (1 + per * (lv - 1));
+            attr.setBaseValue(max);
+            e.setHealth(max);
         }
     }
 

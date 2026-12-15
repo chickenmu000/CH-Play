@@ -61,6 +61,11 @@ public final class VillageCommands implements TabExecutor {
                 if (args.length < 2) plugin.msg(p, "&7/마을 초대 <닉>");
                 else vs().invite(p, args[1]);
             }
+            case "좋아요", "추천" -> {
+                Plot here = vs().at(p.getLocation());
+                if (here == null) plugin.msg(p, "&7좋아요를 누를 마을 안에서 입력하세요. &8(/마을목록 에서 우클릭도 돼요)");
+                else vs().like(p, here);
+            }
             case "수락" -> vs().accept(p, true);
             case "거절" -> vs().accept(p, false);
             case "추방" -> {
@@ -147,7 +152,8 @@ public final class VillageCommands implements TabExecutor {
         plugin.msg(p, "&f/마을 &7- 관리 창 (주민 · 권한) &8| &f/마을 이동");
         plugin.msg(p, "&f/마을 초대 <닉> &7· &f추방 <닉> &7· &f수락 &7· &f거절 &7· &f나가기");
         plugin.msg(p, "&f/마을 스폰설정 &7· &f공개 &7· &f이름 <새이름> &7· &f정보 &7· &f삭제");
-        plugin.msg(p, "&f/마을목록 &7- 모든 마을 보기 · 방문");
+        plugin.msg(p, "&f/마을목록 &7- 모든 마을 보기 · 방문 · 우클릭 좋아요");
+        plugin.msg(p, "&f/마을 좋아요 &7- 지금 있는 마을에 ♥ (마을마다 하루 한 번)");
     }
 
     private void admin(CommandSender sender, String[] args) {
@@ -181,7 +187,7 @@ public final class VillageCommands implements TabExecutor {
         List<String> out = new ArrayList<>();
         switch (command.getName()) {
             case "마을" -> {
-                if (args.length == 1) out.addAll(List.of("생성", "이동", "초대", "수락", "거절", "추방", "나가기", "스폰설정", "공개", "이름", "정보", "삭제"));
+                if (args.length == 1) out.addAll(List.of("생성", "이동", "좋아요", "초대", "수락", "거절", "추방", "나가기", "스폰설정", "공개", "이름", "정보", "삭제"));
                 else if (args.length == 2 && (args[0].equals("초대") || args[0].equals("추방"))) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
             }
             case "마을관리" -> {

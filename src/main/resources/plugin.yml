@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.6.1'
+version: '2.7.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -30,6 +30,10 @@ commands:
     description: 연구소 (개척 레벨 연구 포인트로 건축물 연구 · 만들기)
     aliases: [research]
     usage: /연구소
+  도감:
+    description: 펠 도감 (잡은 펠 · 모으기 보상)
+    aliases: [dex]
+    usage: /도감
   의뢰:
     description: 오늘의 일일 의뢰
     aliases: [daily]
