@@ -207,6 +207,14 @@ public final class CHPlay extends JavaPlugin {
             int n = copies.syncWorldGuard();
             getLogger().info("채널 월드 복사: " + copies.all() + (n >= 0 ? ", 월드가드 구역 " + n + "개" : ""));
         }, 100L);
+        if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null) {
+            try {
+                new com.ch.play.Placeholders(this).register();
+                getLogger().info("PlaceholderAPI 연결 (%chplay_village% 등)");
+            } catch (Throwable t) {
+                getLogger().warning("PlaceholderAPI 연결 실패: " + t.getMessage());
+            }
+        }
         Bukkit.getScheduler().runTask(this, () -> {
             economy.hook();
             getLogger().info("Vault 경제 " + (economy.ok() ? "연결" : "없음 (땅 가격 골드는 안 써요)"));
