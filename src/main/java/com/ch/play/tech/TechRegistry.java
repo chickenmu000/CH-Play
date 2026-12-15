@@ -185,8 +185,16 @@ public final class TechRegistry {
         }
         fishrodAdded = y.getBoolean("_fishrod-added", false);
         if (!fishrodAdded) {
-            if (entries.values().stream().noneMatch(x -> x.ref.equals("fishrod"))) def("fishrod", 2, 1, Material.STICK, 3, Material.STRING, 2);
+            if (entries.values().stream().noneMatch(x -> x.ref.equals("fishrod"))) def("fishrod", 1, 1, Material.STICK, 3, Material.STRING, 2);
             fishrodAdded = true;
+            save();
+        }
+        order2 = y.getBoolean("_order-v2", false);
+        if (!order2) {
+            // 1레벨 해금: 음식통, 하급 작업대, 낚싯대, 하급 채집장, 광산, 벌목장
+            java.util.Set<String> lv1 = java.util.Set.of("foodbox", "fishrod", "station:제작_하급", "station:채집_하급", "station:채광_하급", "station:벌목_하급");
+            for (TechEntry x : entries.values()) if (lv1.contains(x.ref)) x.level = 1;
+            order2 = true;
             save();
         }
         expeditionAdded = y.getBoolean("_expedition-added", false);
@@ -199,6 +207,8 @@ public final class TechRegistry {
 
     private boolean expeditionAdded;
 
+    private boolean order2;
+
     private boolean fishrodAdded;
 
     private boolean guestbookAdded;
@@ -208,6 +218,7 @@ public final class TechRegistry {
         if (guestbookAdded) y.set("_guestbook-added", true);
         if (fishrodAdded) y.set("_fishrod-added", true);
         if (expeditionAdded) y.set("_expedition-added", true);
+        if (order2) y.set("_order-v2", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -245,18 +256,19 @@ public final class TechRegistry {
     }
 
     private void defaults() {
+        order2 = true;
         def("foodbox", 1, 1, Material.OAK_PLANKS, 16);
         def("guestbook", 2, 1, Material.OAK_PLANKS, 8, Material.BOOK, 1);
         guestbookAdded = true;
-        def("fishrod", 2, 1, Material.STICK, 3, Material.STRING, 2);
+        def("fishrod", 1, 1, Material.STICK, 3, Material.STRING, 2);
         fishrodAdded = true;
         def("expedition", 5, 2, Material.OAK_PLANKS, 16, Material.MAP, 1, Material.COMPASS, 1);
         expeditionAdded = true;
-        def("station:벌목_하급", 2, 1, Material.OAK_LOG, 16, Material.COBBLESTONE, 8);
-        def("station:채집_하급", 2, 1, Material.OAK_LOG, 16, Material.COBBLESTONE, 8);
+        def("station:벌목_하급", 1, 1, Material.OAK_LOG, 16, Material.COBBLESTONE, 8);
+        def("station:채집_하급", 1, 1, Material.OAK_LOG, 16, Material.COBBLESTONE, 8);
         def("station:농사_하급", 3, 1, Material.OAK_LOG, 16, Material.WHEAT_SEEDS, 16);
-        def("station:채광_하급", 3, 1, Material.OAK_LOG, 16, Material.COBBLESTONE, 32);
-        def("station:제작_하급", 4, 1, Material.OAK_PLANKS, 32, Material.COBBLESTONE, 16);
+        def("station:채광_하급", 1, 1, Material.OAK_LOG, 16, Material.COBBLESTONE, 32);
+        def("station:제작_하급", 1, 1, Material.OAK_PLANKS, 32, Material.COBBLESTONE, 16);
         def("station:낚시_하급", 5, 1, Material.OAK_LOG, 16, Material.STRING, 8);
 
         def("station:벌목_중급", 10, 2, Material.SPRUCE_LOG, 32, Material.IRON_INGOT, 8);
