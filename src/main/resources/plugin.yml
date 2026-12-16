@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.20.1'
+version: '2.21.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -117,6 +117,10 @@ commands:
     description: 유성우 관리
     permission: chplay.admin
     usage: /유성우관리 [시작|끝|별조각|리로드]
+  튜토리얼완료:
+    description: 튜토리얼 완료 처리 (관리자 · 콘솔)
+    permission: chplay.admin
+    usage: /튜토리얼완료 <플레이어> [취소]
 permissions:
   chplay.admin:
     description: 거주구역 관리

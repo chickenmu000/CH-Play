@@ -70,6 +70,7 @@ public final class TechRegistry {
         if (e.ref.equals("couple_ring")) return plugin.couples() == null ? null : plugin.couples().ring("couple");
         if (e.ref.equals("wedding_ring")) return plugin.couples() == null ? null : plugin.couples().ring("wedding");
         if (e.ref.equals("pal_bed")) return plugin.beds() == null ? null : plugin.beds().item(1);
+        if (e.ref.equals("elevator")) return plugin.elevators() == null ? null : plugin.elevators().item(1);
         if (e.ref.equals("cooking")) return plugin.cooking() == null ? null : plugin.cooking().item(1);
         if (e.ref.equals("guestbook")) return plugin.guestbooks() == null ? null : plugin.guestbooks().item(1);
         if (e.ref.equals("fishrod")) return plugin.fishing() == null ? null : plugin.fishing().rod(1);
@@ -221,6 +222,7 @@ public final class TechRegistry {
         couple1 = y.getBoolean("_couple-v1", false);
         bed1 = y.getBoolean("_bed-v1", false);
         ranch1 = y.getBoolean("_ranch-v1", false);
+        elev1 = y.getBoolean("_elevator-v1", false);
         matAdded = y.getBoolean("_mat-v1", false);
         if (!matAdded) {
             if (entries.values().stream().noneMatch(x -> x.ref.equals("recipe:강철"))) def("recipe:강철", 1, 1);
@@ -260,6 +262,7 @@ public final class TechRegistry {
         if (couple1) y.set("_couple-v1", true);
         if (bed1) y.set("_bed-v1", true);
         if (ranch1) y.set("_ranch-v1", true);
+        if (elev1) y.set("_elevator-v1", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -304,6 +307,7 @@ public final class TechRegistry {
         if (ref.equals("foodbox")) return "음식통";
         if (ref.equals("cooking")) return "조리대";
         if (ref.equals("pal_bed")) return "펠침대";
+        if (ref.equals("elevator")) return "엘리베이터";
         if (ref.equals("couple_ring")) return "커플링";
         if (ref.equals("wedding_ring")) return "약혼반지";
         return ref;
@@ -402,7 +406,7 @@ public final class TechRegistry {
 
     /** 다른 기능(낚시 · 너클 · 레시피)이 다 켜진 뒤에 부르는 정리 */
     public void postLoad() {
-        if (benchAdded && bench2 && bench3 && cook1 && couple1 && bed1 && ranch1) return;
+        if (benchAdded && bench2 && bench3 && cook1 && couple1 && bed1 && ranch1 && elev1) return;
         benchV1();
         benchV2();
         benchV3();
@@ -444,6 +448,25 @@ public final class TechRegistry {
             }
             if (ch) plugin.recipes().save();
         }
+        if (!elev1 && plugin.elevators() != null) {
+            elev1 = true;
+            if (entries.values().stream().noneMatch(x -> x.ref.equals("elevator")))
+                def("elevator", 2, 1, Material.SHROOMLIGHT, 4, Material.ENDER_PEARL, 2);
+            if (plugin.recipes().all().values().stream().noneMatch(r -> "elevator".equals(r.research))) {
+                String rid = "엘리베이터";
+                int n = 2;
+                while (plugin.recipes().all().containsKey(rid)) rid = "엘리베이터" + n++;
+                com.ch.play.station.CraftRecipe r = new com.ch.play.station.CraftRecipe(rid, plugin.elevators().item(1));
+                r.tier = 1;
+                r.seconds = 30;
+                r.research = "elevator";
+                r.ingredients.add(new ItemStack(Material.SHROOMLIGHT, 1));
+                r.ingredients.add(new ItemStack(Material.ENDER_PEARL, 1));
+                r.ingredients.add(com.ch.play.station.Materials.steel(1));
+                plugin.recipes().all().put(rid, r);
+                plugin.recipes().save();
+            }
+        }
         if (!couple1) {
             couple1 = true;
             if (entries.values().stream().noneMatch(x -> x.ref.equals("couple_ring")))
@@ -455,6 +478,7 @@ public final class TechRegistry {
     }
 
     private boolean couple1;
+    private boolean elev1;
     private boolean bed1;
     private boolean ranch1;
 

@@ -47,6 +47,8 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.life.MeteorService meteor;
     private com.ch.play.pal.FatigueService fatigue;
     private com.ch.play.life.PalBedService beds;
+    private com.ch.play.life.ElevatorService elevators;
+    private com.ch.play.life.JoinService joins;
     private com.ch.play.station.StationNet stationNet;
     private String channel;
     private StationRegistry stationTypes;
@@ -111,6 +113,18 @@ public final class CHPlay extends JavaPlugin {
         beds = new com.ch.play.life.PalBedService(this);
         beds.load();
         getServer().getPluginManager().registerEvents(beds, this);
+        elevators = new com.ch.play.life.ElevatorService(this);
+        getServer().getPluginManager().registerEvents(elevators, this);
+        joins = new com.ch.play.life.JoinService(this);
+        joins.load();
+        getServer().getPluginManager().registerEvents(joins, this);
+        {
+            PluginCommand pc = getCommand("튜토리얼완료");
+            if (pc != null) {
+                pc.setExecutor(joins);
+                pc.setTabCompleter(joins);
+            }
+        }
         palStorage = new PalStorage(this);
         capture = new CaptureService(this);
         palBox = new PalBoxNet(this);
@@ -362,6 +376,8 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.life.MeteorService meteor() { return meteor; }
     public com.ch.play.pal.FatigueService fatigue() { return fatigue; }
     public com.ch.play.life.PalBedService beds() { return beds; }
+    public com.ch.play.life.ElevatorService elevators() { return elevators; }
+    public com.ch.play.life.JoinService joins() { return joins; }
     public com.ch.play.station.StationNet stationNet() { return stationNet; }
 
     /**
