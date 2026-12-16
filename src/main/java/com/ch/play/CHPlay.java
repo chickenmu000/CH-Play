@@ -363,6 +363,38 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.pal.FatigueService fatigue() { return fatigue; }
     public com.ch.play.life.PalBedService beds() { return beds; }
     public com.ch.play.station.StationNet stationNet() { return stationNet; }
+
+    /**
+     * 다른 플러그인(디스코드 !정보 등)용 프로필. 오프라인 플레이어도 돼요. 메인 스레드에서 불러 주세요.
+     * 키: village · role · level · exp · pals · dex · partner · couple_days · married · achievements · best_pal
+     */
+    public java.util.Map<String, String> profile(java.util.UUID id) {
+        java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
+        var v = villages().of(id);
+        m.put("village", v == null ? "" : Text.plainName(v.name));
+        m.put("role", v == null ? "" : id.equals(v.owner) ? "촌장" : "주민");
+        var d = tech().data(id);
+        m.put("level", String.valueOf(d.level));
+        m.put("exp", String.valueOf(d.exp));
+        var pals = palStorage().get(id);
+        m.put("pals", String.valueOf(pals.size()));
+        m.put("dex", String.valueOf(d.caught.size()));
+        m.put("dex_total", String.valueOf(pals().types().size()));
+        var c = couples() == null ? null : couples().of(id);
+        m.put("partner", c == null ? "" : c.otherName(id));
+        m.put("couple_days", c == null ? "" : String.valueOf(c.days()));
+        m.put("married", c != null && c.married ? "true" : "false");
+        m.put("achievements", achievements() == null ? "0" : achievements().doneCount(id) + "/" + achievements().total());
+        com.ch.play.pal.OwnedPal best = null;
+        for (var op : pals) if (best == null || op.level > best.level) best = op;
+        if (best != null) {
+            var t = pals().type(best.type);
+            String n = best.nick != null && !best.nick.isEmpty() ? best.nick : t == null ? best.type : Text.plainName(t.name);
+            String tr = Text.plainName(traits().text(best));
+            m.put("best_pal", n + " Lv." + best.level + (tr.isEmpty() ? "" : " (" + tr + ")"));
+        } else m.put("best_pal", "");
+        return m;
+    }
     public StationRegistry stationTypes() { return stationTypes; }
     public StationService stations() { return stations; }
     public RecipeRegistry recipes() { return recipes; }

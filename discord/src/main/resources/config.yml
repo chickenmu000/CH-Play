@@ -1,0 +1,21 @@
+# CH-Discord 설정
+# ⚠️ 봇 토큰은 비밀번호예요. 이 파일을 다른 사람에게 보내거나 캡처하지 마세요.
+#    토큰이 새면 디스코드 개발자 포털에서 바로 "Reset Token" 하세요.
+token: ""
+
+# 디스코드 서버(길드) ID. 이 서버에서만 동작해요 (다른 서버에 초대돼도 무시)
+guild: ""
+
+ticket:
+  category: ""        # 티켓 채널이 만들어질 카테고리 ID
+  admin-role: ""      # 티켓을 닫을 수 있는 관리자 역할 ID
+  panel-channel: ""   # 티켓 열기 버튼을 올릴 채널 ID
+  log-channel: ""     # 티켓 대화 기록을 올릴 채널 ID (관리자만 보이는 채널!)
+  cooldown-seconds: 60  # 티켓을 닫은 뒤 다시 열 수 있을 때까지
+  max-open: 50          # 한꺼번에 열 수 있는 티켓 수
+  max-log-lines: 3000   # 티켓 하나에 남길 최대 줄 수
+
+info:
+  command: "!정보"
+  channel: ""           # 비우면 모든 채널, 특정 채널만 쓰려면 채널 ID
+  cooldown-seconds: 3

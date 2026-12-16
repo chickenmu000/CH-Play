@@ -93,7 +93,12 @@ public final class TechRegistry {
     }
 
     public Data data(Player p) {
-        return data.computeIfAbsent(p.getUniqueId(), id -> {
+        return data(p.getUniqueId());
+    }
+
+    /** 오프라인 플레이어도 (파일에서 읽어요) */
+    public Data data(java.util.UUID uuid) {
+        return data.computeIfAbsent(uuid, id -> {
             Data d = new Data();
             File f = file(id);
             if (f.exists()) {

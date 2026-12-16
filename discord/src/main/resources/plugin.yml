@@ -1,0 +1,20 @@
+name: CH-Discord
+main: com.ch.discord.DiscordPlugin
+version: '${project.version}'
+api-version: '1.21'
+description: 디스코드 티켓 · !정보 (DiSky 없이)
+authors: [chickenmu]
+softdepend: [CH-Play, CH-RPGcore]
+commands:
+  티켓패널:
+    description: 티켓 열기 버튼을 패널 채널에 올려요
+    permission: chdiscord.admin
+  티켓초기화:
+    description: 티켓 기록 초기화 (채널은 그대로)
+    permission: chdiscord.admin
+  디코리로드:
+    description: 설정 다시 불러오기 (봇 다시 연결)
+    permission: chdiscord.admin
+permissions:
+  chdiscord.admin:
+    default: op

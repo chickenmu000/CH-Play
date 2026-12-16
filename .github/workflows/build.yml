@@ -27,6 +27,8 @@ jobs:
         run: mvn -B -q package
       - name: CH-ArtMap 빌드
         run: mvn -B -q -f artmap/pom.xml package
+      - name: CH-Discord 빌드
+        run: mvn -B -q -f discord/pom.xml package
       - uses: actions/upload-artifact@v4
         with:
           name: CH-Play
@@ -41,3 +43,4 @@ jobs:
           files: |
             target/CH-Play.jar
             artmap/target/CH-ArtMap.jar
+            discord/target/CH-Discord.jar

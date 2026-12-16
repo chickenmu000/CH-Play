@@ -73,6 +73,16 @@ public final class AchievementService implements TabExecutor {
         return done.get(id);
     }
 
+    public int doneCount(UUID id) {
+        int n = 0;
+        for (String a : done(id)) if (list.containsKey(a)) n++;
+        return n;
+    }
+
+    public int total() {
+        return list.size();
+    }
+
     public void add(Player p, String type, long n) {
         if (p == null || n <= 0) return;
         counts(p.getUniqueId()).merge(type, n, Long::sum);
