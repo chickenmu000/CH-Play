@@ -38,7 +38,15 @@ public final class QuizPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        if (!new File(getDataFolder(), "questions.yml").exists()) saveResource("questions.yml", false);
+        File qf = new File(getDataFolder(), "questions.yml");
+        try {
+            // 예전 문제 파일이면 백업하고 새 문제(각 100개)로 교체
+            if (qf.exists() && !java.nio.file.Files.readString(qf.toPath()).startsWith("# questions-v2")) {
+                java.nio.file.Files.move(qf.toPath(), new File(getDataFolder(), "questions_old.yml").toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Exception e) { getLogger().warning("문제 파일 확인 실패: " + e.getMessage()); }
+        if (!qf.exists()) saveResource("questions.yml", false);
         loadAll();
         Bukkit.getScheduler().runTask(this, this::hookVault);
     }

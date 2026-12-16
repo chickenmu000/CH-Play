@@ -1,6 +1,6 @@
 name: CH-Quiz
 main: com.ch.quiz.QuizPlugin
-version: '1.0.0'
+version: '1.1.0'
 api-version: '1.21'
 description: 정해진 시간마다 퀴즈를 내고, 먼저 맞힌 사람에게 골드를 줘요
 authors: [chickenmu]
