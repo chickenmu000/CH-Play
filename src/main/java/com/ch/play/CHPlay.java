@@ -47,6 +47,7 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.life.MeteorService meteor;
     private com.ch.play.pal.FatigueService fatigue;
     private com.ch.play.life.PalBedService beds;
+    private com.ch.play.station.StationNet stationNet;
     private String channel;
     private StationRegistry stationTypes;
     private StationService stations;
@@ -105,6 +106,8 @@ public final class CHPlay extends JavaPlugin {
         traits = new com.ch.play.pal.Traits(this);
         traits.load();
         fatigue = new com.ch.play.pal.FatigueService(this);
+        stationNet = new com.ch.play.station.StationNet(this);
+        getServer().getScheduler().runTaskTimer(this, () -> stationNet.tick(), 40, 20);
         beds = new com.ch.play.life.PalBedService(this);
         beds.load();
         getServer().getPluginManager().registerEvents(beds, this);
@@ -359,6 +362,7 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.life.MeteorService meteor() { return meteor; }
     public com.ch.play.pal.FatigueService fatigue() { return fatigue; }
     public com.ch.play.life.PalBedService beds() { return beds; }
+    public com.ch.play.station.StationNet stationNet() { return stationNet; }
     public StationRegistry stationTypes() { return stationTypes; }
     public StationService stations() { return stations; }
     public RecipeRegistry recipes() { return recipes; }

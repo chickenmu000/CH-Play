@@ -92,7 +92,7 @@ public final class StationListener implements Listener {
             p.sendActionBar(Text.c("&c작업장을 쓸 권한이 없어요."));
             return true;
         }
-        new StationGui(plugin, st, p, StationGui.Page.MAIN).open(p);
+        if (!plugin.stationNet().open(p, st)) new StationGui(plugin, st, p, StationGui.Page.MAIN).open(p);
         return true;
     }
 
@@ -133,7 +133,7 @@ public final class StationListener implements Listener {
             p.sendActionBar(Text.c("&c작업장을 쓸 권한이 없어요."));
             return;
         }
-        new StationGui(plugin, st, p, StationGui.Page.MAIN).open(p);
+        if (!plugin.stationNet().open(p, st)) new StationGui(plugin, st, p, StationGui.Page.MAIN).open(p);
     }
 
     // ------------------------------------------------------------------ 부수기
@@ -201,7 +201,7 @@ public final class StationListener implements Listener {
                 p.sendActionBar(Text.c("&c작업장을 쓸 권한이 없어요."));
                 return;
             }
-            new StationGui(plugin, st, p, StationGui.Page.MAIN).open(p);
+            if (!plugin.stationNet().open(p, st)) new StationGui(plugin, st, p, StationGui.Page.MAIN).open(p);
             return;
         }
         if (svc().isWorker(e.getRightClicked())) e.setCancelled(true);
