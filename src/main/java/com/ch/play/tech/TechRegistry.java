@@ -67,9 +67,9 @@ public final class TechRegistry {
             return k == null ? null : plugin.knuckles().item(k);
         }
         if (e.ref.equals("foodbox")) return plugin.food().item(1);
-        if (e.ref.equals("guestbook")) return plugin.guestbooks().item(1);
-        if (e.ref.equals("fishrod")) return plugin.fishing().rod(1);
-        if (e.ref.equals("expedition")) return plugin.expeditions().item(1);
+        if (e.ref.equals("guestbook")) return plugin.guestbooks() == null ? null : plugin.guestbooks().item(1);
+        if (e.ref.equals("fishrod")) return plugin.fishing() == null ? null : plugin.fishing().rod(1);
+        if (e.ref.equals("expedition")) return plugin.expeditions() == null ? null : plugin.expeditions().item(1);
         return e.item == null ? null : e.item.clone();
     }
 
@@ -164,8 +164,6 @@ public final class TechRegistry {
         File f = new File(plugin.getDataFolder(), "tech.yml");
         if (!f.exists()) {
             defaults();
-            benchV1();
-            benchV2();
             save();
             return;
         }
@@ -208,15 +206,7 @@ public final class TechRegistry {
             save();
         }
         benchAdded = y.getBoolean("_bench-v1", false);
-        if (!benchAdded) {
-            benchV1();
-            save();
-        }
         bench2 = y.getBoolean("_bench-v2", false);
-        if (!bench2) {
-            benchV2();
-            save();
-        }
         matAdded = y.getBoolean("_mat-v1", false);
         if (!matAdded) {
             if (entries.values().stream().noneMatch(x -> x.ref.equals("recipe:강철"))) def("recipe:강철", 1, 1);
@@ -385,6 +375,14 @@ public final class TechRegistry {
         for (ItemStack m : e.materials) r.ingredients.add(m.clone());
         plugin.recipes().all().put(rid, r);
         return true;
+    }
+
+    /** 다른 기능(낚시 · 너클 · 레시피)이 다 켜진 뒤에 부르는 정리 */
+    public void postLoad() {
+        if (benchAdded && bench2) return;
+        benchV1();
+        benchV2();
+        save();
     }
 
     private void benchV2() {

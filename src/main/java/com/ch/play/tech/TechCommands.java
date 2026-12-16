@@ -116,6 +116,7 @@ public final class TechCommands implements TabExecutor {
             case "리로드" -> {
                 plugin.recipes().load();
                 plugin.tech().load();
+                plugin.tech().postLoad();
                 plugin.msg(sender, "기술 목록을 다시 불러왔어요.");
             }
             default -> plugin.msg(sender, "&7/기술관리 [포인트|레벨|경험치|초기화|재료|리로드]");

@@ -164,6 +164,7 @@ public final class CHPlay extends JavaPlugin {
         // 낚시
         fishing = new com.ch.play.fish.FishService(this);
         fishing.load();
+        tech.postLoad();
         fishing.registerRecipe();
         fishing.start();
         fishSell = new com.ch.play.fish.FishSellGui(this, fishing);
