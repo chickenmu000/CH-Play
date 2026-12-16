@@ -191,7 +191,9 @@ public final class FishService implements Listener, TabExecutor {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (e.getPlayer().isOnline() && researched(e.getPlayer())) e.getPlayer().discoverRecipe(recipeKey);
+            if (!e.getPlayer().isOnline()) return;
+            if (researched(e.getPlayer())) e.getPlayer().discoverRecipe(recipeKey);
+            upgradeInventory(e.getPlayer());
         }, 40L);
         clear(e.getPlayer());
     }
@@ -402,6 +404,49 @@ public final class FishService implements Listener, TabExecutor {
         return (int) Math.floor(min + (max - min) * bias);
     }
 
+    /** 클라 모드가 등급별 툴팁 테두리를 그려요 (무기와 같은 방식) */
+    @SuppressWarnings("deprecation")
+    private static final NamespacedKey RPG_GRADE = new NamespacedKey("ch-rpgcore", "grade");
+
+    private static String rpgGrade(String grade) {
+        return switch (grade) {
+            case "커먼" -> "common";
+            case "언커먼" -> "uncommon";
+            case "레어" -> "rare";
+            case "에픽" -> "epic";
+            case "레전더리" -> "legendary";
+            case "신화" -> "mythic";
+            default -> null;
+        };
+    }
+
+    /** 예전에 낚은 물고기: 첫 줄(등급 그림 글자) 빼고 등급 테두리 달기. 바뀌었으면 true */
+    boolean upgradeOld(ItemStack it) {
+        if (it == null || !it.hasItemMeta()) return false;
+        ItemMeta m = it.getItemMeta();
+        var pdc = m.getPersistentDataContainer();
+        String g = pdc.get(gradeKey, PersistentDataType.STRING);
+        if (g == null || !pdc.has(fishKey, PersistentDataType.STRING) || pdc.has(RPG_GRADE, PersistentDataType.STRING)) return false;
+        String rg = rpgGrade(g);
+        if (rg != null) pdc.set(RPG_GRADE, PersistentDataType.STRING, rg);
+        List<net.kyori.adventure.text.Component> lore = m.lore();
+        if (lore != null && !lore.isEmpty()) {
+            String first = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(lore.get(0)).trim();
+            if (!first.isEmpty() && first.codePoints().allMatch(c -> c >= 0xE000 && c <= 0xF8FF)) {
+                lore = new ArrayList<>(lore);
+                lore.remove(0);
+                m.lore(lore);
+            }
+        }
+        it.setItemMeta(m);
+        return true;
+    }
+
+    private void upgradeInventory(Player p) {
+        for (ItemStack it : p.getInventory().getContents()) upgradeOld(it);
+        for (ItemStack it : p.getEnderChest().getContents()) upgradeOld(it);
+    }
+
     private static final Map<String, Character> BADGE = Map.of("커먼", '', "언커먼", '', "레어", '', "에픽", '', "레전더리", '');
 
     ItemStack fishItem(Fish f, int length, String owner) {
@@ -411,7 +456,6 @@ public final class FishService implements Listener, TabExecutor {
         if (f.cmd() > 0) meta.setCustomModelData(f.cmd());
         String time = new SimpleDateFormat("yyyy년 MM월 dd일 HH시 mm분 ss초").format(new Date());
         meta.lore(Text.lines(List.of(
-                "&f" + BADGE.getOrDefault(f.grade(), '') + " ",
                 "",
                 "  &f길이 : " + length + "cm",
                 "  &f주인 : " + owner,
@@ -423,6 +467,8 @@ public final class FishService implements Listener, TabExecutor {
         }
         var pdc = meta.getPersistentDataContainer();
         pdc.set(gradeKey, PersistentDataType.STRING, f.grade());
+        String rg = rpgGrade(f.grade());
+        if (rg != null) pdc.set(RPG_GRADE, PersistentDataType.STRING, rg);
         pdc.set(lengthKey, PersistentDataType.INTEGER, length);
         pdc.set(fishKey, PersistentDataType.STRING, f.name());
         it.setItemMeta(meta);
