@@ -116,15 +116,7 @@ public final class CHPlay extends JavaPlugin {
         elevators = new com.ch.play.life.ElevatorService(this);
         getServer().getPluginManager().registerEvents(elevators, this);
         joins = new com.ch.play.life.JoinService(this);
-        joins.load();
         getServer().getPluginManager().registerEvents(joins, this);
-        {
-            PluginCommand pc = getCommand("튜토리얼완료");
-            if (pc != null) {
-                pc.setExecutor(joins);
-                pc.setTabCompleter(joins);
-            }
-        }
         palStorage = new PalStorage(this);
         capture = new CaptureService(this);
         palBox = new PalBoxNet(this);
