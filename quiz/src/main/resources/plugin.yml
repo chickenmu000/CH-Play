@@ -1,0 +1,18 @@
+name: CH-Quiz
+main: com.ch.quiz.QuizPlugin
+version: '1.0.0'
+api-version: '1.21'
+description: 정해진 시간마다 퀴즈를 내고, 먼저 맞힌 사람에게 골드를 줘요
+authors: [chickenmu]
+softdepend: [Vault, CH-Play, CH-RPGcore]
+commands:
+  정답:
+    description: 퀴즈 정답 말하기
+    usage: /정답 <답>
+  퀴즈:
+    description: 퀴즈 관리
+    permission: chquiz.admin
+    usage: /퀴즈 [시작 [주제]|종료|리로드|정보]
+permissions:
+  chquiz.admin:
+    default: op

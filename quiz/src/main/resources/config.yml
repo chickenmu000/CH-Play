@@ -1,0 +1,23 @@
+# CH-Quiz 설정
+prefix: "<gradient:#fbd241:#56fddf>[Quiz]</gradient> "
+
+# 몇 분마다 퀴즈를 낼지 · 그때 낼 확률(%)
+interval-minutes: 10
+chance: 50
+# 접속한 사람이 이만큼 있어야 퀴즈를 내요
+min-players: 2
+
+# 문제 하나 시간(초) · 몇 초 뒤에 힌트(첫 글자)를 보여줄지 (0 = 힌트 없음)
+duration-seconds: 180
+hint-seconds: 90
+
+# 보상 골드 (Vault)
+reward:
+  min: 100
+  max: 500
+
+# 틀린 답 연타 막기 (초)
+answer-cooldown: 2
+
+# 쓸 주제 (비우면 전부)
+categories: []
