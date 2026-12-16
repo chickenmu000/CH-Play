@@ -1,0 +1,18 @@
+name: CH-Reboot
+main: com.ch.reboot.RebootPlugin
+version: '1.0.0'
+api-version: '1.21'
+description: 매일 정해진 시각에 안내 후 서버를 자동으로 리붓해요
+authors: [chickenmu]
+softdepend: [Skript]
+commands:
+  리붓:
+    description: 자동 리붓 관리
+    permission: chreboot.admin
+    usage: /리붓 [정보|지금 [초]|취소|시간 <시> [분]|점검 [켜기|끄기]|리로드]
+permissions:
+  chreboot.admin:
+    default: op
+  chreboot.bypass:
+    description: 점검 중에도 접속 가능
+    default: op

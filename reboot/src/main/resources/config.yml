@@ -1,0 +1,37 @@
+# CH-Reboot 설정
+prefix: "<gradient:#fbd241:#56fddf>[System]</gradient> "
+
+# 시간대 (호스팅 PC 시계와 상관없이 이 시간대로 계산해요)
+timezone: Asia/Seoul
+
+# 매일 리붓 시각
+hour: 5
+minute: 0
+
+# 리붓 몇 분 전부터 레이드 입장을 막을지
+raid-block-minutes: 20
+# 리붓 몇 초 전에 점검을 켤지 (새 접속 차단, 접속 중인 사람은 그대로)
+maintenance-seconds: 60
+# 안내를 보낼 시점 (리붓까지 남은 초)
+announce: [1800, 1200, 600, 300, 60, 30, 20, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+# 리붓 몇 초 전부터 보스바로 카운트다운을 보여줄지 (0 = 안 씀)
+bossbar-seconds: 600
+# 안내 효과음 볼륨
+sound-volume: 0.2
+
+# 몇 틱마다 한 명씩 내보낼지 (20틱 = 1초)
+kick-interval-ticks: 20
+kick-message: "<red>서버 리붓 중입니다</red><newline><gray>잠시 후 다시 접속해 주세요.</gray>"
+
+# 서버가 다시 열린 뒤 몇 초 뒤에 점검을 끌지
+reopen-delay-seconds: 10
+
+# 점검 중 접속하려는 사람에게 보이는 메시지
+maintenance-message: "<yellow>서버 점검 중입니다</yellow><newline><gray>잠시 후 다시 접속해 주세요.</gray>"
+
+# 디스코드 로그 웹후크 주소 (비우면 안 보내요)
+discord-webhook: ""
+
+# Skript 연동: {점검::상태}, {-리붓::레이드차단} 변수를 같이 맞춰 줘요
+# (점검.sk / 레이드.sk 가 그대로 동작하도록)
+skript-bridge: true
