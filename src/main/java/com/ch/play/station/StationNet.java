@@ -25,6 +25,7 @@ public final class StationNet {
     private final CHPlay plugin;
     private final Map<UUID, String> viewing = new HashMap<>();
     private final Map<UUID, String> last = new HashMap<>();
+    private final Set<UUID> opening = new HashSet<>();
 
     public StationNet(CHPlay plugin) {
         this.plugin = plugin;
@@ -52,6 +53,7 @@ public final class StationNet {
         if (!Net.modded(p)) return false;
         viewing.put(p.getUniqueId(), st.key);
         last.remove(p.getUniqueId());
+        opening.add(p.getUniqueId());
         send(p, st);
         return true;
     }
@@ -135,9 +137,10 @@ public final class StationNet {
                 craft ? "1" : ranch ? "2" : "0", String.valueOf(t.slots), String.valueOf(sec),
                 workers.toString(), store.toString(), info.toString(), recipe, ings, inputs.toString(),
                 c(t.block.getKey().toString()));
-        if (msg.equals(last.get(p.getUniqueId()))) return;
+        boolean open = opening.remove(p.getUniqueId());
+        if (!open && msg.equals(last.get(p.getUniqueId()))) return;
         last.put(p.getUniqueId(), msg);
-        Net.send(p, msg);
+        Net.send(p, msg + "|" + (open ? "1" : "0"));
     }
 
     // ------------------------------------------------------------------ 클라 → 서버
