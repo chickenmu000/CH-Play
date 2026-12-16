@@ -28,11 +28,26 @@ public final class PalType {
     public final java.util.List<RanchDrop> ranch = new java.util.ArrayList<>();
 
     /** 목장 생산품: item(개수 = 최소) · 최대 · 확률% */
-    public record RanchDrop(ItemStack item, int max, double chance) {}
+    public record RanchDrop(ItemStack item, int max, double chance, String ref) {
+        public RanchDrop(ItemStack item, int max, double chance) {
+            this(item, max, chance, null);
+        }
+
+        public int min() { return item.getAmount(); }
+    }
+
+    public static String refName(String ref) {
+        return switch (ref) {
+            case "tough_leather" -> "질긴 가죽";
+            case "fiber" -> "섬유";
+            case "sphere" -> "펠 스피어";
+            default -> ref;
+        };
+    }
 
     public String ranchText() {
         java.util.StringJoiner j = new java.util.StringJoiner(", ");
-        for (RanchDrop d : ranch) j.add(com.ch.play.tech.TechRegistry.itemName(d.item()));
+        for (RanchDrop d : ranch) j.add(d.ref() != null ? refName(d.ref()) : com.ch.play.tech.TechRegistry.itemName(d.item()));
         return j.toString();
     }
     public int grade = 0;

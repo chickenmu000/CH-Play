@@ -338,8 +338,9 @@ public final class StationService {
                 if (pt == null) continue;
                 for (PalType.RanchDrop d : pt.ranch) {
                     if (r.nextDouble() * 100 >= d.chance()) continue;
-                    ItemStack it = d.item().clone();
-                    it.setAmount(d.item().getAmount() + (d.max() > d.item().getAmount() ? r.nextInt(d.max() - d.item().getAmount() + 1) : 0));
+                    ItemStack it = plugin.pals().ranchItem(d);
+                    if (it == null) continue;
+                    it.setAmount(Math.min(it.getMaxStackSize(), d.min() + (d.max() > d.min() ? r.nextInt(d.max() - d.min() + 1) : 0)));
                     add(st.storage, it);
                     if (st.luck > 0 && r.nextDouble() < st.luck) add(st.storage, it.clone());
                 }

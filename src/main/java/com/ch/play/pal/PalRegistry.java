@@ -111,8 +111,27 @@ public final class PalRegistry {
 
     // ------------------------------------------------------------------ 저장
 
+    private boolean ranchV2;
+
+    /** 목장 생산품 아이템 (ch: 참조면 CH 재료 · 스피어) */
+    public ItemStack ranchItem(PalType.RanchDrop d) {
+        if (d.ref() == null) return d.item().clone();
+        return switch (d.ref()) {
+            case "tough_leather" -> com.ch.play.station.Materials.toughLeather(1);
+            case "fiber" -> com.ch.play.station.Materials.fiber(1);
+            case "sphere" -> {
+                Sphere best = null;
+                for (Sphere s : spheres.values()) if (best == null || s.tier < best.tier || (s.tier == best.tier && s.power < best.power)) best = s;
+                yield best == null ? null : sphereItem(best, 1);
+            }
+            default -> null;
+        };
+    }
+
     public void load() {
         types.clear();
+        File v2 = new File(plugin.getDataFolder(), ".ranch-v2");
+        ranchV2 = v2.exists();
         YamlConfiguration y = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "pals.yml"));
         for (String id : y.getKeys(false)) {
             ConfigurationSection s = y.getConfigurationSection(id);
@@ -136,8 +155,15 @@ public final class PalRegistry {
                     if (w != null) t.works.put(w, Math.max(1, Math.min(10, ws.getInt(k))));
                 }
             }
-            if (s.contains("ranch")) {
-                for (String r : s.getStringList("ranch")) {
+            if (s.contains("ranch") && ranchV2) {
+                for (String r0 : s.getStringList("ranch")) {
+                    String ref = null;
+                    String r = r0;
+                    if (r.startsWith("ch:")) {
+                        String[] q = r.split(":", 3);
+                        ref = q[1].trim();
+                        r = "LEATHER" + (q.length > 2 ? ":" + q[2] : "");
+                    }
                     String[] a = r.split(":");
                     Material m = Material.matchMaterial(a[0].trim());
                     if (m == null) continue;
@@ -151,7 +177,7 @@ public final class PalRegistry {
                     }
                     double ch = 100;
                     try { if (a.length > 2) ch = Double.parseDouble(a[2].trim()); } catch (NumberFormatException ignored) { }
-                    t.ranch.add(new PalType.RanchDrop(new ItemStack(m, Math.max(1, min)), Math.max(min, max), ch));
+                    t.ranch.add(new PalType.RanchDrop(new ItemStack(m, Math.max(1, min)), Math.max(min, max), ch, ref));
                 }
                 ConfigurationSection rc = s.getConfigurationSection("ranch-custom");
                 if (rc != null) for (String k : rc.getKeys(false)) {
@@ -163,6 +189,15 @@ public final class PalRegistry {
                 RanchDefaults.apply(t);
             }
             types.put(id, t);
+        }
+        if (!ranchV2) {
+            ranchV2 = true;
+            saveTypes();
+            try {
+                v2.getParentFile().mkdirs();
+                v2.createNewFile();
+            } catch (IOException ignored) {
+            }
         }
         spheres.clear();
         YamlConfiguration sy = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "spheres.yml"));
@@ -249,7 +284,8 @@ public final class PalRegistry {
             for (PalType.RanchDrop d : t.ranch) {
                 ItemStack it = d.item();
                 boolean plain = !it.hasItemMeta() || it.isSimilar(new ItemStack(it.getType()));
-                if (plain) rl.add(it.getType().name() + ":" + it.getAmount() + "-" + d.max() + ":" + d.chance());
+                if (d.ref() != null) rl.add("ch:" + d.ref() + ":" + it.getAmount() + "-" + d.max() + ":" + d.chance());
+                else if (plain) rl.add(it.getType().name() + ":" + it.getAmount() + "-" + d.max() + ":" + d.chance());
                 else {
                     s.set("ranch-custom." + ci + ".item", it);
                     s.set("ranch-custom." + ci + ".max", d.max());
