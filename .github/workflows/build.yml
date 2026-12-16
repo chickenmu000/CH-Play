@@ -25,6 +25,8 @@ jobs:
 
       - name: 빌드
         run: mvn -B -q package
+      - name: CH-ArtMap 빌드
+        run: mvn -B -q -f artmap/pom.xml package
       - uses: actions/upload-artifact@v4
         with:
           name: CH-Play
@@ -36,4 +38,6 @@ jobs:
           name: 최신 빌드
           body: main 에 올라올 때마다 자동으로 갱신돼요. CH-Play.jar = 서버 plugins 폴더 (거주구역 · 펠 · 생활 콘텐츠).
           make_latest: true
-          files: target/CH-Play.jar
+          files: |
+            target/CH-Play.jar
+            artmap/target/CH-ArtMap.jar

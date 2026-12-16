@@ -1,0 +1,20 @@
+name: CH-ArtMap
+main: com.ch.artmap.ArtMapPlugin
+version: '${project.version}'
+api-version: '1.21'
+description: 이젤에 앉아 지도에 그림을 그려요 (ArtMap 을 Paper 1.21.11 용으로 새로 만든 버전)
+authors: [chickenmu, "원작 ArtMap: Fupery"]
+commands:
+  그림:
+    description: 그림 (저장 · 목록 · 갤러리)
+    aliases: [art, artmap]
+    usage: /그림 [저장 <제목>|지우기|목록 [닉]|삭제 <제목>|도움말]
+  그림관리:
+    description: 그림 관리 (관리자)
+    permission: artmap.admin
+    usage: /그림관리 [지급 <닉> <이젤|캔버스> [개수]|삭제 <제목>|리로드]
+permissions:
+  artmap.admin:
+    default: op
+  artmap.paint:
+    default: true

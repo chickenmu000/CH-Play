@@ -1,0 +1,21 @@
+# CH-ArtMap 설정
+prefix: "&6[그림] &f"
+
+# 한 그림의 칸 수 (16 / 32 / 64 / 128). 32 = 32x32 칸
+resolution: 32
+
+# 그림판에 쓸 수 있는 가장 먼 거리 (블록)
+easel-range: 2.5
+
+# 한 사람이 저장할 수 있는 그림 수 (0 = 무제한)
+max-artworks: 0
+
+# 사본 만들 때 빈 지도가 필요한지
+copy-needs-map: true
+
+# 이젤 · 캔버스 아이템 모양 (ItemsAdder 등 item_model, 비우면 기본)
+easel-item-model: ""
+canvas-item-model: ""
+
+# 조합법 사용
+recipes: true
