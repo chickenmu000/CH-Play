@@ -36,7 +36,6 @@ import org.bukkit.util.Vector;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.PrintWriter;
-import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -84,17 +83,6 @@ public final class RandomBoxPlugin extends JavaPlugin implements Listener {
             if (n > 0) fileLog("남아있던 아머스탠드 " + n + "개 제거");
         }, 100L);
 
-        // 처음 켤 때 Skript 랜덤박스 데이터 자동 가져오기
-        if (boxes.isEmpty() && !getConfig().getBoolean("_imported", false)) {
-            Bukkit.getScheduler().runTaskLater(this, () -> {
-                int n = importSkript();
-                if (n >= 0) {
-                    getConfig().set("_imported", true);
-                    saveConfig();
-                    if (n > 0) getLogger().info("Skript 랜덤박스 " + n + "개를 가져왔어요.");
-                }
-            }, 200L);
-        }
     }
 
     @Override
@@ -193,20 +181,13 @@ public final class RandomBoxPlugin extends JavaPlugin implements Listener {
         b.item = it;
     }
 
-    /** 손에 든 아이템이 어떤 박스인지 (예전 Skript 박스는 종류 + 이름으로 확인) */
+    /** 손에 든 아이템이 어떤 박스인지 */
     private Box boxOf(ItemStack hand) {
         if (hand == null || hand.getType().isAir()) return null;
         ItemMeta m = hand.getItemMeta();
         if (m == null) return null;
         String tag = m.getPersistentDataContainer().get(boxKey, PersistentDataType.STRING);
-        if (tag != null) return boxes.get(tag);
-        if (!m.hasDisplayName()) return null;
-        for (Box b : boxes.values()) {
-            if (b.item == null || b.item.getType() != hand.getType()) continue;
-            ItemMeta bm = b.item.getItemMeta();
-            if (bm != null && bm.hasDisplayName() && Objects.equals(bm.displayName(), m.displayName())) return b;
-        }
-        return null;
+        return tag == null ? null : boxes.get(tag);
     }
 
     private void give(Player p, ItemStack it) {
@@ -740,82 +721,6 @@ public final class RandomBoxPlugin extends JavaPlugin implements Listener {
     }
 
     // ======================================================================
-    // Skript 데이터 가져오기
-    // ======================================================================
-
-    /** @return 가져온 박스 수, Skript 가 없으면 -1 */
-    @SuppressWarnings("unchecked")
-    private int importSkript() {
-        Plugin sk = Bukkit.getPluginManager().getPlugin("Skript");
-        if (sk == null || !sk.isEnabled()) return -1;
-        Method get;
-        try {
-            Class<?> c = sk.getClass().getClassLoader().loadClass("ch.njol.skript.variables.Variables");
-            get = c.getMethod("getVariable", String.class, org.bukkit.event.Event.class, boolean.class);
-        } catch (Throwable t) {
-            getLogger().warning("Skript 변수에 접근할 수 없어요: " + t);
-            return -1;
-        }
-        java.util.function.Function<String, Object> var = name -> {
-            try { return get.invoke(null, name, null, false); } catch (Throwable t) { return null; }
-        };
-        Object list = var.apply("rb::boxes::*");
-        if (!(list instanceof Map<?, ?> boxMap)) return 0;
-        int count = 0;
-        for (Object key : boxMap.keySet()) {
-            if (key == null) continue;
-            String name = key.toString();
-            if (boxes.containsKey(name) || name.contains(".")) continue;
-            Box b = new Box(name, defaultAnim());
-            b.item = toItem(var.apply("rb::" + name + "::item"));
-            Object next = var.apply("rb::" + name + "::next");
-            if (next instanceof Number n) b.next = n.intValue();
-            Object rl = var.apply("rb::" + name + "::ritem::*");
-            if (rl instanceof Map<?, ?> rm) {
-                for (Map.Entry<?, ?> e : rm.entrySet()) {
-                    if (e.getKey() == null) continue;
-                    ItemStack it = toItem(e.getValue());
-                    Object ch = var.apply("rb::" + name + "::rchance::" + e.getKey());
-                    if (it == null || !(ch instanceof Number cn)) continue;
-                    try {
-                        int id = (int) Double.parseDouble(e.getKey().toString());
-                        b.rewards.put(id, new Box.Reward(it, cn.doubleValue()));
-                        if (id >= b.next) b.next = id + 1;
-                    } catch (NumberFormatException ignored) {}
-                }
-            }
-            prepareBoxItem(b);
-            boxes.put(name, b);
-            count++;
-        }
-        // 접속 종료로 못 받은 보상
-        Object pl = var.apply("rb::pending::*");
-        if (pl instanceof Map<?, ?> pm) {
-            for (Object k : pm.keySet()) {
-                if (k == null) continue;
-                Object items = var.apply("rb::pending::" + k + "::*");
-                if (!(items instanceof Map<?, ?> im)) continue;
-                try {
-                    UUID id = UUID.fromString(k.toString());
-                    for (Object v : im.values()) { ItemStack it = toItem(v); if (it != null) addPending(id, it); }
-                } catch (IllegalArgumentException ignored) {}
-            }
-        }
-        saveBoxes();
-        return count;
-    }
-
-    private static ItemStack toItem(Object o) {
-        if (o instanceof ItemStack s) return s.clone();
-        if (o == null) return null;
-        try { // Skript ItemType
-            Object r = o.getClass().getMethod("getRandom").invoke(o);
-            if (r instanceof ItemStack s) return s;
-        } catch (Throwable ignored) {}
-        return null;
-    }
-
-    // ======================================================================
     // commands
     // ======================================================================
 
@@ -850,11 +755,6 @@ public final class RandomBoxPlugin extends JavaPlugin implements Listener {
                             .append(t(" &7x" + r.item().getAmount() + " &8- &e" + pct(r.chance()) + "&7%")));
                 }
                 s.sendMessage(t("&7확률 합계 : &e" + pct(sum) + "&7% &8(100% 가 아니어도 비율로 계산됩니다)"));
-                return true;
-            }
-            case "가져오기" -> {
-                int n = importSkript();
-                s.sendMessage(msg(n < 0 ? "&cSkript 가 켜져 있지 않아요." : "&aSkript 랜덤박스 " + n + "개를 가져왔어요. (이미 있는 이름은 건너뜀)"));
                 return true;
             }
             case "리로드" -> {
@@ -892,7 +792,7 @@ public final class RandomBoxPlugin extends JavaPlugin implements Listener {
                 b.item = p.getInventory().getItemInMainHand().clone();
                 prepareBoxItem(b);
                 saveBoxes();
-                s.sendMessage(msg("&a박스 아이템 설정 완료 &7(예전에 나눠준 박스도 이름이 같으면 그대로 열려요)"));
+                s.sendMessage(msg("&a박스 아이템 설정 완료"));
             }
             case "추가" -> {
                 if (a.length < 3) { s.sendMessage(msg("&c/랜덤박스 추가 [박스] [확률]")); break; }
@@ -1003,7 +903,6 @@ public final class RandomBoxPlugin extends JavaPlugin implements Listener {
                 "&e/랜덤박스 연출 이름 [승천|룰렛|슬롯|소용돌이|즉시] &7- 오픈 연출",
                 "&e/랜덤박스 중복 이름 [끔|개인|서버] &7- 한 번 나온 보상 다시 안 나오게",
                 "&e/랜덤박스 초기화 이름 [플레이어] &7- 중복 방지 기록 지우기",
-                "&e/랜덤박스 가져오기 &7- 예전 Skript 랜덤박스 데이터 가져오기",
                 "&e/랜덤박스청소 &7- 남은 연출 아머스탠드 제거"))
             s.sendMessage(t(l));
     }
@@ -1012,8 +911,8 @@ public final class RandomBoxPlugin extends JavaPlugin implements Listener {
     public List<String> onTabComplete(CommandSender s, Command cmd, String alias, String[] a) {
         if (!cmd.getName().equals("랜덤박스")) return List.of();
         List<String> opts = switch (a.length) {
-            case 1 -> List.of("생성", "설정", "추가", "삭제", "받기", "선택", "목록", "보기", "연출", "중복", "초기화", "가져오기", "리로드");
-            case 2 -> a[0].equals("생성") || a[0].equals("가져오기") ? List.of() : new ArrayList<>(boxes.keySet());
+            case 1 -> List.of("생성", "설정", "추가", "삭제", "받기", "선택", "목록", "보기", "연출", "중복", "초기화", "리로드");
+            case 2 -> a[0].equals("생성") ? List.of() : new ArrayList<>(boxes.keySet());
             case 3 -> switch (a[0]) {
                 case "연출" -> ANIMS;
                 case "중복" -> List.of("끔", "개인", "서버");

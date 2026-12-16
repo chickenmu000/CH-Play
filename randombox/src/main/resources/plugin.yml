@@ -1,10 +1,10 @@
 name: CH-RandomBox
 main: com.ch.randombox.RandomBoxPlugin
-version: '1.0.0'
+version: '1.0.1'
 api-version: '1.21'
 description: 랜덤박스 (연출 선택 · 중복 방지 · 페이지 목록)
 authors: [chickenmu]
-softdepend: [Skript, CH-RPGcore]
+softdepend: [CH-RPGcore]
 commands:
   랜덤박스:
     description: 랜덤박스 관리
