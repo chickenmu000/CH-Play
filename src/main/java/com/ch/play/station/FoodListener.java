@@ -54,6 +54,51 @@ public final class FoodListener implements Listener {
         plugin.msg(e.getPlayer(), "&a음식통을 설치했어요. &7우클릭해서 음식을 넣으면 배고픈 펠이 먹어요.");
     }
 
+    private boolean canBreak(Player p, FoodBox box) {
+        Plot plot = plugin.plots().at(box.world, box.x, box.z);
+        return p.hasPermission("chplay.admin.bypass") || (plot != null && plot.can(p.getUniqueId(), com.ch.play.land.Perm.BUILD));
+    }
+
+    private void dismantle(Player p, FoodBox box) {
+        if (!canBreak(p, box)) {
+            p.sendActionBar(Text.c("&c음식통을 회수할 권한이 없어요."));
+            return;
+        }
+        food().remove(box, true);
+        plugin.msg(p, "&7음식통을 회수했어요.");
+    }
+
+    private void open(Player p, FoodBox box) {
+        Plot plot = plugin.plots().at(box.world, box.x, box.z);
+        if (!p.hasPermission("chplay.admin.bypass") && (plot == null || !plot.can(p.getUniqueId(), com.ch.play.land.Perm.FOODBOX))) {
+            p.sendActionBar(Text.c("&c음식통을 쓸 권한이 없어요."));
+            return;
+        }
+        p.openInventory(box.getInventory());
+    }
+
+    /** ItemsAdder 가구 우클릭 · 부수기. 음식통 가구면 true */
+    public boolean furniture(Player p, org.bukkit.entity.Entity ent, boolean breaking) {
+        FoodBox box = food().boxOf(ent);
+        if (box == null) return false;
+        if (breaking) {
+            if (p.isSneaking()) dismantle(p, box);
+            else p.sendActionBar(Text.c("&7웅크리고 좌클릭하면 음식통을 회수해요."));
+        } else open(p, box);
+        return true;
+    }
+
+    /** 가구 음식통 (방벽): 웅크리고 좌클릭 = 회수 */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onLeftClick(PlayerInteractEvent e) {
+        if (e.getAction() != org.bukkit.event.block.Action.LEFT_CLICK_BLOCK || e.getClickedBlock() == null) return;
+        FoodBox box = food().at(e.getClickedBlock());
+        if (box == null || e.getClickedBlock().getType() != org.bukkit.Material.BARRIER) return;
+        e.setCancelled(true);
+        if (e.getPlayer().isSneaking()) dismantle(e.getPlayer(), box);
+        else e.getPlayer().sendActionBar(Text.c("&7웅크리고 좌클릭하면 음식통을 회수해요."));
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent e) {
         if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null) return;

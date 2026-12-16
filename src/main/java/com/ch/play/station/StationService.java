@@ -8,6 +8,7 @@ import com.ch.play.pal.OwnedPal;
 import com.ch.play.pal.PalType;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -110,6 +111,7 @@ public final class StationService {
     public void remove(Station st, boolean drop) {
         despawn(st);
         removeModel(st);
+        purgeModel(st);
         for (Station.Worker w : new ArrayList<>(st.workers)) release(w, st.hunger(w.pal()));
         st.workers.clear();
         st.hunger.clear();
@@ -402,8 +404,17 @@ public final class StationService {
             }
             if (st.active) show(st, t, w);
             else despawn(st);
-            if (loaded && t != null && t.hasModel()) showModel(st, t, w);
-            else removeModel(st);
+            if (loaded && t != null && t.hasModel()) {
+                Block bb = w.getBlockAt(st.x, st.y, st.z);
+                if (bb.getType() == t.block && t.block != Material.BARRIER) bb.setType(Material.BARRIER);
+                showModel(st, t, w);
+            } else {
+                if (loaded && t != null && !t.hasModel()) {
+                    Block bb = w.getBlockAt(st.x, st.y, st.z);
+                    if (bb.getType() == Material.BARRIER) bb.setType(t.block);
+                }
+                removeModel(st);
+            }
         }
         for (Station st : dead) {
             plugin.getLogger().info("땅이 없어져서 작업장을 치웠어요: " + st.key);
@@ -544,8 +555,24 @@ public final class StationService {
     /** 작업장 모양 모델 (청크가 불러와져 있는 동안) */
     private void showModel(Station st, StationType t, World w) {
         if (st.model != null && st.model.isValid()) return;
-        if (!Mythic.available()) return;
         Location at = new Location(w, st.x + 0.5, st.y, st.z + 0.5);
+        if (com.ch.play.IA.isIa(t.model)) {
+            // ItemsAdder 가구: 남아 있던 게 있으면 그걸 써요
+            if (!com.ch.play.IA.available()) return;
+            if (!w.getChunkAt(st.x >> 4, st.z >> 4).isEntitiesLoaded()) return;
+            for (Entity e : w.getNearbyEntities(at, 1, 1.5, 1)) {
+                if (st.key.equals(e.getPersistentDataContainer().get(modelKey, PersistentDataType.STRING))) {
+                    st.model = e;
+                    return;
+                }
+            }
+            Entity f = com.ch.play.IA.spawn(com.ch.play.IA.id(t.model), at);
+            if (f == null) return;
+            f.getPersistentDataContainer().set(modelKey, PersistentDataType.STRING, st.key);
+            st.model = f;
+            return;
+        }
+        if (!Mythic.available()) return;
         Entity m = Mythic.spawn(t.model, at);
         if (m == null) return;
         m.setPersistent(false);
@@ -563,8 +590,23 @@ public final class StationService {
     }
 
     private void removeModel(Station st) {
-        if (st.model != null && st.model.isValid()) st.model.remove();
+        if (st.model != null && st.model.isValid()) {
+            if (com.ch.play.IA.available()) com.ch.play.IA.remove(st.model);
+            else st.model.remove();
+        }
         st.model = null;
+    }
+
+    /** 작업장 자리에 남은 모양 (ItemsAdder 가구 등) 모두 치우기 */
+    private void purgeModel(Station st) {
+        World w = st.bukkitWorld();
+        if (w == null || !w.isChunkLoaded(st.x >> 4, st.z >> 4)) return;
+        for (Entity e : w.getNearbyEntities(new Location(w, st.x + 0.5, st.y, st.z + 0.5), 1, 1.5, 1)) {
+            if (st.key.equals(e.getPersistentDataContainer().get(modelKey, PersistentDataType.STRING))) {
+                if (com.ch.play.IA.available()) com.ch.play.IA.remove(e);
+                else e.remove();
+            }
+        }
     }
 
     private void despawn(Station st) {

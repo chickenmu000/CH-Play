@@ -64,6 +64,8 @@ public final class FoodService {
     public double otherFood = 10;
     public Material block = Material.BARREL;
     public int perPlot = 4;
+    /** 모양: ItemsAdder 가구 (ia:네임스페이스:아이디). 비어 있으면 블록 */
+    public String model = "";
     private boolean dirty;
 
     public FoodService(CHPlay plugin) {
@@ -94,6 +96,7 @@ public final class FoodService {
         ItemMeta meta = it.getItemMeta();
         meta.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 1);
         it.setItemMeta(meta);
+        if (com.ch.play.IA.isIa(model)) com.ch.play.IA.skin(it, com.ch.play.IA.id(model));
         it.setAmount(Math.max(1, Math.min(it.getMaxStackSize(), amount)));
         return it;
     }
@@ -113,12 +116,50 @@ public final class FoodService {
     public FoodBox place(Block b, Player p) {
         FoodBox box = new FoodBox(b.getWorld().getName(), b.getX(), b.getY(), b.getZ(), p.getUniqueId());
         boxes.put(box.key, box);
+        if (com.ch.play.IA.isIa(model) && com.ch.play.IA.available()) {
+            b.setType(Material.BARRIER);
+            org.bukkit.entity.Entity f = com.ch.play.IA.spawn(com.ch.play.IA.id(model), b.getLocation().add(0.5, 0, 0.5));
+            if (f != null) f.getPersistentDataContainer().set(modelKey(), PersistentDataType.STRING, box.key);
+        }
         save();
         return box;
     }
 
+    private NamespacedKey modelKey;
+
+    private NamespacedKey modelKey() {
+        if (modelKey == null) modelKey = new NamespacedKey(plugin, "foodbox_model");
+        return modelKey;
+    }
+
+    /** 음식통 가구면 그 음식통 */
+    public FoodBox boxOf(org.bukkit.entity.Entity e) {
+        if (e == null) return null;
+        String k = e.getPersistentDataContainer().get(modelKey(), PersistentDataType.STRING);
+        return k == null ? null : boxes.get(k);
+    }
+
+    public boolean hasModel(FoodBox box) {
+        var c = box.center();
+        return c != null && c.getBlock().getType() == Material.BARRIER;
+    }
+
+    /** 음식통 자리의 가구 치우기 */
+    private void purge(FoodBox box) {
+        var c = box.center();
+        if (c == null || !c.getWorld().isChunkLoaded(box.x >> 4, box.z >> 4)) return;
+        for (org.bukkit.entity.Entity e : c.getWorld().getNearbyEntities(c, 1, 1.5, 1)) {
+            if (box.key.equals(e.getPersistentDataContainer().get(modelKey(), PersistentDataType.STRING))) {
+                if (com.ch.play.IA.available()) com.ch.play.IA.remove(e);
+                else e.remove();
+            }
+        }
+        if (c.getBlock().getType() == Material.BARRIER) c.getBlock().setType(Material.AIR);
+    }
+
     public void remove(FoodBox box, boolean drop) {
         boxes.remove(box.key);
+        purge(box);
         for (var v : new ArrayList<>(box.getInventory().getViewers())) v.closeInventory();
         var c = box.center();
         if (drop && c != null) {
@@ -173,6 +214,7 @@ public final class FoodService {
         Material m = Material.matchMaterial(y.getString("box.block", "BARREL"));
         block = m != null && m.isBlock() ? m : Material.BARREL;
         perPlot = y.getInt("box.per-plot", 4);
+        model = y.getString("box.model", "");
         values.clear();
         ConfigurationSection fs = y.getConfigurationSection("food");
         if (fs != null) for (String k : fs.getKeys(false)) {
@@ -235,6 +277,7 @@ public final class FoodService {
         y.set("hunger.eat-below", eatBelow);
         y.set("box.block", block.name());
         y.set("box.per-plot", perPlot);
+        y.set("box.model", model);
         for (Map.Entry<Material, Double> e : values.entrySet()) y.set("food." + e.getKey().name(), e.getValue());
         for (int i = 0; i < custom.size(); i++) {
             y.set("custom." + i + ".item", custom.get(i).item);

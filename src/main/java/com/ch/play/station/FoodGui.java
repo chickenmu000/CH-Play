@@ -138,6 +138,29 @@ public final class FoodGui implements InventoryHolder, StationMenu {
                 food().put(proto, d);
             }, () -> open(p));
         });
+        set(52, Text.item(Material.ARMOR_STAND, "&e음식통 모양 " + (com.ch.play.IA.isIa(food().model) ? "&f" + food().model : "&8블록"), List.of(
+                "&bItemsAdder 가구 &7(ia:네임스페이스:아이디)를 넣으면",
+                "&7음식통이 그 가구 모양이 되고, 아이템 아이콘도 바뀌어요.",
+                "&8(자리에는 보이지 않는 방벽이 놓여요)",
+                "&7가구 음식통: 우클릭 열기, 웅크리고 좌클릭 회수",
+                "&7새로 설치하는 음식통부터 적용돼요.",
+                "", "&e클릭: 입력 (- = 블록으로)")), (p, c) ->
+                plugin.chat().ask(p, "&fItemsAdder 가구 아이디를 입력하세요. &7(예: ia:chicken:food_box, - = 블록)", text -> {
+                    String m = text.trim();
+                    if (m.equals("-")) {
+                        food().model = "";
+                        food().saveSettings();
+                        return;
+                    }
+                    if (!m.startsWith("ia:")) m = "ia:" + m;
+                    if (com.ch.play.IA.available() && !com.ch.play.IA.exists(com.ch.play.IA.id(m))) {
+                        plugin.msg(p, "&cItemsAdder 에 그런 아이템이 없어요: " + com.ch.play.IA.id(m));
+                        return;
+                    }
+                    food().model = m;
+                    food().saveSettings();
+                    plugin.msg(p, "&a음식통 모양을 ItemsAdder 가구로 했어요.");
+                }, () -> open(p)));
         inventory.setItem(53, Text.item(Material.BOOK, "&7안내", List.of(
                 "&7펠 배고픔: 100 = 배부름, 0 = 배고파서 쉬어요",
                 "&7일하면 줄고, &f" + Text.money(food().eatBelow) + "&7 아래가 되면",

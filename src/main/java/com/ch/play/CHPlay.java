@@ -124,10 +124,15 @@ public final class CHPlay extends JavaPlugin {
         recipes.load();
         food = new FoodService(this);
         food.load();
-        getServer().getPluginManager().registerEvents(new FoodListener(this), this);
+        FoodListener foodListener = new FoodListener(this);
+        getServer().getPluginManager().registerEvents(foodListener, this);
         stations = new StationService(this);
         stations.load();
-        getServer().getPluginManager().registerEvents(new StationListener(this), this);
+        StationListener stationListener = new StationListener(this);
+        getServer().getPluginManager().registerEvents(stationListener, this);
+        // ItemsAdder 가구 (작업장 · 음식통). ItemsAdder 가 늦게 켜져도 되게 다음 틱에
+        getServer().getScheduler().runTask(this, () -> IA.listen(this, (p, ent, br) ->
+                stationListener.furniture(p, ent, br) || foodListener.furniture(p, ent, br)));
         PluginCommand sc = getCommand("작업장관리");
         if (sc != null) {
             StationCommands scmd = new StationCommands(this);

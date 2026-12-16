@@ -78,6 +78,24 @@ public final class StationListener implements Listener {
         plugin.msg(p, "&7작업장을 회수했어요. 배치된 펠은 펠 보관함으로 돌아갔어요.");
     }
 
+    /** ItemsAdder 가구 우클릭 · 부수기. 작업장 가구면 true (그 이벤트는 취소) */
+    public boolean furniture(Player p, org.bukkit.entity.Entity ent, boolean breaking) {
+        Station st = svc().modelStation(ent);
+        if (st == null) return false;
+        if (breaking) {
+            if (p.isSneaking()) dismantle(p, st);
+            else p.sendActionBar(Text.c("&7웅크리고 좌클릭하면 작업장을 회수해요."));
+            return true;
+        }
+        Block b = p.getWorld().getBlockAt(st.x, st.y, st.z);
+        if (!member(p, b)) {
+            p.sendActionBar(Text.c("&c작업장을 쓸 권한이 없어요."));
+            return true;
+        }
+        new StationGui(plugin, st, p, StationGui.Page.MAIN).open(p);
+        return true;
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onLeftClick(PlayerInteractEvent e) {
         if (e.getAction() != org.bukkit.event.block.Action.LEFT_CLICK_BLOCK || e.getClickedBlock() == null) return;

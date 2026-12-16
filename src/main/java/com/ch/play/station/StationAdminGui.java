@@ -205,15 +205,27 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
                 ask(p, "&f생산 시간(초)을 입력하세요.", text -> t.seconds = Math.max(1, Integer.parseInt(text.replace("초", "").trim()))));
 
         set(20, Text.item(Material.ARMOR_STAND, "&e모양 (모델) " + (t.hasModel() ? "&f" + t.model : "&8없음"), List.of(
-                "&7MythicMobs 몹 이름 (ModelEngine 모델)을 넣으면",
-                "&7나무 블록 대신 그 모델이 보여요.",
+                "&7MythicMobs 몹 이름 (ModelEngine 모델)이나",
+                "&bItemsAdder 가구 &7(ia:네임스페이스:아이디)를 넣으면",
+                "&7블록 대신 그 모양이 보여요.",
+                "&7ItemsAdder 가구면 작업장 아이템 아이콘도 그 모양이 돼요.",
                 "&8(자리에는 보이지 않는 방벽이 놓여요)",
                 "&7모델 작업장: 우클릭 열기, 웅크리고 좌클릭 회수",
                 "", "&e클릭: 입력 (- = 없애기)")), (p, c) ->
-                ask(p, "&fMythicMobs 몹 이름을 입력하세요. &7(- = 없애기)", text -> {
+                ask(p, "&fMythicMobs 몹 이름 또는 &bia:네임스페이스:아이디 &f를 입력하세요. &7(- = 없애기)", text -> {
                     String m = text.trim();
                     if (m.equals("-")) {
                         t.model = "";
+                        return;
+                    }
+                    if (com.ch.play.IA.isIa(m) || (m.contains(":") && !m.startsWith("ia:"))) {
+                        if (!m.startsWith("ia:")) m = "ia:" + m;
+                        if (com.ch.play.IA.available() && !com.ch.play.IA.exists(com.ch.play.IA.id(m))) {
+                            plugin.msg(p, "&cItemsAdder 에 그런 아이템이 없어요: " + com.ch.play.IA.id(m));
+                            return;
+                        }
+                        t.model = m;
+                        plugin.msg(p, "&a모양을 ItemsAdder 가구로 했어요. &7이미 설치된 작업장도 바뀌어요. 아이템은 새로 받은 것부터 아이콘이 바뀌어요.");
                         return;
                     }
                     if (com.ch.play.Mythic.available() && !com.ch.play.Mythic.exists(m)) {

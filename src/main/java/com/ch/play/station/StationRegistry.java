@@ -44,6 +44,7 @@ public final class StationRegistry {
         ItemMeta meta = it.getItemMeta();
         meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, t.id);
         it.setItemMeta(meta);
+        if (com.ch.play.IA.isIa(t.model)) com.ch.play.IA.skin(it, com.ch.play.IA.id(t.model));
         it.setAmount(Math.max(1, Math.min(it.getMaxStackSize(), amount)));
         return it;
     }
