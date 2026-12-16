@@ -215,6 +215,7 @@ public final class TechRegistry {
         cook1 = y.getBoolean("_cook-v1", false);
         couple1 = y.getBoolean("_couple-v1", false);
         bed1 = y.getBoolean("_bed-v1", false);
+        ranch1 = y.getBoolean("_ranch-v1", false);
         matAdded = y.getBoolean("_mat-v1", false);
         if (!matAdded) {
             if (entries.values().stream().noneMatch(x -> x.ref.equals("recipe:강철"))) def("recipe:강철", 1, 1);
@@ -253,6 +254,7 @@ public final class TechRegistry {
         if (cook1) y.set("_cook-v1", true);
         if (couple1) y.set("_couple-v1", true);
         if (bed1) y.set("_bed-v1", true);
+        if (ranch1) y.set("_ranch-v1", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -395,7 +397,7 @@ public final class TechRegistry {
 
     /** 다른 기능(낚시 · 너클 · 레시피)이 다 켜진 뒤에 부르는 정리 */
     public void postLoad() {
-        if (benchAdded && bench2 && bench3 && cook1 && couple1 && bed1) return;
+        if (benchAdded && bench2 && bench3 && cook1 && couple1 && bed1 && ranch1) return;
         benchV1();
         benchV2();
         benchV3();
@@ -418,6 +420,25 @@ public final class TechRegistry {
                 plugin.recipes().save();
             }
         }
+        if (!ranch1) {
+            ranch1 = true;
+            boolean ch = false;
+            Object[][] rs = {
+                    {"station:목장_하급", 3, 1, new Object[]{Material.OAK_FENCE, 16, Material.HAY_BLOCK, 4}},
+                    {"station:목장_중급", 12, 2, new Object[]{Material.SPRUCE_FENCE, 24, Material.HAY_BLOCK, 8, Material.IRON_INGOT, 8}},
+                    {"station:목장_상급", 22, 3, new Object[]{Material.DARK_OAK_FENCE, 32, Material.HAY_BLOCK, 16, Material.GOLD_INGOT, 8, Material.DIAMOND, 2}}};
+            for (Object[] r : rs) {
+                String ref = (String) r[0];
+                if (plugin.stationTypes().type(ref.substring(8)) == null) continue;
+                TechEntry e = entries.values().stream().filter(x -> x.ref.equals(ref)).findFirst().orElse(null);
+                if (e == null) {
+                    def(ref, (Integer) r[1], (Integer) r[2], (Object[]) r[3]);
+                    e = entries.values().stream().filter(x -> x.ref.equals(ref)).findFirst().orElse(null);
+                }
+                if (e != null) ch |= ensureBench(e);
+            }
+            if (ch) plugin.recipes().save();
+        }
         if (!couple1) {
             couple1 = true;
             if (entries.values().stream().noneMatch(x -> x.ref.equals("couple_ring")))
@@ -430,6 +451,7 @@ public final class TechRegistry {
 
     private boolean couple1;
     private boolean bed1;
+    private boolean ranch1;
 
     private boolean cook1;
 

@@ -41,6 +41,8 @@ public final class Station {
     double luck;
     /** 자는 펠 수 */
     int sleeping;
+    /** 이번에 일한 펠 종류 (목장 생산용) */
+    final java.util.List<String> producing = new java.util.ArrayList<>();
     TextDisplay display;
     Entity model;
     final Map<UUID, Entity> mobs = new HashMap<>();

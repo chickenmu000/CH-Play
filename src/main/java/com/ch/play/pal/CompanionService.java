@@ -264,6 +264,7 @@ public final class CompanionService implements Listener {
             case FARM -> new Material[]{Material.WHEAT, Material.CARROT, Material.POTATO, Material.BEETROOT_SEEDS};
             case FISH -> new Material[]{Material.COD, Material.SALMON, Material.KELP, Material.NAUTILUS_SHELL};
             case CRAFT -> new Material[]{Material.STICK, Material.STRING, Material.PAPER, Material.LEATHER};
+            case RANCH -> new Material[]{Material.EGG, Material.FEATHER, Material.WHITE_WOOL, Material.LEATHER};
         };
         Material m = pool[r.nextInt(pool.length)];
         int n = m == Material.NAUTILUS_SHELL ? 1 : 1 + r.nextInt(2 + bl / 2);

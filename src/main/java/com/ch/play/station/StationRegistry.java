@@ -35,7 +35,7 @@ public final class StationRegistry {
     public ItemStack item(StationType t, int amount) {
         List<String> lore = new ArrayList<>();
         lore.add("&7" + StationType.tierName(t.tier) + " " + t.work.korean + " 작업장");
-        lore.add("&7배치할 수 있는 펠: &f" + t.work.korean + " " + t.level + "레벨 이상");
+        lore.add(t.work == WorkType.RANCH ? "&7배치할 수 있는 펠: &f목장 펠 &7(펠마다 생산품이 달라요)" : "&7배치할 수 있는 펠: &f" + t.work.korean + " " + t.level + "레벨 이상");
         lore.add("&7펠 칸: &f" + t.slots + "칸 &7· 보관함 &f" + StationService.STORAGE + "칸");
         lore.add("");
         lore.add("&e내 땅 안에 설치하세요.");
@@ -95,11 +95,16 @@ public final class StationRegistry {
             craftDefaults();
             save();
         }
+        if (!y.getBoolean("_ranch-added", false)) {
+            ranchDefaults();
+            save();
+        }
     }
 
     public void save() {
         YamlConfiguration y = new YamlConfiguration();
         y.set("_craft-added", true);
+        y.set("_ranch-added", true);
         for (StationType t : types.values()) {
             ConfigurationSection s = y.createSection(t.id);
             s.set("name", t.name);
@@ -169,6 +174,22 @@ public final class StationRegistry {
         def(WorkType.FISH, "낚시터", 2, Material.COD, 1, 100, Material.SALMON, 1, 50);
         def(WorkType.FISH, "낚시터", 3, Material.SALMON, 1, 100, Material.TROPICAL_FISH, 1, 30, Material.PUFFERFISH, 1, 10);
         craftDefaults();
+        ranchDefaults();
+    }
+
+    private void ranchDefaults() {
+        int[] slots = {0, 2, 3, 3};
+        int[] secs = {0, 120, 90, 60};
+        for (int tier = 1; tier <= 3; tier++) {
+            String id = WorkType.RANCH.korean + "_" + StationType.tierName(tier);
+            if (types.containsKey(id)) continue;
+            def(WorkType.RANCH, "목장", tier);
+            StationType t = types.get(id);
+            t.block = Material.HAY_BLOCK;
+            t.slots = slots[tier];
+            t.seconds = secs[tier];
+            t.level = 1;
+        }
     }
 
     private void craftDefaults() {

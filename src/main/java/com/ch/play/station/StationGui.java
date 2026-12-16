@@ -166,10 +166,19 @@ public final class StationGui implements InventoryHolder, StationMenu {
             info.add("&7" + t.seconds() + "초마다 생산 &8(속도 ×1 기준)");
             info.add("");
             info.add("&7생산품:");
-            for (StationType.Product pr : t.products) {
-                info.add("&8- &f" + itemName(pr.item) + " ×" + pr.item.getAmount() + " &7" + Text.money(pr.chance) + "%");
+            if (t.work == com.ch.play.pal.WorkType.RANCH) {
+                info.add("&8- &f펠마다 달라요");
+                java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+                for (Station.Worker w : station.workers) {
+                    PalType pt = plugin.pals().type(w.type());
+                    if (pt != null && seen.add(pt.id)) info.add("&8  · " + Text.plainName(pt.name) + ": &f" + pt.ranchText());
+                }
+            } else {
+                for (StationType.Product pr : t.products) {
+                    info.add("&8- &f" + itemName(pr.item) + " ×" + pr.item.getAmount() + " &7" + Text.money(pr.chance) + "%");
+                }
+                if (t.products.isEmpty()) info.add("&8- 없음");
             }
-            if (t.products.isEmpty()) info.add("&8- 없음");
         }
         if (station.hungry()) info.add("&c배고파서 쉬는 펠이 있어요. 음식통을 채워 주세요.");
         inventory.setItem(INFO, Text.item(t.block, t.name, info));
@@ -339,11 +348,12 @@ public final class StationGui implements InventoryHolder, StationMenu {
             if (pal.station != null && !pal.station.isEmpty()) continue;
             PalType pt = plugin.pals().type(pal.type);
             if (pt == null) continue;
-            int lv = pt.works.getOrDefault(t.work, 0);
-            if (lv < t.level) continue;
+            int lv = StationService.levelOf(pt, t);
+            if (lv <= 0 || lv < t.level) continue;
             String name = pal.nick.isEmpty() ? pt.name : "&f" + pal.nick;
+            boolean ranch = t.work == com.ch.play.pal.WorkType.RANCH;
             set(slot++, withLore(palIcon(pal.type), name, List.of(
-                    "&7" + t.work.korean + " " + lv + "레벨 · 속도 ×" + Text.money(StationService.speed(lv)),
+                    ranch ? "&7목장 생산품: &f" + pt.ranchText() : "&7" + t.work.korean + " " + lv + "레벨 · 속도 ×" + Text.money(StationService.speed(lv)),
                     "&7작업: &f" + pt.worksText(),
                     "",
                     "&e클릭: 배치")), (p, c) -> {

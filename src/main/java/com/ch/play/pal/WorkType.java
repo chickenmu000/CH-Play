@@ -9,7 +9,8 @@ public enum WorkType {
     GATHER("채집", Material.SWEET_BERRIES),
     FARM("농사", Material.WHEAT),
     FISH("낚시", Material.FISHING_ROD),
-    CRAFT("제작", Material.CRAFTING_TABLE);
+    CRAFT("제작", Material.CRAFTING_TABLE),
+    RANCH("목장", Material.HAY_BLOCK);
 
     public final String korean;
     public final Material icon;

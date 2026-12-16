@@ -136,6 +136,32 @@ public final class PalRegistry {
                     if (w != null) t.works.put(w, Math.max(1, Math.min(10, ws.getInt(k))));
                 }
             }
+            if (s.contains("ranch")) {
+                for (String r : s.getStringList("ranch")) {
+                    String[] a = r.split(":");
+                    Material m = Material.matchMaterial(a[0].trim());
+                    if (m == null) continue;
+                    int min = 1, max = 1;
+                    if (a.length > 1) {
+                        String[] mm = a[1].split("-");
+                        try {
+                            min = Integer.parseInt(mm[0].trim());
+                            max = mm.length > 1 ? Integer.parseInt(mm[1].trim()) : min;
+                        } catch (NumberFormatException ignored) { }
+                    }
+                    double ch = 100;
+                    try { if (a.length > 2) ch = Double.parseDouble(a[2].trim()); } catch (NumberFormatException ignored) { }
+                    t.ranch.add(new PalType.RanchDrop(new ItemStack(m, Math.max(1, min)), Math.max(min, max), ch));
+                }
+                ConfigurationSection rc = s.getConfigurationSection("ranch-custom");
+                if (rc != null) for (String k : rc.getKeys(false)) {
+                    ItemStack it = rc.getItemStack(k + ".item");
+                    if (it != null && !it.getType().isAir())
+                        t.ranch.add(new PalType.RanchDrop(it, Math.max(it.getAmount(), rc.getInt(k + ".max", it.getAmount())), rc.getDouble(k + ".chance", 100)));
+                }
+            } else {
+                RanchDefaults.apply(t);
+            }
             types.put(id, t);
         }
         spheres.clear();
@@ -218,6 +244,20 @@ public final class PalRegistry {
             s.set("seat-height", t.seatHeight);
             if (t.icon != null) s.set("icon", t.icon);
             for (Map.Entry<WorkType, Integer> e : t.works.entrySet()) s.set("works." + e.getKey().korean, e.getValue());
+            List<String> rl = new ArrayList<>();
+            int ci = 0;
+            for (PalType.RanchDrop d : t.ranch) {
+                ItemStack it = d.item();
+                boolean plain = !it.hasItemMeta() || it.isSimilar(new ItemStack(it.getType()));
+                if (plain) rl.add(it.getType().name() + ":" + it.getAmount() + "-" + d.max() + ":" + d.chance());
+                else {
+                    s.set("ranch-custom." + ci + ".item", it);
+                    s.set("ranch-custom." + ci + ".max", d.max());
+                    s.set("ranch-custom." + ci + ".chance", d.chance());
+                    ci++;
+                }
+            }
+            s.set("ranch", rl);
         }
         save(y, "pals.yml");
     }

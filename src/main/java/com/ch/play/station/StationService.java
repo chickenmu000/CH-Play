@@ -88,8 +88,14 @@ public final class StationService {
     }
 
     public int level(Station.Worker w, StationType t) {
-        PalType pt = plugin.pals().type(w.type());
-        return pt == null || t == null ? 0 : pt.works.getOrDefault(t.work, 0);
+        return levelOf(plugin.pals().type(w.type()), t);
+    }
+
+    /** 펠의 이 작업장 레벨 (목장: 생산품이 있는 펠만, 레벨 없으면 1) */
+    public static int levelOf(PalType pt, StationType t) {
+        if (pt == null || t == null) return 0;
+        if (t.work == com.ch.play.pal.WorkType.RANCH) return pt.ranch.isEmpty() ? 0 : Math.max(1, pt.works.getOrDefault(t.work, 1));
+        return pt.works.getOrDefault(t.work, 0);
     }
 
     public int countIn(Plot plot) {
@@ -138,7 +144,8 @@ public final class StationService {
         if (pal.station != null && !pal.station.isEmpty()) return "&c이미 다른 작업장에서 일하고 있어요.";
         if (plugin.expeditions().awayAny(pal.id)) return "&c원정 중인 펠은 배치할 수 없어요.";
         PalType pt = plugin.pals().type(pal.type);
-        int lv = pt == null ? 0 : pt.works.getOrDefault(t.work, 0);
+        int lv = levelOf(pt, t);
+        if (t.work == com.ch.play.pal.WorkType.RANCH && lv <= 0) return "&c목장에서 지낼 수 있는 펠이 아니에요. &7(목장 펠만 배치할 수 있어요)";
         if (lv < t.level) return "&c" + t.work.korean + " " + t.level + "레벨 이상인 펠만 배치할 수 있어요.";
         return null;
     }
@@ -324,6 +331,22 @@ public final class StationService {
             return;
         }
         ThreadLocalRandom r = ThreadLocalRandom.current();
+        if (t.work == com.ch.play.pal.WorkType.RANCH) {
+            // 목장: 일하는 펠마다 자기 생산품
+            for (String type : st.producing) {
+                PalType pt = plugin.pals().type(type);
+                if (pt == null) continue;
+                for (PalType.RanchDrop d : pt.ranch) {
+                    if (r.nextDouble() * 100 >= d.chance()) continue;
+                    ItemStack it = d.item().clone();
+                    it.setAmount(d.item().getAmount() + (d.max() > d.item().getAmount() ? r.nextInt(d.max() - d.item().getAmount() + 1) : 0));
+                    add(st.storage, it);
+                    if (st.luck > 0 && r.nextDouble() < st.luck) add(st.storage, it.clone());
+                }
+            }
+            st.full = full(st, t);
+            return;
+        }
         for (StationType.Product p : t.products) {
             if (p.item == null || p.item.getType().isAir()) continue;
             if (r.nextDouble() * 100 >= p.chance) continue;
@@ -373,6 +396,7 @@ public final class StationService {
             double rate = 0;
             double luck = 0;
             int sleeping = 0;
+            st.producing.clear();
             boolean hungry = false;
             if (t != null) for (Station.Worker wk : st.workers) {
                 int lv = level(wk, t);
@@ -396,6 +420,7 @@ public final class StationService {
                     sleeping++;
                     continue;
                 }
+                st.producing.add(wk.type());
                 rate += awake * speed(lv) * plugin.pets().boost(wk.pal()) * plugin.traits().work(op) * plugin.cooking().buff(wk.pal()) * plugin.companions().workBonus(op);
                 luck += plugin.traits().luck(op);
             }
@@ -587,7 +612,7 @@ public final class StationService {
             else if (op != null && op.sleeping) state = "&9" + ZZ[(int) ((System.currentTimeMillis() / 1000) % ZZ.length)] + " 자는 중";
             else if (st.full) state = "&c보관함이 가득 찼어요";
             else if (st.blocked != null) state = "&7쉬는 중";
-            else state = "&e" + t.work.korean + " 중" + (plugin.pets().boost(wk.pal()) > 1 ? " &d♥" : "") + (plugin.cooking().buff(wk.pal()) > 1 ? " &6🍲" : "");
+            else state = (t.work == com.ch.play.pal.WorkType.RANCH ? "&e목장에서 노는 중" : "&e" + t.work.korean + " 중") + (plugin.pets().boost(wk.pal()) > 1 ? " &d♥" : "") + (plugin.cooking().buff(wk.pal()) > 1 ? " &6🍲" : "");
             String hc = h <= 20 ? "&c" : h <= 50 ? "&e" : "&a";
             String text = name + "\n" + state + "\n&7배고픔 " + hc + (int) Math.ceil(h)
                     + (plugin.fatigue().enabled() && op != null ? " &8· " + plugin.fatigue().text(op) : "");

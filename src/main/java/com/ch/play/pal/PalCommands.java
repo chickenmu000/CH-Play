@@ -1,6 +1,7 @@
 package com.ch.play.pal;
 
 import com.ch.play.CHPlay;
+import com.ch.play.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -122,13 +123,43 @@ public final class PalCommands implements TabExecutor {
                 plugin.knuckles().save();
                 plugin.msg(sender, "&a" + k.id + " 모양을 바꿨어요. &7(새로 받는 너클부터)");
             }
+            case "목장" -> {
+                PalType t = args.length >= 2 ? plugin.pals().type(args[1]) : null;
+                if (t == null) {
+                    plugin.msg(sender, "&7/펠관리 목장 <펠ID> [추가 <확률%> [최대개수]|비우기] &8(추가: 손에 든 아이템, 개수 = 최소)");
+                    return true;
+                }
+                String sub = args.length >= 3 ? args[2] : "";
+                if (sub.equals("추가")) {
+                    if (!(sender instanceof org.bukkit.entity.Player p)) return true;
+                    org.bukkit.inventory.ItemStack hand = p.getInventory().getItemInMainHand();
+                    if (hand.getType().isAir()) {
+                        plugin.msg(p, "&c생산품 아이템을 손에 들고 쓰세요.");
+                        return true;
+                    }
+                    double ch = 100;
+                    int max = hand.getAmount();
+                    try {
+                        if (args.length >= 4) ch = Double.parseDouble(args[3]);
+                        if (args.length >= 5) max = Integer.parseInt(args[4]);
+                    } catch (NumberFormatException ignored) { }
+                    t.ranch.add(new PalType.RanchDrop(hand.clone(), Math.max(hand.getAmount(), max), ch));
+                    plugin.pals().saveTypes();
+                } else if (sub.equals("비우기")) {
+                    t.ranch.clear();
+                    plugin.pals().saveTypes();
+                }
+                plugin.msg(sender, "&a" + Text.plainName(t.name) + " 목장 생산품: &f" + (t.ranch.isEmpty() ? "없음 (목장에 못 들어가요)" : ""));
+                for (PalType.RanchDrop d : t.ranch)
+                    plugin.msg(sender, "&7 - &f" + com.ch.play.tech.TechRegistry.itemName(d.item()) + " " + d.item().getAmount() + "~" + d.max() + "개 &7" + Text.money(d.chance()) + "%");
+            }
             case "리로드" -> {
                 plugin.knuckles().load();
                 plugin.pals().load();
                 plugin.traits().load();
                 plugin.msg(sender, "펠 · 스피어 · 특성을 다시 불러왔어요.");
             }
-            default -> plugin.msg(sender, "&7/펠관리 [스피어|스피어모양|너클|너클모양|리로드]");
+            default -> plugin.msg(sender, "&7/펠관리 [스피어|스피어모양|너클|너클모양|목장|리로드]");
         }
         return true;
     }
@@ -137,9 +168,11 @@ public final class PalCommands implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (!command.getName().equals("펠관리")) return out;
-        if (args.length == 1) out.addAll(List.of("스피어", "스피어모양", "너클", "너클모양", "리로드"));
+        if (args.length == 1) out.addAll(List.of("스피어", "스피어모양", "너클", "너클모양", "목장", "리로드"));
         else if (args.length == 2 && (args[0].equals("스피어") || args[0].equals("스피어모양"))) out.addAll(plugin.pals().spheres().keySet());
         else if (args.length == 2 && args[0].startsWith("너클")) out.addAll(plugin.knuckles().all().keySet());
+        else if (args.length == 2 && args[0].equals("목장")) out.addAll(plugin.pals().types().keySet());
+        else if (args.length == 3 && args[0].equals("목장")) out.addAll(List.of("추가", "비우기"));
         else if (args.length == 4) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         String last = args.length == 0 ? "" : args[args.length - 1];
         out.removeIf(s -> !s.startsWith(last));

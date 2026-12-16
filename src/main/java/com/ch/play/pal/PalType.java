@@ -24,6 +24,17 @@ public final class PalType {
     public final Map<WorkType, Integer> works = new EnumMap<>(WorkType.class);
     public double capture = 20;
     public ItemStack icon;
+    /** 목장 생산품 (비어 있으면 목장에 못 들어가요) */
+    public final java.util.List<RanchDrop> ranch = new java.util.ArrayList<>();
+
+    /** 목장 생산품: item(개수 = 최소) · 최대 · 확률% */
+    public record RanchDrop(ItemStack item, int max, double chance) {}
+
+    public String ranchText() {
+        java.util.StringJoiner j = new java.util.StringJoiner(", ");
+        for (RanchDrop d : ranch) j.add(com.ch.play.tech.TechRegistry.itemName(d.item()));
+        return j.toString();
+    }
     public int grade = 0;
     /** 희귀도 1~6 (일반 · 고급 · 희귀 · 레어 · 에픽 · 전설) */
     public int rarity = 1;

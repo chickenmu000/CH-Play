@@ -170,7 +170,9 @@ public final class PalGui implements InventoryHolder {
             int r = t == null ? 1 : Math.max(1, Math.min(6, t.rarity));
             Material[] rm = {Material.WHITE_DYE, Material.WHITE_DYE, Material.LIME_DYE, Material.LIGHT_BLUE_DYE, Material.BLUE_DYE, Material.PURPLE_DYE, Material.ORANGE_DYE};
             inventory.setItem(1, Text.item(rm[r], t == null ? "&7?" : t.rarityText(), List.of("&7희귀도")));
-            inventory.setItem(2, Text.item(Material.NAME_TAG, name, List.of("&7" + (t == null ? pal.type : Text.plainName(t.name)))));
+            inventory.setItem(2, Text.item(Material.NAME_TAG, name, t != null && !t.ranch.isEmpty()
+                    ? List.of("&7" + Text.plainName(t.name), "&6목장 펠! &7생산품: &f" + t.ranchText())
+                    : List.of("&7" + (t == null ? pal.type : Text.plainName(t.name)))));
 
             String desc = t == null || t.description == null || t.description.isEmpty() ? "&8설명이 없어요." : "&6" + t.description;
             SimpleDateFormat df = new SimpleDateFormat("yyyy/MM/dd HH:mm:ss");
