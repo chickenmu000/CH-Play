@@ -54,6 +54,8 @@ public final class AchievementService implements TabExecutor {
     private final Map<String, Ach> list = new LinkedHashMap<>();
     private final Map<UUID, Map<String, Long>> counts = new HashMap<>();
     private final Map<UUID, Set<String>> done = new HashMap<>();
+    /** 칭호까지 받은 업적 (CH-RPGcore 가 없거나 옛 버전이라 못 받았으면 나중에 다시 줘요) */
+    private final Map<UUID, Set<String>> titled = new HashMap<>();
 
     public AchievementService(CHPlay plugin) {
         this.plugin = plugin;
@@ -129,7 +131,10 @@ public final class AchievementService implements TabExecutor {
             plugin.pioneer().addExp(p, a.exp, "업적");
             got.add("&b개척 경험치 " + a.exp);
         }
-        if (!a.titleId.isEmpty() && grantTitle(p, a)) got.add("&d칭호 " + a.titleDisplay);
+        if (!a.titleId.isEmpty() && grantTitle(p, a)) {
+            got.add("&d칭호 " + a.titleDisplay);
+            titled(p.getUniqueId()).add(a.id);
+        }
         plugin.msg(p, "&6&l업적 달성! &f" + a.name + (got.isEmpty() ? "" : " &7→ " + String.join("&7, ", got)));
         if (plugin.getConfig().getBoolean("achievements.announce", true) && (!a.titleId.isEmpty())) {
             Bukkit.getServer().sendMessage(Text.c("&6[업적] &f" + p.getName() + " &7님이 &e" + a.name + " &7업적을 달성했어요!"));
@@ -152,9 +157,29 @@ public final class AchievementService implements TabExecutor {
         }
     }
 
-    /** 1분마다: 상태 업적 · 저장 */
+    private Set<String> titled(UUID id) {
+        if (!titled.containsKey(id)) loadPlayer(id);
+        return titled.get(id);
+    }
+
+    /** 달성했는데 칭호를 못 받은 업적 → 다시 주기 */
+    private void retryTitles(Player p) {
+        Set<String> d = done(p.getUniqueId()), t = titled(p.getUniqueId());
+        for (String id : d) {
+            Ach a = list.get(id);
+            if (a == null || a.titleId.isEmpty() || t.contains(id)) continue;
+            if (!grantTitle(p, a)) return;
+            t.add(id);
+            dirty.add(p.getUniqueId());
+        }
+    }
+
+    /** 1분마다: 상태 업적 · 못 받은 칭호 · 저장 */
     public void tick() {
-        for (Player p : Bukkit.getOnlinePlayers()) check(p, null);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            check(p, null);
+            retryTitles(p);
+        }
         for (UUID id : new ArrayList<>(dirty)) savePlayer(id);
         dirty.clear();
     }
@@ -275,15 +300,18 @@ public final class AchievementService implements TabExecutor {
     private void loadPlayer(UUID id) {
         Map<String, Long> c = new HashMap<>();
         Set<String> d = new HashSet<>();
+        Set<String> ti = new HashSet<>();
         File f = file(id);
         if (f.exists()) {
             YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
             ConfigurationSection cs = y.getConfigurationSection("counts");
             if (cs != null) for (String k : cs.getKeys(false)) c.put(k, cs.getLong(k));
             d.addAll(y.getStringList("done"));
+            ti.addAll(y.getStringList("titled"));
         }
         counts.put(id, c);
         done.put(id, d);
+        titled.put(id, ti);
     }
 
     public void savePlayer(UUID id) {
@@ -291,6 +319,7 @@ public final class AchievementService implements TabExecutor {
         YamlConfiguration y = new YamlConfiguration();
         for (Map.Entry<String, Long> e : counts.get(id).entrySet()) y.set("counts." + e.getKey(), e.getValue());
         y.set("done", new ArrayList<>(done.get(id)));
+        y.set("titled", new ArrayList<>(titled.getOrDefault(id, Set.of())));
         try {
             file(id).getParentFile().mkdirs();
             y.save(file(id));
@@ -303,6 +332,7 @@ public final class AchievementService implements TabExecutor {
         savePlayer(id);
         counts.remove(id);
         done.remove(id);
+        titled.remove(id);
     }
 
     public void saveAll() {
