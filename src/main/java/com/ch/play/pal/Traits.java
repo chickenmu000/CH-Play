@@ -28,7 +28,7 @@ public final class Traits {
         public String desc = "";
         public int grade = 1;
         public double weight = 10;
-        public double work, hunger, luck, mount, pet, food;
+        public double work, hunger, luck, mount, pet, food, fatigue;
 
         Trait(String id) {
             this.id = id;
@@ -66,6 +66,7 @@ public final class Traits {
             add(l, "탑승 속도", mount);
             add(l, "쓰다듬기 시간", pet);
             add(l, "요리 효과", food);
+            add(l, "피로", fatigue);
             return String.join(", ", l);
         }
 
@@ -132,6 +133,7 @@ public final class Traits {
     public double mount(OwnedPal p) { return Math.max(0.1, 1 + sum(p, t -> t.mount) / 100.0); }
     public double pet(OwnedPal p) { return Math.max(0.1, 1 + sum(p, t -> t.pet) / 100.0); }
     public double food(OwnedPal p) { return Math.max(0, 1 + sum(p, t -> t.food) / 100.0); }
+    public double fatigue(OwnedPal p) { return Math.max(0.1, 1 + sum(p, t -> t.fatigue) / 100.0); }
 
     /** "&a부지런함 &b장인" 같은 글자 (없으면 "") */
     public String text(OwnedPal p) {
@@ -166,6 +168,7 @@ public final class Traits {
             return;
         }
         YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
+        fatigueV1 = y.getBoolean("_fatigue-v1", false);
         oneChance = y.getDouble("chance.one", 60);
         twoChance = y.getDouble("chance.two", 20);
         ConfigurationSection root = y.getConfigurationSection("traits");
@@ -183,7 +186,29 @@ public final class Traits {
             t.mount = s.getDouble("mount", 0);
             t.pet = s.getDouble("pet", 0);
             t.food = s.getDouble("food", 0);
+            t.fatigue = s.getDouble("fatigue", 0);
             traits.put(id, t);
+        }
+        if (!fatigueV1) {
+            fatigueAdd();
+            save();
+        }
+    }
+
+    private boolean fatigueV1;
+
+    /** 피로 특성 추가 */
+    private void fatigueAdd() {
+        fatigueV1 = true;
+        Trait s = traits.get("sleepy");
+        if (s != null && s.fatigue == 0) s.fatigue = 40;
+        Trait w = traits.get("workaholic");
+        if (w != null && w.fatigue == 0) w.fatigue = 25;
+        if (!traits.containsKey("early_bird")) def("early_bird", "아침형", 2, 8, "일찍 일어나는 펠이 일도 잘해요").fatigue = -30;
+        if (!traits.containsKey("tireless")) {
+            Trait t = def("tireless", "지치지 않는", 4, 1.5, "아무리 일해도 쌩쌩");
+            t.fatigue = -60;
+            t.work = 10;
         }
     }
 
@@ -192,8 +217,9 @@ public final class Traits {
         y.options().setHeader(List.of(
                 "펠 특성. 잡을 때 랜덤으로 붙어요. (chance.one = 1개 붙을 확률 %, chance.two = 2개 붙을 확률 %)",
                 "work 작업 속도% · hunger 배고픔% (마이너스 = 덜 줄어요) · luck 두 배 생산 확률% · mount 탑승 속도%",
-                "pet 쓰다듬기 시간% · food 요리 효과% · weight 뽑힐 가중치 · grade 1흔함 2고급 3희귀 4영웅 5전설 -1나쁨",
+                "pet 쓰다듬기 시간% · food 요리 효과% · fatigue 피로 쌓이는 양% · weight 뽑힐 가중치 · grade 1흔함 2고급 3희귀 4영웅 5전설 -1나쁨",
                 "바꾼 뒤 /펠관리 리로드"));
+        if (fatigueV1) y.set("_fatigue-v1", true);
         y.set("chance.one", oneChance);
         y.set("chance.two", twoChance);
         for (Trait t : traits.values()) {
@@ -208,6 +234,7 @@ public final class Traits {
             if (t.mount != 0) y.set(b + "mount", t.mount);
             if (t.pet != 0) y.set(b + "pet", t.pet);
             if (t.food != 0) y.set(b + "food", t.food);
+            if (t.fatigue != 0) y.set(b + "fatigue", t.fatigue);
         }
         try {
             plugin.getDataFolder().mkdirs();
@@ -264,5 +291,6 @@ public final class Traits {
         t.hunger = 25; t.food = -30;
         t = def("clumsy", "덤벙이", -1, 7, "자주 넘어져요");
         t.mount = -20; t.work = -5;
+        fatigueAdd();
     }
 }

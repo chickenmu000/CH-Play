@@ -17,6 +17,10 @@ public final class OwnedPal {
     public int level = 1;
     /** 친밀도 (산책 · 쓰다듬기, 100마다 1레벨, 최대 1000) */
     public int affinity;
+    /** 피로도 0~100 · 자는 중 · 마지막으로 계산한 때 */
+    public double fatigue;
+    public boolean sleeping;
+    public long fatigueAt;
     public final long caughtAt;
     /** 특성 (traits.yml 의 ID) */
     public final java.util.List<String> traits = new java.util.ArrayList<>();

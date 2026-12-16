@@ -78,7 +78,9 @@ public final class PalBoxNet {
                     traitField(pal),
                     plugin.companions().walking(me, pal.id) ? "1" : "0",
                     String.valueOf(CompanionService.affinityLevel(pal)),
-                    String.valueOf(pal.affinity % 100)};
+                    String.valueOf(pal.affinity % 100),
+                    String.valueOf((int) Math.ceil(pal.fatigue)),
+                    pal.sleeping ? "1" : "0"};
             sb.append('|');
             for (int i = 0; i < f.length; i++) {
                 if (i > 0) sb.append('~');

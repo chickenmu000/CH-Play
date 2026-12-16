@@ -39,6 +39,8 @@ public final class Station {
     double rate;
     /** 두 배 생산 확률 (일하는 펠 특성 합) */
     double luck;
+    /** 자는 펠 수 */
+    int sleeping;
     TextDisplay display;
     Entity model;
     final Map<UUID, Entity> mobs = new HashMap<>();

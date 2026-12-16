@@ -45,6 +45,8 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.pal.CompanionService companions;
     private com.ch.play.life.AchievementService achievements;
     private com.ch.play.life.MeteorService meteor;
+    private com.ch.play.pal.FatigueService fatigue;
+    private com.ch.play.life.PalBedService beds;
     private String channel;
     private StationRegistry stationTypes;
     private StationService stations;
@@ -102,6 +104,10 @@ public final class CHPlay extends JavaPlugin {
         pals.load();
         traits = new com.ch.play.pal.Traits(this);
         traits.load();
+        fatigue = new com.ch.play.pal.FatigueService(this);
+        beds = new com.ch.play.life.PalBedService(this);
+        beds.load();
+        getServer().getPluginManager().registerEvents(beds, this);
         palStorage = new PalStorage(this);
         capture = new CaptureService(this);
         palBox = new PalBoxNet(this);
@@ -142,7 +148,8 @@ public final class CHPlay extends JavaPlugin {
         // ItemsAdder 가구 (작업장 · 음식통). ItemsAdder 가 늦게 켜져도 되게 다음 틱에
         getServer().getScheduler().runTask(this, () -> IA.listen(this, (p, ent, br) ->
                 stationListener.furniture(p, ent, br) || foodListener.furniture(p, ent, br)
-                        || (cooking != null && cooking.furniture(p, ent, br))));
+                        || (cooking != null && cooking.furniture(p, ent, br))
+                        || (beds != null && beds.furniture(p, ent, br))));
         PluginCommand sc = getCommand("작업장관리");
         if (sc != null) {
             StationCommands scmd = new StationCommands(this);
@@ -350,6 +357,8 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.pal.CompanionService companions() { return companions; }
     public com.ch.play.life.AchievementService achievements() { return achievements; }
     public com.ch.play.life.MeteorService meteor() { return meteor; }
+    public com.ch.play.pal.FatigueService fatigue() { return fatigue; }
+    public com.ch.play.life.PalBedService beds() { return beds; }
     public StationRegistry stationTypes() { return stationTypes; }
     public StationService stations() { return stations; }
     public RecipeRegistry recipes() { return recipes; }

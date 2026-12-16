@@ -145,6 +145,7 @@ public final class StationService {
 
     public boolean assign(Station st, OwnedPal pal, UUID owner) {
         if (canAssign(st, pal) != null) return false;
+        plugin.fatigue().settle(pal);
         pal.station = st.key;
         st.workers.add(new Station.Worker(pal.id, owner, pal.type));
         st.hunger.put(pal.id, pal.hunger);
@@ -181,6 +182,7 @@ public final class StationService {
             if (st != null) for (Station.Worker w : st.workers) if (w.pal().equals(p.id)) there = true;
             if (!there) p.station = "";
         }
+        plugin.fatigue().settle(p);
     }
 
     /** 펠의 지금 배고픔 (일하는 중이면 작업장 값) */
@@ -348,6 +350,7 @@ public final class StationService {
     }
 
     private void tick() {
+        plugin.fatigue().newTick();
         List<Station> dead = new ArrayList<>();
         for (Station st : stations.values()) {
             Plot plot = plugin.plots().at(st.world, st.x, st.z);
@@ -369,6 +372,7 @@ public final class StationService {
 
             double rate = 0;
             double luck = 0;
+            int sleeping = 0;
             boolean hungry = false;
             if (t != null) for (Station.Worker wk : st.workers) {
                 int lv = level(wk, t);
@@ -387,10 +391,16 @@ public final class StationService {
                     hungry = true;
                     continue;
                 }
-                rate += speed(lv) * plugin.pets().boost(wk.pal()) * plugin.traits().work(op) * plugin.cooking().buff(wk.pal()) * plugin.companions().workBonus(op);
+                double awake = plugin.fatigue().tick(op, plot, w, working, st.active);
+                if (awake <= 0) {
+                    sleeping++;
+                    continue;
+                }
+                rate += awake * speed(lv) * plugin.pets().boost(wk.pal()) * plugin.traits().work(op) * plugin.cooking().buff(wk.pal()) * plugin.companions().workBonus(op);
                 luck += plugin.traits().luck(op);
             }
             st.hungry = hungry;
+            st.sleeping = sleeping;
             st.luck = st.workers.isEmpty() ? 0 : Math.min(1, luck / st.workers.size());
             if (!st.active) rate /= 10.0;
             st.rate = rate;
@@ -468,6 +478,7 @@ public final class StationService {
         if (st.workers.isEmpty()) return "&7펠을 배치하세요";
         if (st.blocked != null) return st.blocked;
         if (st.rate <= 0 && st.hungry) return "&c배고파서 쉬는 중 &7(음식통을 채워 주세요)";
+        if (st.rate <= 0 && st.sleeping > 0) return "&9zZ 펠들이 자는 중 &7(" + st.sleeping + "마리)";
         if (st.rate <= 0) return "&c일할 수 있는 펠이 없어요";
         int sec = t.work == com.ch.play.pal.WorkType.CRAFT ? recipeSeconds(st) : t.seconds();
         int pct = (int) Math.floor(st.progress * 100 / sec);
@@ -544,6 +555,8 @@ public final class StationService {
         labels(st, t, w);
     }
 
+    private static final String[] ZZ = {"z", "zZ", "zZz", "zZ"};
+
     /** 일하는 펠 머리 위: 이름 · 무슨 작업 중 · 배고픔 */
     private void labels(Station st, StationType t, World w) {
         if (!plugin.getConfig().getBoolean("station.worker-labels", true)) {
@@ -571,11 +584,13 @@ public final class StationService {
             if (t == null) state = "&c?";
             else if (lv < t.level) state = "&c" + t.work.korean + " 레벨이 부족해요";
             else if (h <= 0) state = "&c배고파서 쉬는 중";
+            else if (op != null && op.sleeping) state = "&9" + ZZ[(int) ((System.currentTimeMillis() / 1000) % ZZ.length)] + " 자는 중";
             else if (st.full) state = "&c보관함이 가득 찼어요";
             else if (st.blocked != null) state = "&7쉬는 중";
             else state = "&e" + t.work.korean + " 중" + (plugin.pets().boost(wk.pal()) > 1 ? " &d♥" : "") + (plugin.cooking().buff(wk.pal()) > 1 ? " &6🍲" : "");
             String hc = h <= 20 ? "&c" : h <= 50 ? "&e" : "&a";
-            String text = name + "\n" + state + "\n&7배고픔 " + hc + (int) Math.ceil(h) + "&7/100";
+            String text = name + "\n" + state + "\n&7배고픔 " + hc + (int) Math.ceil(h)
+                    + (plugin.fatigue().enabled() && op != null ? " &8· " + plugin.fatigue().text(op) : "");
             double height = st.heights.computeIfAbsent(wk.pal(), k -> com.ch.play.ModelHeight.of(mob));
             Location at = mob.getLocation().add(0, height + 0.25, 0);
             TextDisplay td = st.labels.get(wk.pal());

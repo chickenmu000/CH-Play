@@ -47,6 +47,9 @@ public final class PalStorage {
                 p.level = Math.max(1, s.getInt("level", 1));
                 p.traits.addAll(s.getStringList("traits"));
                 p.affinity = s.getInt("affinity", 0);
+                p.fatigue = s.getDouble("fatigue", 0);
+                p.sleeping = s.getBoolean("sleeping", false);
+                p.fatigueAt = s.getLong("fatigue-at", 0);
                 out.add(p);
             } catch (IllegalArgumentException ignored) {
             }
@@ -66,6 +69,9 @@ public final class PalStorage {
             if (p.level > 1) y.set(b + "level", p.level);
             if (!p.traits.isEmpty()) y.set(b + "traits", p.traits);
             if (p.affinity > 0) y.set(b + "affinity", p.affinity);
+            if (p.fatigue > 0) y.set(b + "fatigue", Math.round(p.fatigue * 100) / 100.0);
+            if (p.sleeping) y.set(b + "sleeping", true);
+            if (p.fatigueAt > 0) y.set(b + "fatigue-at", p.fatigueAt);
             y.set(b + "nick", p.nick);
             y.set(b + "caught", p.caughtAt);
             if (p.station != null && !p.station.isEmpty()) y.set(b + "station", p.station);
