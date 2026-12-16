@@ -42,6 +42,9 @@ public final class Station {
     TextDisplay display;
     Entity model;
     final Map<UUID, Entity> mobs = new HashMap<>();
+    /** 일하는 펠 머리 위 글씨 (이름 · 작업 · 배고픔) */
+    final Map<UUID, org.bukkit.entity.TextDisplay> labels = new HashMap<>();
+    final Map<UUID, Double> heights = new HashMap<>();
 
     public Station(String typeId, String world, int x, int y, int z, UUID owner) {
         this.key = key(world, x, y, z);

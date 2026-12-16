@@ -387,7 +387,7 @@ public final class StationService {
                     hungry = true;
                     continue;
                 }
-                rate += speed(lv) * plugin.pets().boost(wk.pal()) * plugin.traits().work(op) * plugin.cooking().buff(wk.pal());
+                rate += speed(lv) * plugin.pets().boost(wk.pal()) * plugin.traits().work(op) * plugin.cooking().buff(wk.pal()) * plugin.companions().workBonus(op);
                 luck += plugin.traits().luck(op);
             }
             st.hungry = hungry;
@@ -541,6 +541,69 @@ public final class StationService {
             m.teleport(at);
             st.mobs.put(wk.pal(), m);
         }
+        labels(st, t, w);
+    }
+
+    /** 일하는 펠 머리 위: 이름 · 무슨 작업 중 · 배고픔 */
+    private void labels(Station st, StationType t, World w) {
+        if (!plugin.getConfig().getBoolean("station.worker-labels", true)) {
+            clearLabels(st);
+            return;
+        }
+        st.labels.entrySet().removeIf(e -> {
+            Entity mob = st.mobs.get(e.getKey());
+            if (mob == null || !mob.isValid() || !e.getValue().isValid()) {
+                if (e.getValue().isValid()) e.getValue().remove();
+                st.heights.remove(e.getKey());
+                return true;
+            }
+            return false;
+        });
+        for (Station.Worker wk : st.workers) {
+            Entity mob = st.mobs.get(wk.pal());
+            if (mob == null || !mob.isValid()) continue;
+            OwnedPal op = plugin.palStorage().find(wk.owner(), wk.pal());
+            PalType pt = plugin.pals().type(wk.type());
+            String name = op != null && op.nick != null && !op.nick.isEmpty() ? "&f" + op.nick : pt == null ? "&f?" : pt.name;
+            int lv = level(wk, t);
+            double h = st.hunger(wk.pal());
+            String state;
+            if (t == null) state = "&c?";
+            else if (lv < t.level) state = "&c" + t.work.korean + " 레벨이 부족해요";
+            else if (h <= 0) state = "&c배고파서 쉬는 중";
+            else if (st.full) state = "&c보관함이 가득 찼어요";
+            else if (st.blocked != null) state = "&7쉬는 중";
+            else state = "&e" + t.work.korean + " 중" + (plugin.pets().boost(wk.pal()) > 1 ? " &d♥" : "") + (plugin.cooking().buff(wk.pal()) > 1 ? " &6🍲" : "");
+            String hc = h <= 20 ? "&c" : h <= 50 ? "&e" : "&a";
+            String text = name + "\n" + state + "\n&7배고픔 " + hc + (int) Math.ceil(h) + "&7/100";
+            double height = st.heights.computeIfAbsent(wk.pal(), k -> com.ch.play.ModelHeight.of(mob));
+            Location at = mob.getLocation().add(0, height + 0.25, 0);
+            TextDisplay td = st.labels.get(wk.pal());
+            if (td == null || !td.isValid()) {
+                td = w.spawn(at, TextDisplay.class, d -> {
+                    d.setPersistent(false);
+                    d.setBillboard(Display.Billboard.CENTER);
+                    d.setAlignment(TextDisplay.TextAlignment.CENTER);
+                    d.setShadowed(true);
+                    d.setViewRange(0.4f);
+                    d.setBackgroundColor(org.bukkit.Color.fromARGB(0x40, 0, 0, 0));
+                    d.getPersistentDataContainer().set(workerKey, PersistentDataType.BYTE, (byte) 1);
+                });
+                st.labels.put(wk.pal(), td);
+            } else if (td.getLocation().distanceSquared(at) > 0.01) td.teleport(at);
+            td.text(Text.c(text));
+        }
+    }
+
+    private void clearLabels(Station st) {
+        for (TextDisplay td : st.labels.values()) if (td.isValid()) td.remove();
+        st.labels.clear();
+        st.heights.clear();
+    }
+
+    /** 다른 기능(산책 등)에서 일하는 펠처럼 표시 */
+    public void tagWorker(Entity e) {
+        e.getPersistentDataContainer().set(workerKey, PersistentDataType.BYTE, (byte) 1);
     }
 
     private static final int[][] AROUND = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}};
@@ -622,6 +685,7 @@ public final class StationService {
         st.display = null;
         for (Entity e : st.mobs.values()) if (e.isValid()) e.remove();
         st.mobs.clear();
+        clearLabels(st);
     }
 
     // ------------------------------------------------------------------ 저장

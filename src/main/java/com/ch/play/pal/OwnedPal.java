@@ -15,6 +15,8 @@ public final class OwnedPal {
     public int speed;
     /** 잡을 때의 레벨 (높을수록 배고픔이 천천히 줄어요) */
     public int level = 1;
+    /** 친밀도 (산책 · 쓰다듬기, 100마다 1레벨, 최대 1000) */
+    public int affinity;
     public final long caughtAt;
     /** 특성 (traits.yml 의 ID) */
     public final java.util.List<String> traits = new java.util.ArrayList<>();

@@ -203,6 +203,16 @@ public final class PalGui implements InventoryHolder {
                 });
             }
 
+            boolean walk = plugin.companions().walking(viewer.getUniqueId(), pal.id);
+            set(23, Text.item(walk ? Material.LEAD : Material.BONE, walk ? "&d산책 끝내기" : "&d함께 산책하기", List.of(
+                    "&7친밀도: " + CompanionService.hearts(pal),
+                    "&7같이 걸으면 친해지고, 가끔 뭔가 주워 와요.",
+                    "&7친밀도 1레벨마다 작업 속도 &a+" + Text.money(plugin.getConfig().getDouble("companion.work-per-level", 2)) + "%",
+                    "", working ? "&c일하는 펠은 산책할 수 없어요." : walk ? "&e클릭: 보관함으로 돌려보내기" : "&e클릭: 불러내기")), (p, c) -> {
+                p.closeInventory();
+                plugin.companions().toggle(p, pal);
+            });
+
             boolean armed = pal.id.equals(releaseArmed) && System.currentTimeMillis() - releaseAt < 3000;
             set(22, Text.item(Material.BARRIER, armed ? "&c&l한 번 더 누르면 놓아줘요" : "&c놓아주기",
                     List.of(working ? "&7일하는 펠은 작업장에서 먼저 빼 주세요." : "&7쉬프트+우클릭 두 번")), (p, c) -> {
@@ -212,6 +222,7 @@ public final class PalGui implements InventoryHolder {
                     return;
                 }
                 if (pal.id.equals(releaseArmed) && System.currentTimeMillis() - releaseAt < 3000) {
+                    if (plugin.companions().walking(p.getUniqueId(), pal.id)) plugin.companions().dismiss(p.getUniqueId(), false);
                     pals.remove(pal);
                     plugin.palStorage().save(p.getUniqueId());
                     plugin.msg(p, "&7" + Text.plainName(name) + " 을(를) 놓아줬어요.");

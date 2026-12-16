@@ -13,7 +13,7 @@ import java.util.*;
  * 클라 모드 펠 보관함 화면
  *   서버 → 클라: palbox|칸|최대칸|잠긴칸가격,..|펠...
  *     펠 = id~이름~종류~희귀도~희귀도이름~설명~포획일~배고픔~일하는곳~필요스피어~작업(이름:레벨,..)~아이콘~등급~탑승(0/1)~탑승속도~레벨~배고픔감소%
- *   클라 → 서버: palbox_buy · palbox_rename|id · palbox_release|id · palbox_ride|id
+ *   클라 → 서버: palbox_buy · palbox_rename|id · palbox_release|id · palbox_ride|id · palbox_walk|id
  */
 public final class PalBoxNet {
 
@@ -75,7 +75,10 @@ public final class PalBoxNet {
                     String.valueOf(t != null && t.mount ? plugin.mounts().speedOf(me, pal) : 0),
                     String.valueOf(pal.level),
                     Text.money(plugin.palStorage().hungerCut(pal.level)),
-                    traitField(pal)};
+                    traitField(pal),
+                    plugin.companions().walking(me, pal.id) ? "1" : "0",
+                    String.valueOf(CompanionService.affinityLevel(pal)),
+                    String.valueOf(pal.affinity % 100)};
             sb.append('|');
             for (int i = 0; i < f.length; i++) {
                 if (i > 0) sb.append('~');
@@ -135,6 +138,13 @@ public final class PalBoxNet {
                     plugin.palStorage().save(p.getUniqueId());
                 }, () -> send(p));
             }
+            case "palbox_walk" -> {
+                OwnedPal pal = a.length > 1 ? find(p, a[1]) : null;
+                if (pal != null) {
+                    plugin.companions().toggle(p, pal);
+                    send(p);
+                }
+            }
             case "palbox_ride" -> {
                 OwnedPal pal = a.length > 1 ? find(p, a[1]) : null;
                 if (pal != null) plugin.mounts().ride(p, pal);
@@ -151,6 +161,7 @@ public final class PalBoxNet {
                     plugin.msg(p, "&c원정 중인 펠은 놓아줄 수 없어요.");
                     return;
                 }
+                if (plugin.companions().walking(p.getUniqueId(), pal.id)) plugin.companions().dismiss(p.getUniqueId(), false);
                 plugin.palStorage().get(p.getUniqueId()).remove(pal);
                 plugin.palStorage().save(p.getUniqueId());
                 PalType t = plugin.pals().type(pal.type);

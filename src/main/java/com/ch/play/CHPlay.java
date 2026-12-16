@@ -42,6 +42,7 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.life.CookingService cooking;
     private com.ch.play.life.MerchantService merchant;
     private com.ch.play.life.CoupleService couples;
+    private com.ch.play.pal.CompanionService companions;
     private String channel;
     private StationRegistry stationTypes;
     private StationService stations;
@@ -185,6 +186,9 @@ public final class CHPlay extends JavaPlugin {
         merchant.load();
         getServer().getPluginManager().registerEvents(merchant, this);
         merchant.start();
+        companions = new com.ch.play.pal.CompanionService(this);
+        getServer().getPluginManager().registerEvents(companions, this);
+        companions.start();
         couples = new com.ch.play.life.CoupleService(this);
         couples.load();
         getServer().getPluginManager().registerEvents(couples, this);
@@ -273,6 +277,7 @@ public final class CHPlay extends JavaPlugin {
         }
         if (mounts != null) mounts.endAll();
         if (merchant != null) merchant.stop();
+        if (companions != null) companions.stop();
         if (cooking != null) cooking.save();
         if (wildPals != null) wildPals.stop();
         if (stations != null) {
@@ -316,6 +321,7 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.life.CookingService cooking() { return cooking; }
     public com.ch.play.life.MerchantService merchant() { return merchant; }
     public com.ch.play.life.CoupleService couples() { return couples; }
+    public com.ch.play.pal.CompanionService companions() { return companions; }
     public StationRegistry stationTypes() { return stationTypes; }
     public StationService stations() { return stations; }
     public RecipeRegistry recipes() { return recipes; }
