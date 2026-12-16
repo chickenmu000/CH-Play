@@ -207,6 +207,7 @@ public final class TechRegistry {
         }
         benchAdded = y.getBoolean("_bench-v1", false);
         bench2 = y.getBoolean("_bench-v2", false);
+        bench3 = y.getBoolean("_bench-v3", false);
         matAdded = y.getBoolean("_mat-v1", false);
         if (!matAdded) {
             if (entries.values().stream().noneMatch(x -> x.ref.equals("recipe:강철"))) def("recipe:강철", 1, 1);
@@ -241,6 +242,7 @@ public final class TechRegistry {
         if (matAdded) y.set("_mat-v1", true);
         if (benchAdded) y.set("_bench-v1", true);
         if (bench2) y.set("_bench-v2", true);
+        if (bench3) y.set("_bench-v3", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -349,11 +351,11 @@ public final class TechRegistry {
 
     private boolean bench2;
 
-    /** 처음 하급 제작대 (이것만 연구소에서 바로 만들어요) */
+    /** 제작대 (제작대는 연구소에서 바로 만들어요) */
     public boolean starter(TechEntry e) {
         if (!e.ref.startsWith("station:")) return false;
         StationType t = plugin.stationTypes().type(e.ref.substring(8));
-        return t != null && t.work == com.ch.play.pal.WorkType.CRAFT && t.tier <= 1;
+        return t != null && t.work == com.ch.play.pal.WorkType.CRAFT;
     }
 
     /** 작업장 기술이면 제작대 레시피를 만들어 둬요 (없을 때만). 만들었으면 true */
@@ -368,8 +370,8 @@ public final class TechRegistry {
         int n = 2;
         while (plugin.recipes().all().containsKey(rid)) rid = b + n++;
         com.ch.play.station.CraftRecipe r = new com.ch.play.station.CraftRecipe(rid, res);
-        // 제작대는 한 단계 아래 제작대에서, 다른 작업장은 같은 등급 제작대에서
-        r.tier = Math.max(1, Math.min(3, t.work == com.ch.play.pal.WorkType.CRAFT ? t.tier - 1 : t.tier));
+        // 작업장은 같은 등급 제작대에서
+        r.tier = Math.max(1, Math.min(3, t.tier));
         r.seconds = 30 * Math.max(1, t.tier);
         r.research = e.ref;
         for (ItemStack m : e.materials) r.ingredients.add(m.clone());
@@ -379,10 +381,33 @@ public final class TechRegistry {
 
     /** 다른 기능(낚시 · 너클 · 레시피)이 다 켜진 뒤에 부르는 정리 */
     public void postLoad() {
-        if (benchAdded && bench2) return;
+        if (benchAdded && bench2 && bench3) return;
         benchV1();
         benchV2();
+        benchV3();
         save();
+    }
+
+    private boolean bench3;
+
+    /** 제작대 레시피는 빼요 (제작대는 연구소에서), 작업장 레시피는 그 작업장 등급 제작대에서 */
+    private void benchV3() {
+        if (bench3) return;
+        bench3 = true;
+        boolean changed = plugin.recipes().all().values().removeIf(r -> {
+            if (r.research == null || !r.research.startsWith("station:")) return false;
+            StationType t = plugin.stationTypes().type(r.research.substring(8));
+            return t != null && t.work == com.ch.play.pal.WorkType.CRAFT;
+        });
+        for (com.ch.play.station.CraftRecipe r : plugin.recipes().all().values()) {
+            if (r.research == null || !r.research.startsWith("station:")) continue;
+            StationType t = plugin.stationTypes().type(r.research.substring(8));
+            if (t != null && r.tier != Math.max(1, Math.min(3, t.tier))) {
+                r.tier = Math.max(1, Math.min(3, t.tier));
+                changed = true;
+            }
+        }
+        if (changed) plugin.recipes().save();
     }
 
     private void benchV2() {
