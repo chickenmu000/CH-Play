@@ -81,6 +81,7 @@ public final class FoodService {
         if (it == null || it.getType().isAir()) return 0;
         double dish = plugin.cooking() == null ? 0 : plugin.cooking().hungerOf(it);
         if (dish > 0) return dish;
+        if ("pal_feed_low".equals(Materials.idOf(it))) return Materials.FEED_LOW;
         for (Custom c : custom) if (c.item.isSimilar(it)) return c.value;
         Double v = values.get(it.getType());
         if (v != null) return v;

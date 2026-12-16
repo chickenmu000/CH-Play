@@ -56,6 +56,8 @@ public final class StationRegistry {
 
     // ------------------------------------------------------------------ 불러오기 · 저장
 
+    private boolean feedV1;
+
     public void load() {
         types.clear();
         File f = new File(plugin.getDataFolder(), "station-types.yml");
@@ -95,6 +97,17 @@ public final class StationRegistry {
             craftDefaults();
             save();
         }
+        feedV1 = y.getBoolean("_feed-v1", false);
+        if (!feedV1) {
+            // 하급 채집장: 달콤한 열매 → 하급 펠먹이
+            StationType g = types.get(WorkType.GATHER.korean + "_" + StationType.tierName(1));
+            if (g != null) {
+                g.products.removeIf(pr -> pr.item != null && pr.item.getType() == Material.SWEET_BERRIES && !pr.item.hasItemMeta());
+                g.products.add(0, new StationType.Product(Materials.palFeedLow(1), 100));
+            }
+            feedV1 = true;
+            save();
+        }
         if (!y.getBoolean("_ranch-added", false)) {
             ranchDefaults();
             save();
@@ -105,6 +118,7 @@ public final class StationRegistry {
         YamlConfiguration y = new YamlConfiguration();
         y.set("_craft-added", true);
         y.set("_ranch-added", true);
+        if (feedV1) y.set("_feed-v1", true);
         for (StationType t : types.values()) {
             ConfigurationSection s = y.createSection(t.id);
             s.set("name", t.name);
@@ -162,7 +176,9 @@ public final class StationRegistry {
         def(WorkType.MINING, "채광장", 2, Material.COBBLESTONE, 2, 100, Material.COAL, 1, 50, Material.RAW_IRON, 1, 40);
         def(WorkType.MINING, "채광장", 3, Material.RAW_IRON, 1, 60, Material.RAW_GOLD, 1, 30, Material.DIAMOND, 1, 5);
 
-        def(WorkType.GATHER, "채집장", 1, Material.SWEET_BERRIES, 2, 100);
+        def(WorkType.GATHER, "채집장", 1);
+        types.get(WorkType.GATHER.korean + "_" + StationType.tierName(1)).products.add(new StationType.Product(Materials.palFeedLow(1), 100));
+        feedV1 = true;
         def(WorkType.GATHER, "채집장", 2, Material.SWEET_BERRIES, 2, 100, Material.APPLE, 1, 40);
         def(WorkType.GATHER, "채집장", 3, Material.GLOW_BERRIES, 2, 100, Material.APPLE, 1, 60, Material.HONEYCOMB, 1, 20);
 

@@ -31,8 +31,23 @@ public final class Materials {
         return make(Material.STRING, "fiber", "&f섬유", List.of("&7목장 펠의 털을 모아 꼰 섬유.", "&8재료"), n);
     }
 
+    /** 하급 펠먹이: 음식통에 넣으면 펠 배고픔 +FEED_LOW */
+    public static final double FEED_LOW = 35;
+
+    public static ItemStack palFeedLow(int n) {
+        return make(Material.WHEAT_SEEDS, "pal_feed_low", "&e하급 펠먹이", List.of("&7펠들이 좋아하는 바삭한 사료.",
+                "&7음식통에 넣으면 펠 배고픔 &a+" + (int) FEED_LOW, "&8펠 먹이"), n);
+    }
+
+    /** CH 재료 ID (아니면 null) */
+    public static String idOf(ItemStack it) {
+        if (it == null || !it.hasItemMeta()) return null;
+        return it.getItemMeta().getPersistentDataContainer().get(KEY, PersistentDataType.STRING);
+    }
+
     public static ItemStack byId(String id, int n) {
         return switch (id) {
+            case "pal_feed_low", "하급펠먹이", "펠먹이" -> palFeedLow(n);
             case "tough_leather", "질긴가죽", "질긴_가죽" -> toughLeather(n);
             case "fiber", "섬유" -> fiber(n);
             case "steel", "강철" -> steel(n);
