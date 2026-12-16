@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.12.1'
+version: '2.13.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -78,6 +78,18 @@ commands:
     description: 마을 관리 (관리자)
     aliases: [villageadmin]
     usage: /마을관리 [이동|삭제] <마을>
+  상인:
+    description: 떠돌이 상인에게 가기
+    aliases: [merchant]
+    usage: /상인
+  상인관리:
+    description: 떠돌이 상인 관리
+    permission: chplay.admin
+    usage: /상인관리 [부르기|보내기|리로드]
+  요리관리:
+    description: 요리 관리
+    permission: chplay.admin
+    usage: /요리관리 [리로드|조리대|지급]
 permissions:
   chplay.admin:
     description: 거주구역 관리

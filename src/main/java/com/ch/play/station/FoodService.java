@@ -79,6 +79,8 @@ public final class FoodService {
     /** 음식 하나로 차는 배고픔 (0 = 음식 아님) */
     public double value(ItemStack it) {
         if (it == null || it.getType().isAir()) return 0;
+        double dish = plugin.cooking() == null ? 0 : plugin.cooking().hungerOf(it);
+        if (dish > 0) return dish;
         for (Custom c : custom) if (c.item.isSimilar(it)) return c.value;
         Double v = values.get(it.getType());
         if (v != null) return v;
@@ -179,7 +181,11 @@ public final class FoodService {
     }
 
     /** 이 땅의 음식통에서 음식 하나를 먹어요. 찬 배고픔 (없으면 0) */
+    /** 마지막으로 먹은 음식 (요리 효과용, 못 먹었으면 null) */
+    public ItemStack lastEaten;
+
     public double eat(Plot plot) {
+        lastEaten = null;
         for (FoodBox b : boxes.values()) {
             if (!plot.world.equals(b.world) || !plot.contains(b.x, b.z)) continue;
             ItemStack[] items = b.getInventory().getContents();
@@ -187,6 +193,8 @@ public final class FoodService {
                 double v = value(items[i]);
                 if (v <= 0) continue;
                 ItemStack it = items[i];
+                lastEaten = it.clone();
+                lastEaten.setAmount(1);
                 it.setAmount(it.getAmount() - 1);
                 b.getInventory().setItem(i, it.getAmount() <= 0 ? null : it);
                 dirty = true;

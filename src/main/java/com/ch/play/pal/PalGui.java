@@ -181,6 +181,14 @@ public final class PalGui implements InventoryHolder {
                     List.of(plugin.expeditions().awayAny(pal.id) ? "&6원정 중" : working ? "&a일하는 중: &f" + plugin.stations().stationName(pal.station) : "&7쉬는 중 &8(작업장을 우클릭해서 배치)",
                             "&bLv." + pal.level + " &7· 배고픔 &f" + Text.money(plugin.palStorage().hungerCut(pal.level)) + "% &7덜 줄어요")));
 
+            List<String> tl = new ArrayList<>(plugin.traits().lore(pal));
+            long cookLeft = plugin.cooking().buffLeft(pal.id);
+            if (cookLeft > 0) {
+                tl.add("");
+                tl.add("&6요리 효과: 작업 속도 &a×" + Text.money(plugin.cooking().buff(pal.id)) + " &7(" + Text.time(cookLeft) + ")");
+            }
+            inventory.setItem(12, Text.item(pal.traits.isEmpty() ? Material.GRAY_DYE : Material.NETHER_STAR, "&d특성", tl));
+
             if (t != null) inventory.setItem(11, Text.item(Material.ENDER_EYE, "&d필요 스피어", List.of(
                     "&f" + plugin.pals().sphereNameForTier(t.requiredTier()) + " 이상 &8(등급 " + t.requiredTier() + ")")));
 
@@ -238,8 +246,10 @@ public final class PalGui implements InventoryHolder {
                 PalType t = plugin.pals().type(pal.type);
                 String name = pal.nick.isEmpty() ? (t == null ? "&c" + pal.type : t.name) : "&f" + pal.nick;
                 boolean working = pal.station != null && !pal.station.isEmpty() || plugin.expeditions().awayAny(pal.id);
+                String tt = plugin.traits().text(pal);
                 ItemStack it = named(icon(t), name, List.of(
                         "&7" + (t == null ? "?" : t.rarityText()) + (working ? " &a· 일하는 중" : ""),
+                        tt.isEmpty() ? "&8특성 없음" : tt,
                         "", "&e클릭: 정보 보기"));
                 if (pal.id.equals(selected)) {
                     ItemMeta m = it.getItemMeta();

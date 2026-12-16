@@ -16,6 +16,8 @@ public final class OwnedPal {
     /** 잡을 때의 레벨 (높을수록 배고픔이 천천히 줄어요) */
     public int level = 1;
     public final long caughtAt;
+    /** 특성 (traits.yml 의 ID) */
+    public final java.util.List<String> traits = new java.util.ArrayList<>();
 
     public OwnedPal(UUID id, String type, long caughtAt) {
         this.id = id;

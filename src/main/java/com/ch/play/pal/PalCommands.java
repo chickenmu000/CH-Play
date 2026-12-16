@@ -125,7 +125,8 @@ public final class PalCommands implements TabExecutor {
             case "리로드" -> {
                 plugin.knuckles().load();
                 plugin.pals().load();
-                plugin.msg(sender, "펠 · 스피어를 다시 불러왔어요.");
+                plugin.traits().load();
+                plugin.msg(sender, "펠 · 스피어 · 특성을 다시 불러왔어요.");
             }
             default -> plugin.msg(sender, "&7/펠관리 [스피어|스피어모양|너클|너클모양|리로드]");
         }

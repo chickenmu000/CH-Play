@@ -74,7 +74,8 @@ public final class PalBoxNet {
                     t != null && t.mount ? "1" : "0",
                     String.valueOf(t != null && t.mount ? plugin.mounts().speedOf(me, pal) : 0),
                     String.valueOf(pal.level),
-                    Text.money(plugin.palStorage().hungerCut(pal.level))};
+                    Text.money(plugin.palStorage().hungerCut(pal.level)),
+                    traitField(pal)};
             sb.append('|');
             for (int i = 0; i < f.length; i++) {
                 if (i > 0) sb.append('~');
@@ -82,6 +83,24 @@ public final class PalBoxNet {
             }
         }
         Net.send(p, sb.toString());
+    }
+
+    /** 특성: 이름^색^효과 , 로 이어요 */
+    private String traitField(OwnedPal pal) {
+        StringJoiner j = new StringJoiner(",");
+        for (String id : pal.traits) {
+            Traits.Trait t = plugin.traits().get(id);
+            if (t == null) continue;
+            String eff = t.effects() + (t.desc.isEmpty() ? "" : " / " + t.desc);
+            j.add(strip(t.name) + "^" + Integer.toHexString(t.rgb()) + "^" + strip(eff));
+        }
+        long left = plugin.cooking().buffLeft(pal.id);
+        if (left > 0) j.add("요리 효과^ffb347^" + strip("작업 속도 x" + Text.money(plugin.cooking().buff(pal.id)) + " (" + Text.time(left) + " 남음)"));
+        return j.toString();
+    }
+
+    private static String strip(String s) {
+        return s.replace(",", " ").replace("^", " ").replace("~", " ").replace("|", " ");
     }
 
     private OwnedPal find(Player p, String id) {

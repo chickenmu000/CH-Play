@@ -67,6 +67,7 @@ public final class TechRegistry {
             return k == null ? null : plugin.knuckles().item(k);
         }
         if (e.ref.equals("foodbox")) return plugin.food().item(1);
+        if (e.ref.equals("cooking")) return plugin.cooking() == null ? null : plugin.cooking().item(1);
         if (e.ref.equals("guestbook")) return plugin.guestbooks() == null ? null : plugin.guestbooks().item(1);
         if (e.ref.equals("fishrod")) return plugin.fishing() == null ? null : plugin.fishing().rod(1);
         if (e.ref.equals("expedition")) return plugin.expeditions() == null ? null : plugin.expeditions().item(1);
@@ -208,6 +209,7 @@ public final class TechRegistry {
         benchAdded = y.getBoolean("_bench-v1", false);
         bench2 = y.getBoolean("_bench-v2", false);
         bench3 = y.getBoolean("_bench-v3", false);
+        cook1 = y.getBoolean("_cook-v1", false);
         matAdded = y.getBoolean("_mat-v1", false);
         if (!matAdded) {
             if (entries.values().stream().noneMatch(x -> x.ref.equals("recipe:강철"))) def("recipe:강철", 1, 1);
@@ -243,6 +245,7 @@ public final class TechRegistry {
         if (benchAdded) y.set("_bench-v1", true);
         if (bench2) y.set("_bench-v2", true);
         if (bench3) y.set("_bench-v3", true);
+        if (cook1) y.set("_cook-v1", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -285,6 +288,7 @@ public final class TechRegistry {
         if (ref.startsWith("recipe:")) return ref.substring(7);
         if (ref.startsWith("knuckle:")) return "너클";
         if (ref.equals("foodbox")) return "음식통";
+        if (ref.equals("cooking")) return "조리대";
         return ref;
     }
 
@@ -381,11 +385,38 @@ public final class TechRegistry {
 
     /** 다른 기능(낚시 · 너클 · 레시피)이 다 켜진 뒤에 부르는 정리 */
     public void postLoad() {
-        if (benchAdded && bench2 && bench3) return;
+        if (benchAdded && bench2 && bench3 && cook1) return;
         benchV1();
         benchV2();
         benchV3();
+        cookV1();
         save();
+    }
+
+    private boolean cook1;
+
+    /** 조리대: 연구 1레벨, 하급 제작대에서 */
+    private void cookV1() {
+        if (cook1) return;
+        cook1 = true;
+        if (entries.values().stream().noneMatch(x -> x.ref.equals("cooking")))
+            def("cooking", 1, 1, Material.COBBLESTONE, 16, Material.OAK_LOG, 8, Material.IRON_INGOT, 2);
+        if (plugin.recipes().all().values().stream().noneMatch(r -> "cooking".equals(r.research))) {
+            ItemStack res = plugin.cooking() == null ? null : plugin.cooking().item(1);
+            if (res == null) return;
+            String rid = "조리대";
+            int n = 2;
+            while (plugin.recipes().all().containsKey(rid)) rid = "조리대" + n++;
+            com.ch.play.station.CraftRecipe r = new com.ch.play.station.CraftRecipe(rid, res);
+            r.tier = 1;
+            r.seconds = 30;
+            r.research = "cooking";
+            r.ingredients.add(new ItemStack(Material.COBBLESTONE, 16));
+            r.ingredients.add(new ItemStack(Material.OAK_LOG, 8));
+            r.ingredients.add(new ItemStack(Material.IRON_INGOT, 2));
+            plugin.recipes().all().put(rid, r);
+            plugin.recipes().save();
+        }
     }
 
     private boolean bench3;

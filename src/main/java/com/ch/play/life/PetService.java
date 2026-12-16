@@ -84,7 +84,8 @@ public final class PetService implements Listener {
             return false;
         }
         long now = System.currentTimeMillis();
-        boostUntil.put(wk.pal(), now + seconds() * 1000L);
+        double petMul = plugin.traits().pet(plugin.palStorage().find(wk.owner(), wk.pal()));
+        boostUntil.put(wk.pal(), now + (long) (seconds() * 1000L * petMul));
         readyAt.put(wk.pal(), now + cooldown() * 1000L);
         var l = mob.getLocation().add(0, mob.getHeight() + 0.3, 0);
         mob.getWorld().spawnParticle(Particle.HEART, l, 6, 0.4, 0.3, 0.4, 0);

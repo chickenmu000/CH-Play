@@ -76,7 +76,7 @@ public final class MountService implements Listener {
             pal.speed = plugin.pals().rollSpeed(plugin.pals().type(pal.type));
             plugin.palStorage().save(owner);
         }
-        return pal.speed;
+        return (int) Math.max(1, Math.min(100, Math.round(pal.speed * plugin.traits().mount(pal))));
     }
 
     /** 탑승 속도 → 초당 블록 */

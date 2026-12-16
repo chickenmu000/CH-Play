@@ -38,6 +38,9 @@ public final class CHPlay extends JavaPlugin {
     private MountService mounts;
     private WildPalService wildPals;
     private KnuckleService knuckles;
+    private com.ch.play.pal.Traits traits;
+    private com.ch.play.life.CookingService cooking;
+    private com.ch.play.life.MerchantService merchant;
     private String channel;
     private StationRegistry stationTypes;
     private StationService stations;
@@ -93,6 +96,8 @@ public final class CHPlay extends JavaPlugin {
         // 2단계 펠
         pals = new PalRegistry(this);
         pals.load();
+        traits = new com.ch.play.pal.Traits(this);
+        traits.load();
         palStorage = new PalStorage(this);
         capture = new CaptureService(this);
         palBox = new PalBoxNet(this);
@@ -132,7 +137,8 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(stationListener, this);
         // ItemsAdder 가구 (작업장 · 음식통). ItemsAdder 가 늦게 켜져도 되게 다음 틱에
         getServer().getScheduler().runTask(this, () -> IA.listen(this, (p, ent, br) ->
-                stationListener.furniture(p, ent, br) || foodListener.furniture(p, ent, br)));
+                stationListener.furniture(p, ent, br) || foodListener.furniture(p, ent, br)
+                        || (cooking != null && cooking.furniture(p, ent, br))));
         PluginCommand sc = getCommand("작업장관리");
         if (sc != null) {
             StationCommands scmd = new StationCommands(this);
@@ -169,6 +175,23 @@ public final class CHPlay extends JavaPlugin {
         // 낚시
         fishing = new com.ch.play.fish.FishService(this);
         fishing.load();
+        // 요리 · 떠돌이 상인
+        cooking = new com.ch.play.life.CookingService(this);
+        cooking.load();
+        getServer().getPluginManager().registerEvents(cooking, this);
+        getServer().getScheduler().runTaskTimer(this, cooking::tick, 20, 20);
+        merchant = new com.ch.play.life.MerchantService(this);
+        merchant.load();
+        getServer().getPluginManager().registerEvents(merchant, this);
+        merchant.start();
+        com.ch.play.life.LifeCommands lifeCmd = new com.ch.play.life.LifeCommands(this);
+        for (String n : new String[]{"상인", "상인관리", "요리관리"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(lifeCmd);
+                pc.setTabCompleter(lifeCmd);
+            }
+        }
         tech.postLoad();
         fishing.registerRecipe();
         fishing.start();
@@ -237,6 +260,8 @@ public final class CHPlay extends JavaPlugin {
             if (h instanceof BuyGui || h instanceof LandAdminGui || h instanceof PalGui || h instanceof StationMenu) p.closeInventory();
         }
         if (mounts != null) mounts.endAll();
+        if (merchant != null) merchant.stop();
+        if (cooking != null) cooking.save();
         if (wildPals != null) wildPals.stop();
         if (stations != null) {
             stations.stop();
@@ -275,6 +300,9 @@ public final class CHPlay extends JavaPlugin {
     public MountService mounts() { return mounts; }
     public WildPalService wildPals() { return wildPals; }
     public KnuckleService knuckles() { return knuckles; }
+    public com.ch.play.pal.Traits traits() { return traits; }
+    public com.ch.play.life.CookingService cooking() { return cooking; }
+    public com.ch.play.life.MerchantService merchant() { return merchant; }
     public StationRegistry stationTypes() { return stationTypes; }
     public StationService stations() { return stations; }
     public RecipeRegistry recipes() { return recipes; }

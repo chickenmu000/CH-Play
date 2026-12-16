@@ -316,6 +316,7 @@ public final class StationService {
             if (cr != null && hasIngredients(st.input, cr)) {
                 consume(st.input, cr);
                 add(st.storage, cr.result.clone());
+                if (st.luck > 0 && ThreadLocalRandom.current().nextDouble() < st.luck) add(st.storage, cr.result.clone());
             }
             st.full = full(st, t);
             return;
@@ -325,6 +326,7 @@ public final class StationService {
             if (p.item == null || p.item.getType().isAir()) continue;
             if (r.nextDouble() * 100 >= p.chance) continue;
             add(st.storage, p.item.clone());
+            if (st.luck > 0 && r.nextDouble() < st.luck) add(st.storage, p.item.clone());
         }
         st.full = full(st, t);
     }
@@ -366,6 +368,7 @@ public final class StationService {
             double drain = food.perMinute / 60.0 * (st.active ? 1 : 0.1);
 
             double rate = 0;
+            double luck = 0;
             boolean hungry = false;
             if (t != null) for (Station.Worker wk : st.workers) {
                 int lv = level(wk, t);
@@ -373,17 +376,22 @@ public final class StationService {
                 double h = st.hunger(wk.pal());
                 OwnedPal op = plugin.palStorage().find(wk.owner(), wk.pal());
                 double cut = op == null ? 0 : plugin.palStorage().hungerCut(op.level);
-                if (working) h -= drain * (1 - cut / 100.0);
-                if (h < food.eatBelow) h += food.eat(plot);
+                if (working) h -= drain * (1 - cut / 100.0) * plugin.traits().hunger(op);
+                if (h < food.eatBelow) {
+                    h += food.eat(plot);
+                    if (food.lastEaten != null) plugin.cooking().palAte(wk.pal(), food.lastEaten, op);
+                }
                 h = Math.max(0, Math.min(100, h));
                 st.hunger.put(wk.pal(), h);
                 if (h <= 0) {
                     hungry = true;
                     continue;
                 }
-                rate += speed(lv) * plugin.pets().boost(wk.pal());
+                rate += speed(lv) * plugin.pets().boost(wk.pal()) * plugin.traits().work(op) * plugin.cooking().buff(wk.pal());
+                luck += plugin.traits().luck(op);
             }
             st.hungry = hungry;
+            st.luck = st.workers.isEmpty() ? 0 : Math.min(1, luck / st.workers.size());
             if (!st.active) rate /= 10.0;
             st.rate = rate;
 

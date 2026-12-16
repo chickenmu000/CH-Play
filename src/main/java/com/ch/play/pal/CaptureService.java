@@ -360,6 +360,7 @@ public final class CaptureService {
                     OwnedPal pal = new OwnedPal(UUID.randomUUID(), t.id, System.currentTimeMillis());
                     pal.speed = reg().rollSpeed(t);
                     pal.level = mobLevel;
+                    pal.traits.addAll(plugin.traits().roll());
                     plugin.palStorage().get(p.getUniqueId()).add(pal);
                     plugin.palStorage().save(p.getUniqueId());
                     if (p.isOnline()) plugin.pioneer().onCapture(p, t, mobLevel);
@@ -375,6 +376,15 @@ public final class CaptureService {
                                 Title.Times.times(Duration.ofMillis(150), Duration.ofMillis(1500), Duration.ofMillis(400))));
                         plugin.msg(p, "&a" + Text.plainName(t.name) + " &7Lv." + pal.level + " &f을(를) 잡았어요! &7(/펠 로 확인)"
                                 + (t.mount ? " &8· 탑승 속도 &f" + pal.speed : ""));
+                        if (!pal.traits.isEmpty()) {
+                            plugin.msg(p, "&7특성: " + plugin.traits().text(pal));
+                            boolean rare = false;
+                            for (String id : pal.traits) {
+                                var tr = plugin.traits().get(id);
+                                if (tr != null && tr.grade >= 4) rare = true;
+                            }
+                            if (rare) w.playSound(l, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1.3f);
+                        }
                     }
                 } else {
                     if (hidden) {

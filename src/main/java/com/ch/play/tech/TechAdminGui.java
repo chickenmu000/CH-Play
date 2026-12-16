@@ -88,6 +88,7 @@ public final class TechAdminGui implements InventoryHolder, StationMenu {
         for (TechEntry e : reg().entries().values()) used.add(e.ref);
         List<String> refs = new ArrayList<>();
         if (!used.contains("foodbox")) refs.add("foodbox");
+        if (!used.contains("cooking")) refs.add("cooking");
         for (StationType t : plugin.stationTypes().types().values()) if (!used.contains("station:" + t.id)) refs.add("station:" + t.id);
         for (String kid : plugin.knuckles().all().keySet()) if (!used.contains("knuckle:" + kid)) refs.add("knuckle:" + kid);
         for (String rid : plugin.recipes().all().keySet()) if (!used.contains("recipe:" + rid)) refs.add("recipe:" + rid);

@@ -45,6 +45,7 @@ public final class PalStorage {
                 p.hunger = s.getDouble("hunger", 100);
                 p.speed = s.getInt("speed", 0);
                 p.level = Math.max(1, s.getInt("level", 1));
+                p.traits.addAll(s.getStringList("traits"));
                 out.add(p);
             } catch (IllegalArgumentException ignored) {
             }
@@ -62,6 +63,7 @@ public final class PalStorage {
             y.set(b + "type", p.type);
             if (p.speed > 0) y.set(b + "speed", p.speed);
             if (p.level > 1) y.set(b + "level", p.level);
+            if (!p.traits.isEmpty()) y.set(b + "traits", p.traits);
             y.set(b + "nick", p.nick);
             y.set(b + "caught", p.caughtAt);
             if (p.station != null && !p.station.isEmpty()) y.set(b + "station", p.station);
