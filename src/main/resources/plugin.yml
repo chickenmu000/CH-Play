@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.13.0'
+version: '2.14.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -90,6 +90,14 @@ commands:
     description: 요리 관리
     permission: chplay.admin
     usage: /요리관리 [리로드|조리대|지급]
+  커플:
+    description: 커플 정보 · 헤어지기 · 이동
+    aliases: [couple]
+    usage: /커플 [수락|거절|헤어지기|이동]
+  커플관리:
+    description: 커플 관리
+    permission: chplay.admin
+    usage: /커플관리 [해제|반지] <닉>
 permissions:
   chplay.admin:
     description: 거주구역 관리

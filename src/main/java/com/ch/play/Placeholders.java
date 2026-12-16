@@ -44,6 +44,18 @@ public final class Placeholders extends PlaceholderExpansion {
             case "points" -> String.valueOf(plugin.tech().data(p).points);
             case "pals" -> String.valueOf(plugin.palStorage().get(p.getUniqueId()).size());
             case "dex" -> String.valueOf(plugin.tech().data(p).caught.size());
+            case "partner" -> {
+                var c = plugin.couples().of(p.getUniqueId());
+                yield c == null ? "" : c.otherName(p.getUniqueId());
+            }
+            case "couple_days" -> {
+                var c = plugin.couples().of(p.getUniqueId());
+                yield c == null ? "" : String.valueOf(c.days());
+            }
+            case "couple" -> {
+                var c = plugin.couples().of(p.getUniqueId());
+                yield c == null ? "" : c.married ? "💍" : "♥";
+            }
             default -> null;
         };
     }
