@@ -1,0 +1,16 @@
+# CH-RandomBox 설정
+prefix: "&6[랜덤박스] &f"
+
+# 보상 확률 최소값 (%)
+min-chance: 0.001
+# 이 확률(%) 이하 보상이 나오면 전체 방송 + 폭죽 + 디스코드 알림
+broadcast-chance: 1
+
+# 새로 만드는 박스의 기본 연출 (승천 / 룰렛 / 슬롯 / 소용돌이 / 즉시)
+default-animation: 승천
+
+# 디스코드 웹후크 (비우면 안 보내요)
+#  broadcast-webhook : 희귀 보상 당첨 알림 채널
+#  log-webhook       : 관리용 로그 채널 (모든 오픈 기록)
+broadcast-webhook: ""
+log-webhook: ""
