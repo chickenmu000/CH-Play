@@ -234,6 +234,7 @@ public final class CompanionService implements Listener {
             while (c.walked >= per) {
                 c.walked -= per;
                 addAffinity(p, pal, 1);
+                plugin.daily().progress(p, "walk", per);
                 if (ThreadLocalRandom.current().nextDouble() < giftChance(pal)) gift(p, c, pal);
             }
             if (ThreadLocalRandom.current().nextInt(12) == 0) {

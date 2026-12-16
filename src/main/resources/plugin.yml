@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.15.0'
+version: '2.16.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -98,6 +98,25 @@ commands:
     description: 커플 관리
     permission: chplay.admin
     usage: /커플관리 [해제|반지] <닉>
+  업적:
+    description: 업적 목록
+    aliases: [achievements]
+    usage: /업적
+  업적관리:
+    description: 업적 관리
+    permission: chplay.admin
+    usage: /업적관리 [리로드|확인 <닉>]
+  별교환:
+    description: 별조각 교환
+    usage: /별교환
+  별교환관리:
+    description: 별조각 교환 목록 관리
+    permission: chplay.admin
+    usage: /별교환관리
+  유성우관리:
+    description: 유성우 관리
+    permission: chplay.admin
+    usage: /유성우관리 [시작|끝|별조각|리로드]
 permissions:
   chplay.admin:
     description: 거주구역 관리

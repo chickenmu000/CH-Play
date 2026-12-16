@@ -43,6 +43,8 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.life.MerchantService merchant;
     private com.ch.play.life.CoupleService couples;
     private com.ch.play.pal.CompanionService companions;
+    private com.ch.play.life.AchievementService achievements;
+    private com.ch.play.life.MeteorService meteor;
     private String channel;
     private StationRegistry stationTypes;
     private StationService stations;
@@ -177,6 +179,28 @@ public final class CHPlay extends JavaPlugin {
         // 낚시
         fishing = new com.ch.play.fish.FishService(this);
         fishing.load();
+        // 업적 · 유성우
+        achievements = new com.ch.play.life.AchievementService(this);
+        achievements.load();
+        getServer().getScheduler().runTaskTimer(this, achievements::tick, 1200, 1200);
+        meteor = new com.ch.play.life.MeteorService(this);
+        meteor.load();
+        getServer().getPluginManager().registerEvents(meteor, this);
+        meteor.start();
+        for (String n : new String[]{"업적", "업적관리"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(achievements);
+                pc.setTabCompleter(achievements);
+            }
+        }
+        for (String n : new String[]{"별교환", "별교환관리", "유성우관리"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(meteor);
+                pc.setTabCompleter(meteor);
+            }
+        }
         // 요리 · 떠돌이 상인
         cooking = new com.ch.play.life.CookingService(this);
         cooking.load();
@@ -278,6 +302,8 @@ public final class CHPlay extends JavaPlugin {
         if (mounts != null) mounts.endAll();
         if (merchant != null) merchant.stop();
         if (companions != null) companions.stop();
+        if (meteor != null) meteor.stop();
+        if (achievements != null) achievements.saveAll();
         if (cooking != null) cooking.save();
         if (wildPals != null) wildPals.stop();
         if (stations != null) {
@@ -322,6 +348,8 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.life.MerchantService merchant() { return merchant; }
     public com.ch.play.life.CoupleService couples() { return couples; }
     public com.ch.play.pal.CompanionService companions() { return companions; }
+    public com.ch.play.life.AchievementService achievements() { return achievements; }
+    public com.ch.play.life.MeteorService meteor() { return meteor; }
     public StationRegistry stationTypes() { return stationTypes; }
     public StationService stations() { return stations; }
     public RecipeRegistry recipes() { return recipes; }

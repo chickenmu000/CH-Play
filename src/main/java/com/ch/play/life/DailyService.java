@@ -212,6 +212,7 @@ public final class DailyService implements Listener, TabExecutor {
 
     /** 다른 기능에서 불러요: 이 종류 의뢰 진행 +n */
     public void progress(Player p, String type, int n) {
+        if (p != null && n > 0 && plugin.achievements() != null) plugin.achievements().add(p, type, n);
         if (p == null || n <= 0) return;
         Prog pg = prog(p.getUniqueId());
         boolean any = false;
@@ -235,6 +236,7 @@ public final class DailyService implements Listener, TabExecutor {
         if (pg.claimed.contains(t.id()) || pg.progress.getOrDefault(t.id(), 0) < t.amount()) return;
         pg.claimed.add(t.id());
         saveProg(p.getUniqueId());
+        if (plugin.achievements() != null) plugin.achievements().add(p, "daily", 1);
         if (t.gold() > 0) plugin.economy().deposit(p, t.gold());
         if (t.exp() > 0) plugin.pioneer().addExp(p, t.exp(), "의뢰");
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.2f, 1.5f);

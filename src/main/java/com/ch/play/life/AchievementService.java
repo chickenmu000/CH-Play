@@ -1,0 +1,407 @@
+package com.ch.play.life;
+
+import com.ch.play.CHPlay;
+import com.ch.play.Text;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.*;
+
+/**
+ * 업적 (achievements.yml · achievement-data/<uuid>.yml)
+ *  - 기록(type): 펠 포획 · 요리 · 낚시 · 쓰다듬기 · 산책 · 원정 · 상인 · 별조각 · 의뢰 ... (의뢰 진행과 같이 세요)
+ *  - 상태(type): level(개척 레벨) · dex(도감) · couple_days · married · affinity(최고 친밀도)
+ *  - 달성하면 칭호(CH-RPGcore) · 골드 · 개척 경험치
+ *  /업적 : 목록 · /업적관리 리로드 | 확인 <닉>
+ */
+public final class AchievementService implements TabExecutor {
+
+    public static final class Ach {
+        public final String id;
+        public String name, desc = "", type;
+        public long goal = 1;
+        public String titleId = "", titleDisplay = "";
+        public double gold;
+        public long exp;
+        public Material icon = Material.BOOK;
+        public boolean hidden;
+
+        Ach(String id, String name, String type, long goal) {
+            this.id = id;
+            this.name = name;
+            this.type = type;
+            this.goal = goal;
+        }
+    }
+
+    private static final Set<String> STATE = Set.of("level", "dex", "couple", "couple_days", "married", "affinity");
+
+    private final CHPlay plugin;
+    private final Map<String, Ach> list = new LinkedHashMap<>();
+    private final Map<UUID, Map<String, Long>> counts = new HashMap<>();
+    private final Map<UUID, Set<String>> done = new HashMap<>();
+
+    public AchievementService(CHPlay plugin) {
+        this.plugin = plugin;
+    }
+
+    // ------------------------------------------------------------------ 기록
+
+    private Map<String, Long> counts(UUID id) {
+        if (!counts.containsKey(id)) loadPlayer(id);
+        return counts.get(id);
+    }
+
+    private Set<String> done(UUID id) {
+        if (!done.containsKey(id)) loadPlayer(id);
+        return done.get(id);
+    }
+
+    public void add(Player p, String type, long n) {
+        if (p == null || n <= 0) return;
+        counts(p.getUniqueId()).merge(type, n, Long::sum);
+        dirty.add(p.getUniqueId());
+        check(p, type);
+    }
+
+    private final Set<UUID> dirty = new HashSet<>();
+
+    public long value(Player p, Ach a) {
+        UUID id = p.getUniqueId();
+        return switch (a.type) {
+            case "level" -> plugin.tech().data(p).level;
+            case "dex" -> plugin.tech().data(p).caught.size();
+            case "couple" -> plugin.couples() != null && plugin.couples().of(id) != null ? 1 : 0;
+            case "couple_days" -> {
+                var c = plugin.couples() == null ? null : plugin.couples().of(id);
+                yield c == null ? 0 : (System.currentTimeMillis() - c.since) / 86_400_000L + 1;
+            }
+            case "married" -> {
+                var c = plugin.couples() == null ? null : plugin.couples().of(id);
+                yield c != null && c.married ? 1 : 0;
+            }
+            case "affinity" -> {
+                int best = 0;
+                for (var op : plugin.palStorage().get(id)) best = Math.max(best, com.ch.play.pal.CompanionService.affinityLevel(op));
+                yield best;
+            }
+            default -> counts(id).getOrDefault(a.type, 0L);
+        };
+    }
+
+    /** type 이 null 이면 상태 업적 전부 */
+    public void check(Player p, String type) {
+        Set<String> d = done(p.getUniqueId());
+        for (Ach a : list.values()) {
+            if (d.contains(a.id)) continue;
+            if (type != null && !a.type.equals(type)) continue;
+            if (type == null && !STATE.contains(a.type)) continue;
+            if (value(p, a) >= a.goal) complete(p, a);
+        }
+    }
+
+    private void complete(Player p, Ach a) {
+        done(p.getUniqueId()).add(a.id);
+        dirty.add(p.getUniqueId());
+        savePlayer(p.getUniqueId());
+        p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.1f);
+        p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&6업적 달성!"), Text.c("&f" + a.name)));
+        List<String> got = new ArrayList<>();
+        if (a.gold > 0 && plugin.economy().ok()) {
+            plugin.economy().deposit(p, a.gold);
+            got.add("&6" + Text.money(a.gold) + " 골드");
+        }
+        if (a.exp > 0) {
+            plugin.pioneer().addExp(p, a.exp, "업적");
+            got.add("&b개척 경험치 " + a.exp);
+        }
+        if (!a.titleId.isEmpty() && grantTitle(p, a)) got.add("&d칭호 " + a.titleDisplay);
+        plugin.msg(p, "&6&l업적 달성! &f" + a.name + (got.isEmpty() ? "" : " &7→ " + String.join("&7, ", got)));
+        if (plugin.getConfig().getBoolean("achievements.announce", true) && (!a.titleId.isEmpty())) {
+            Bukkit.getServer().sendMessage(Text.c("&6[업적] &f" + p.getName() + " &7님이 &e" + a.name + " &7업적을 달성했어요!"));
+        }
+    }
+
+    /** CH-RPGcore 칭호 주기 (없으면 만들어요) */
+    private boolean grantTitle(Player p, Ach a) {
+        var core = Bukkit.getPluginManager().getPlugin("CH-RPGcore");
+        if (core == null || !core.isEnabled()) return false;
+        try {
+            Object social = core.getClass().getMethod("social").invoke(core);
+            if (social == null) return false;
+            social.getClass().getMethod("grant", UUID.class, String.class, String.class, String.class)
+                    .invoke(social, p.getUniqueId(), a.titleId, a.titleDisplay, a.name + " 업적");
+            return true;
+        } catch (Throwable t) {
+            plugin.getLogger().warning("칭호 지급 실패 (CH-RPGcore 버전 확인): " + t);
+            return false;
+        }
+    }
+
+    /** 1분마다: 상태 업적 · 저장 */
+    public void tick() {
+        for (Player p : Bukkit.getOnlinePlayers()) check(p, null);
+        for (UUID id : new ArrayList<>(dirty)) savePlayer(id);
+        dirty.clear();
+    }
+
+    // ------------------------------------------------------------------ 창
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equals("업적관리")) {
+            if (!sender.hasPermission("chplay.admin")) return true;
+            if (args.length >= 1 && args[0].equals("리로드")) {
+                load();
+                plugin.msg(sender, "&a업적을 다시 불러왔어요. (" + list.size() + "개)");
+            } else if (args.length >= 2 && args[0].equals("확인")) {
+                Player t = Bukkit.getPlayerExact(args[1]);
+                if (t != null) {
+                    check(t, null);
+                    for (Ach a : list.values()) if (!STATE.contains(a.type)) check(t, a.type);
+                    plugin.msg(sender, "&a" + t.getName() + " 업적을 다시 확인했어요.");
+                }
+            } else plugin.msg(sender, "&7/업적관리 리로드 · /업적관리 확인 <닉>");
+            return true;
+        }
+        if (sender instanceof Player p) {
+            check(p, null);
+            new Gui(p, 0).open();
+        }
+        return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!command.getName().equals("업적관리")) return List.of();
+        if (args.length == 1) return List.of("리로드", "확인");
+        List<String> out = new ArrayList<>();
+        if (args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+        return out;
+    }
+
+    private final class Gui implements InventoryHolder, com.ch.play.station.StationMenu {
+        private final Player viewer;
+        private final int page;
+        private final Inventory inv;
+
+        Gui(Player viewer, int page) {
+            this.viewer = viewer;
+            this.page = page;
+            this.inv = Bukkit.createInventory(this, 54, Text.c("&8업적"));
+        }
+
+        @Override
+        public Inventory getInventory() { return inv; }
+
+        void open() {
+            render();
+            viewer.openInventory(inv);
+        }
+
+        private List<Ach> shown() {
+            Set<String> d = done(viewer.getUniqueId());
+            List<Ach> l = new ArrayList<>();
+            for (Ach a : list.values()) if (!a.hidden || d.contains(a.id)) l.add(a);
+            return l;
+        }
+
+        void render() {
+            inv.clear();
+            Set<String> d = done(viewer.getUniqueId());
+            List<Ach> l = shown();
+            int per = 45;
+            for (int i = 0; i < per; i++) {
+                int idx = page * per + i;
+                if (idx >= l.size()) break;
+                Ach a = l.get(idx);
+                boolean ok = d.contains(a.id);
+                long v = Math.min(a.goal, value(viewer, a));
+                int pct = (int) (v * 100 / Math.max(1, a.goal));
+                List<String> lore = new ArrayList<>();
+                if (!a.desc.isEmpty()) lore.add("&7" + a.desc);
+                lore.add("");
+                lore.add(ok ? "&a달성!" : com.ch.play.station.StationService.bar(pct) + " &f" + Text.money(v) + "&7/" + Text.money(a.goal));
+                lore.add("");
+                lore.add("&f보상:");
+                if (!a.titleId.isEmpty()) lore.add("&7 · 칭호 " + a.titleDisplay);
+                if (a.gold > 0) lore.add("&7 · &6" + Text.money(a.gold) + " 골드");
+                if (a.exp > 0) lore.add("&7 · &b개척 경험치 " + a.exp);
+                ItemStack it = Text.item(ok ? a.icon : Material.GRAY_DYE, (ok ? "&a✔ " : "&f") + a.name, lore);
+                if (ok) {
+                    ItemMeta m = it.getItemMeta();
+                    m.setEnchantmentGlintOverride(true);
+                    it.setItemMeta(m);
+                }
+                inv.setItem(i, it);
+            }
+            ItemStack line = Text.item(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
+            for (int i = 45; i < 54; i++) inv.setItem(i, line);
+            int got = 0;
+            for (Ach a : list.values()) if (d.contains(a.id)) got++;
+            inv.setItem(49, Text.item(Material.GOLDEN_HELMET, "&6업적 " + got + "&7/" + list.size(), List.of(
+                    "&7업적을 달성하면 칭호를 받아요.", "&7칭호는 &f/칭호 &7에서 달 수 있어요.")));
+            if (page > 0) inv.setItem(45, Text.item(Material.ARROW, "&e◀ 이전", List.of()));
+            if ((page + 1) * per < l.size()) inv.setItem(53, Text.item(Material.ARROW, "&e다음 ▶", List.of()));
+        }
+
+        @Override
+        public void click(Player p, int slot, ClickType click) {
+            if (slot == 45 && page > 0) new Gui(p, page - 1).open();
+            else if (slot == 53 && (page + 1) * 45 < shown().size()) new Gui(p, page + 1).open();
+        }
+    }
+
+    // ------------------------------------------------------------------ 저장
+
+    private File file(UUID id) {
+        return new File(plugin.getDataFolder(), "achievement-data/" + id + ".yml");
+    }
+
+    private void loadPlayer(UUID id) {
+        Map<String, Long> c = new HashMap<>();
+        Set<String> d = new HashSet<>();
+        File f = file(id);
+        if (f.exists()) {
+            YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
+            ConfigurationSection cs = y.getConfigurationSection("counts");
+            if (cs != null) for (String k : cs.getKeys(false)) c.put(k, cs.getLong(k));
+            d.addAll(y.getStringList("done"));
+        }
+        counts.put(id, c);
+        done.put(id, d);
+    }
+
+    public void savePlayer(UUID id) {
+        if (!counts.containsKey(id)) return;
+        YamlConfiguration y = new YamlConfiguration();
+        for (Map.Entry<String, Long> e : counts.get(id).entrySet()) y.set("counts." + e.getKey(), e.getValue());
+        y.set("done", new ArrayList<>(done.get(id)));
+        try {
+            file(id).getParentFile().mkdirs();
+            y.save(file(id));
+        } catch (IOException e) {
+            plugin.getLogger().warning("업적 저장 실패: " + e.getMessage());
+        }
+    }
+
+    public void unload(UUID id) {
+        savePlayer(id);
+        counts.remove(id);
+        done.remove(id);
+    }
+
+    public void saveAll() {
+        for (UUID id : new ArrayList<>(counts.keySet())) savePlayer(id);
+    }
+
+    public void load() {
+        list.clear();
+        File f = new File(plugin.getDataFolder(), "achievements.yml");
+        if (!f.exists()) {
+            defaults();
+            save();
+            return;
+        }
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
+        ConfigurationSection root = y.getConfigurationSection("achievements");
+        if (root != null) for (String id : root.getKeys(false)) {
+            ConfigurationSection s = root.getConfigurationSection(id);
+            if (s == null) continue;
+            Ach a = new Ach(id, s.getString("name", id), s.getString("type", "capture"), Math.max(1, s.getLong("goal", 1)));
+            a.desc = s.getString("desc", "");
+            a.titleId = s.getString("title.id", "");
+            a.titleDisplay = s.getString("title.display", "");
+            a.gold = s.getDouble("gold", 0);
+            a.exp = s.getLong("exp", 0);
+            a.hidden = s.getBoolean("hidden", false);
+            Material m = Material.matchMaterial(s.getString("icon", "BOOK"));
+            a.icon = m == null ? Material.BOOK : m;
+            list.put(id, a);
+        }
+    }
+
+    public void save() {
+        YamlConfiguration y = new YamlConfiguration();
+        y.options().setHeader(List.of("업적. 바꾼 뒤 /업적관리 리로드",
+                "type (기록): capture 펠 포획 · cook 요리 · fish 낚시 · fishsell 물고기 판매 · pet 쓰다듬기 · walk 산책(칸)",
+                "              expedition 원정 · merchant 상인 구매 · stardust 별조각 · daily 의뢰 완료 · guestbook 방명록 · like 좋아요 · kill 처치",
+                "              craft 제작 · collect 생산품 받기",
+                "type (상태): level 개척 레벨 · dex 도감 · couple 커플 · couple_days 커플 일수 · married 결혼 · affinity 최고 친밀도",
+                "title.id / title.display: CH-RPGcore 칭호 (없으면 자동으로 만들어요)"));
+        for (Ach a : list.values()) {
+            String b = "achievements." + a.id + ".";
+            y.set(b + "name", a.name);
+            y.set(b + "desc", a.desc);
+            y.set(b + "type", a.type);
+            y.set(b + "goal", a.goal);
+            y.set(b + "icon", a.icon.name());
+            if (!a.titleId.isEmpty()) {
+                y.set(b + "title.id", a.titleId);
+                y.set(b + "title.display", a.titleDisplay);
+            }
+            if (a.gold > 0) y.set(b + "gold", a.gold);
+            if (a.exp > 0) y.set(b + "exp", a.exp);
+            if (a.hidden) y.set(b + "hidden", true);
+        }
+        try {
+            plugin.getDataFolder().mkdirs();
+            y.save(new File(plugin.getDataFolder(), "achievements.yml"));
+        } catch (IOException e) {
+            plugin.getLogger().warning("achievements.yml 저장 실패: " + e.getMessage());
+        }
+    }
+
+    private Ach def(String id, String name, String desc, String type, long goal, Material icon, String tid, String tdisp, double gold, long exp) {
+        Ach a = new Ach(id, name, type, goal);
+        a.desc = desc;
+        a.icon = icon;
+        a.titleId = tid;
+        a.titleDisplay = tdisp;
+        a.gold = gold;
+        a.exp = exp;
+        list.put(id, a);
+        return a;
+    }
+
+    private void defaults() {
+        def("first_catch", "첫 만남", "펠을 처음 잡아요", "capture", 1, Material.SNOWBALL, "", "", 500, 50);
+        def("catch_50", "펠 수집가", "펠을 50마리 잡아요", "capture", 50, Material.ENDER_PEARL, "collector", "&a[펠 수집가]", 3000, 300);
+        def("catch_300", "펠 사냥꾼", "펠을 300마리 잡아요", "capture", 300, Material.ENDER_EYE, "hunter", "&b[펠 사냥꾼]", 15000, 1000);
+        def("dex_20", "펠 박사", "도감에 펠 20종류", "dex", 20, Material.BOOK, "pal_doctor", "&b[펠 박사]", 5000, 500);
+        def("dex_50", "펠 마스터", "도감에 펠 50종류", "dex", 50, Material.ENCHANTED_BOOK, "pal_master", "&d[펠 마스터]", 20000, 2000);
+        def("level_10", "개척자", "개척 레벨 10", "level", 10, Material.COMPASS, "pioneer", "&b[개척자]", 5000, 0);
+        def("level_30", "전설의 개척자", "개척 레벨 30", "level", 30, Material.RECOVERY_COMPASS, "legend_pioneer", "&6[전설의 개척자]", 30000, 0);
+        def("cook_50", "요리사", "요리를 50번 완성해요", "cook", 50, Material.SMOKER, "chef", "&6[요리사]", 3000, 300);
+        def("cook_300", "마을 셰프", "요리를 300번 완성해요", "cook", 300, Material.CAKE, "master_chef", "&6[마을 셰프]", 15000, 1000);
+        def("fish_100", "낚시왕", "물고기를 100마리 낚아요", "fish", 100, Material.FISHING_ROD, "angler", "&3[낚시왕]", 3000, 300);
+        def("fish_1000", "바다의 주인", "물고기를 1000마리 낚아요", "fish", 1000, Material.HEART_OF_THE_SEA, "sea_lord", "&9[바다의 주인]", 20000, 2000);
+        def("pet_100", "펠 바라기", "일하는 펠을 100번 쓰다듬어요", "pet", 100, Material.BONE, "pal_lover", "&d[펠 바라기]", 2000, 200);
+        def("walk_5000", "산책왕", "펠과 5000칸 산책해요", "walk", 5000, Material.LEAD, "walker", "&a[산책왕]", 5000, 500);
+        def("affinity_10", "단짝", "펠 한 마리와 친밀도 10레벨", "affinity", 10, Material.POPPY, "best_friend", "&d[단짝]", 10000, 1000);
+        def("expedition_30", "모험가", "원정을 30번 다녀와요", "expedition", 30, Material.MAP, "adventurer", "&e[모험가]", 5000, 500);
+        def("merchant_20", "단골손님", "떠돌이 상인에게 20번 사요", "merchant", 20, Material.EMERALD, "regular", "&2[단골손님]", 3000, 300);
+        def("daily_30", "성실한 일꾼", "의뢰를 30개 완료해요", "daily", 30, Material.WRITABLE_BOOK, "hard_worker", "&e[성실한 일꾼]", 5000, 500);
+        def("star_10", "별 줍는 사람", "별조각을 10개 주워요", "stardust", 10, Material.AMETHYST_SHARD, "star_picker", "&e[별 줍는 사람]", 2000, 200);
+        def("star_100", "별의 아이", "별조각을 100개 주워요", "stardust", 100, Material.NETHER_STAR, "star_child", "&#FFE066[별의 아이]", 15000, 1500);
+        def("couple", "사랑꾼", "커플이 돼요", "couple", 1, Material.POPPY, "sweetheart", "&c[사랑꾼]", 1000, 100);
+        def("couple_100", "백일 커플", "커플 100일", "couple_days", 100, Material.ROSE_BUSH, "day100", "&#FF7AB6[백일]", 10000, 500);
+        def("married", "신혼부부", "결혼해요", "married", 1, Material.DIAMOND, "newlywed", "&#FF7AB6[신혼부부]", 5000, 500);
+        Ach h = def("star_night", "소원을 빌어요", "유성우의 밤에 별조각을 한 번에 5개 이상 모아요", "star_night", 1, Material.FIREWORK_STAR, "wisher", "&#B9A7FF[소원]", 3000, 300);
+        h.hidden = true;
+    }
+}

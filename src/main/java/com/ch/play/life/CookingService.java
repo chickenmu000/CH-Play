@@ -99,6 +99,7 @@ public final class CookingService implements Listener {
     public Material block = Material.SMOKER;
     public String model = "";
     public long expPerCook = 5;
+    private boolean starAdded;
 
     public CookingService(CHPlay plugin) {
         this.plugin = plugin;
@@ -266,6 +267,7 @@ public final class CookingService implements Listener {
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_BURP, 0.6f, 1.3f);
         plugin.msg(p, "&e" + d.name + " &a×" + d.amount + " &7완성! 맛있겠다.");
         if (expPerCook > 0) plugin.pioneer().addExp(p, expPerCook, "요리");
+        plugin.daily().progress(p, "cook", 1);
     }
 
     // ------------------------------------------------------------------ 설치 · 부수기
@@ -620,6 +622,7 @@ public final class CookingService implements Listener {
 
     public void load() {
         dishes.clear();
+        starAdded = false;
         File f = new File(plugin.getDataFolder(), "cooking.yml");
         if (!f.exists()) {
             defaults();
@@ -630,6 +633,7 @@ public final class CookingService implements Listener {
             block = m != null && m.isBlock() ? m : Material.SMOKER;
             model = y.getString("cooker.model", "");
             expPerCook = y.getLong("exp-per-cook", 5);
+            starAdded = y.getBoolean("_star-v1", false);
             ConfigurationSection root = y.getConfigurationSection("dishes");
             if (root != null) for (String id : root.getKeys(false)) {
                 ConfigurationSection s = root.getConfigurationSection(id);
@@ -662,6 +666,15 @@ public final class CookingService implements Listener {
                 }
                 dishes.put(id, d);
             }
+        }
+        if (!starAdded && plugin.meteor() != null) {
+            starAdded = true;
+            if (!dishes.containsKey("star_jelly")) {
+                Dish d = def("star_jelly", "반짝반짝 별빛 젤리", Material.HONEY_BOTTLE, 3, 60, 2, 60, 70, 20,
+                        "별조각을 녹여 만든 신비한 젤리", "SUGAR:4,SWEET_BERRIES:4", "LUCK:600:0,NIGHT_VISION:600:0,SPEED:300:0");
+                d.ingredients.add(0, plugin.meteor().star(2));
+            }
+            saveSettings();
         }
         cookers.clear();
         YamlConfiguration cy = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "cookers.yml"));
@@ -714,6 +727,7 @@ public final class CookingService implements Listener {
         y.set("cooker.block", block.name());
         y.set("cooker.model", model);
         y.set("exp-per-cook", expPerCook);
+        if (starAdded) y.set("_star-v1", true);
         for (Dish d : dishes.values()) {
             String b = "dishes." + d.id + ".";
             y.set(b + "name", d.name);
