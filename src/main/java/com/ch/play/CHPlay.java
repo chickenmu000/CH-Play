@@ -49,6 +49,7 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.life.PalBedService beds;
     private com.ch.play.life.ElevatorService elevators;
     private com.ch.play.life.JoinService joins;
+    private com.ch.play.shop.ShopService shop;
     private com.ch.play.station.StationNet stationNet;
     private String channel;
     private StationRegistry stationTypes;
@@ -117,6 +118,18 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(elevators, this);
         joins = new com.ch.play.life.JoinService(this);
         getServer().getPluginManager().registerEvents(joins, this);
+        shop = new com.ch.play.shop.ShopService(this);
+        shop.load();
+        getServer().getPluginManager().registerEvents(shop, this);
+        getServer().getScheduler().runTaskTimer(this, shop::tick, 20, 20);
+        getServer().getScheduler().runTaskTimer(this, shop::saveLimits, 600, 600);
+        for (String n : new String[]{"상점", "상점열기"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(shop);
+                pc.setTabCompleter(shop);
+            }
+        }
         palStorage = new PalStorage(this);
         capture = new CaptureService(this);
         palBox = new PalBoxNet(this);
@@ -315,6 +328,7 @@ public final class CHPlay extends JavaPlugin {
             Object h = p.getOpenInventory().getTopInventory().getHolder();
             if (h instanceof BuyGui || h instanceof LandAdminGui || h instanceof PalGui || h instanceof StationMenu) p.closeInventory();
         }
+        if (shop != null) shop.saveLimits();
         if (mounts != null) mounts.endAll();
         if (merchant != null) merchant.stop();
         if (companions != null) companions.stop();
@@ -370,6 +384,7 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.life.PalBedService beds() { return beds; }
     public com.ch.play.life.ElevatorService elevators() { return elevators; }
     public com.ch.play.life.JoinService joins() { return joins; }
+    public com.ch.play.shop.ShopService shop() { return shop; }
     public com.ch.play.station.StationNet stationNet() { return stationNet; }
 
     /**

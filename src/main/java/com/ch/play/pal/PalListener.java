@@ -71,6 +71,13 @@ public final class PalListener implements Listener, PluginMessageListener {
     @Override
     public void onPluginMessageReceived(String channel, Player player, byte[] message) {
         String text = Net.decode(message);
+        if (text != null && text.startsWith("shop_")) {
+            String t2 = text;
+            org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
+                if (player.isOnline() && plugin.shop() != null) plugin.shop().onMessage(player, t2);
+            });
+            return;
+        }
         if (text != null && text.startsWith("st_")) {
             String t2 = text;
             org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> plugin.stationNet().onMessage(player, t2));
