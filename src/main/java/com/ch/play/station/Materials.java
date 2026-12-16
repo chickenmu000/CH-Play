@@ -31,12 +31,32 @@ public final class Materials {
         return make(Material.STRING, "fiber", "&f섬유", List.of("&7목장 펠의 털을 모아 꼰 섬유.", "&8재료"), n);
     }
 
-    /** 하급 펠먹이: 음식통에 넣으면 펠 배고픔 +FEED_LOW */
+    /** 펠먹이 등급 1 하급 · 2 중급 · 3 고급 · 4 최고급 */
+    public static final String[] FEED_ID = {"", "pal_feed_low", "pal_feed_mid", "pal_feed_high", "pal_feed_best"};
+    public static final String[] FEED_NAME = {"", "하급", "중급", "고급", "최고급"};
+    public static final String[] FEED_COLOR = {"", "&f", "&a", "&d", "&6"};
+    public static final double[] FEED_HUNGER = {0, 35, 50, 70, 100};
     public static final double FEED_LOW = 35;
 
+    public static ItemStack palFeed(int tier, int n) {
+        tier = Math.max(1, Math.min(4, tier));
+        return make(Material.WHEAT_SEEDS, FEED_ID[tier], FEED_COLOR[tier] + FEED_NAME[tier] + " 펠먹이", List.of(
+                "&7펠들이 좋아하는 바삭한 사료.",
+                "&7음식통에 넣으면 펠 배고픔 &a+" + (int) FEED_HUNGER[tier],
+                "&7등급이 높은 펠은 좋은 먹이만 먹어요.",
+                "&8펠 먹이 · " + tier + "등급"), n);
+    }
+
     public static ItemStack palFeedLow(int n) {
-        return make(Material.WHEAT_SEEDS, "pal_feed_low", "&e하급 펠먹이", List.of("&7펠들이 좋아하는 바삭한 사료.",
-                "&7음식통에 넣으면 펠 배고픔 &a+" + (int) FEED_LOW, "&8펠 먹이"), n);
+        return palFeed(1, n);
+    }
+
+    /** 펠먹이 등급 (아니면 0) */
+    public static int feedTier(ItemStack it) {
+        String id = idOf(it);
+        if (id == null) return 0;
+        for (int i = 1; i < FEED_ID.length; i++) if (FEED_ID[i].equals(id)) return i;
+        return 0;
     }
 
     /** CH 재료 ID (아니면 null) */
@@ -47,7 +67,10 @@ public final class Materials {
 
     public static ItemStack byId(String id, int n) {
         return switch (id) {
-            case "pal_feed_low", "하급펠먹이", "펠먹이" -> palFeedLow(n);
+            case "pal_feed_low", "하급펠먹이", "펠먹이" -> palFeed(1, n);
+            case "pal_feed_mid", "중급펠먹이" -> palFeed(2, n);
+            case "pal_feed_high", "고급펠먹이" -> palFeed(3, n);
+            case "pal_feed_best", "최고급펠먹이" -> palFeed(4, n);
             case "tough_leather", "질긴가죽", "질긴_가죽" -> toughLeather(n);
             case "fiber", "섬유" -> fiber(n);
             case "steel", "강철" -> steel(n);

@@ -81,7 +81,8 @@ public final class FoodService {
         if (it == null || it.getType().isAir()) return 0;
         double dish = plugin.cooking() == null ? 0 : plugin.cooking().hungerOf(it);
         if (dish > 0) return dish;
-        if ("pal_feed_low".equals(Materials.idOf(it))) return Materials.FEED_LOW;
+        int ft = Materials.feedTier(it);
+        if (ft > 0) return Materials.FEED_HUNGER[ft];
         for (Custom c : custom) if (c.item.isSimilar(it)) return c.value;
         Double v = values.get(it.getType());
         if (v != null) return v;
@@ -186,23 +187,59 @@ public final class FoodService {
     public ItemStack lastEaten;
 
     public double eat(Plot plot) {
+        return eat(plot, 1);
+    }
+
+    /** 먹이 등급: 펠먹이는 그 등급, 요리는 4 (최고급), 다른 음식은 1 (하급) */
+    public int tierOf(ItemStack it) {
+        int ft = Materials.feedTier(it);
+        if (ft > 0) return ft;
+        if (plugin.cooking() != null && plugin.cooking().dishOf(it) != null) return 4;
+        return value(it) > 0 ? 1 : 0;
+    }
+
+    /** minTier 등급 이상 먹이 중 가장 낮은 걸 하나 먹어요 (좋은 먹이는 아껴요) */
+    public double eat(Plot plot, int minTier) {
         lastEaten = null;
+        FoodBox bestBox = null;
+        int bestSlot = -1, bestTier = 99;
         for (FoodBox b : boxes.values()) {
             if (!plot.world.equals(b.world) || !plot.contains(b.x, b.z)) continue;
             ItemStack[] items = b.getInventory().getContents();
             for (int i = 0; i < items.length; i++) {
-                double v = value(items[i]);
-                if (v <= 0) continue;
-                ItemStack it = items[i];
-                lastEaten = it.clone();
-                lastEaten.setAmount(1);
-                it.setAmount(it.getAmount() - 1);
-                b.getInventory().setItem(i, it.getAmount() <= 0 ? null : it);
-                dirty = true;
-                return v;
+                if (value(items[i]) <= 0) continue;
+                int t = tierOf(items[i]);
+                if (t < minTier || t >= bestTier) continue;
+                bestTier = t;
+                bestBox = b;
+                bestSlot = i;
             }
         }
-        return 0;
+        if (bestBox == null) return 0;
+        ItemStack it = bestBox.getInventory().getItem(bestSlot);
+        double v = value(it);
+        lastEaten = it.clone();
+        lastEaten.setAmount(1);
+        it.setAmount(it.getAmount() - 1);
+        bestBox.getInventory().setItem(bestSlot, it.getAmount() <= 0 ? null : it);
+        dirty = true;
+        return v;
+    }
+
+    /** 이 펠이 먹을 수 있는 가장 낮은 먹이 등급 (펠 희귀도 + 레벨) */
+    public int needTier(com.ch.play.pal.PalType pt, com.ch.play.pal.OwnedPal op) {
+        var c = plugin.getConfig();
+        int rarity = pt == null ? 1 : pt.rarity;
+        int base = c.getInt("feed.rarity-tier." + rarity, switch (rarity) {
+            case 1, 2 -> 1;
+            case 3, 4 -> 2;
+            case 5 -> 3;
+            default -> 4;
+        });
+        int lv = op == null ? 1 : op.level;
+        for (int step : c.getIntegerList("feed.level-steps").isEmpty() ? List.of(20, 40) : c.getIntegerList("feed.level-steps"))
+            if (lv >= step) base++;
+        return Math.max(1, Math.min(4, base));
     }
 
     public void markDirty() { dirty = true; }

@@ -50,6 +50,12 @@ public final class RecipeRegistry {
             }
             recipes.put(id, r);
         }
+        feedV1 = y.getBoolean("_feed-v1", false);
+        if (!feedV1) {
+            addFeeds();
+            feedV1 = true;
+            save();
+        }
         if (!matV1) {
             // 하급 제작대 레시피 정리: 기존 하급 레시피는 빼고 강철 · 단단한 판자
             recipes.values().removeIf(r -> r.tier <= 1);
@@ -60,6 +66,24 @@ public final class RecipeRegistry {
     }
 
     private boolean matV1;
+    private boolean feedV1;
+
+    /** 펠먹이 올리기: 중급(하급 제작대) · 고급(중급) · 최고급(상급) */
+    private void addFeeds() {
+        Object[][] fs = {
+                {"중급펠먹이", 2, 1, 30, new ItemStack[]{Materials.palFeed(1, 3), new ItemStack(Material.WHEAT, 2)}},
+                {"고급펠먹이", 3, 2, 45, new ItemStack[]{Materials.palFeed(2, 3), new ItemStack(Material.GOLDEN_CARROT, 1)}},
+                {"최고급펠먹이", 4, 3, 60, new ItemStack[]{Materials.palFeed(3, 3), new ItemStack(Material.GOLDEN_CARROT, 2), new ItemStack(Material.HONEY_BOTTLE, 1)}}};
+        for (Object[] f : fs) {
+            String id = (String) f[0];
+            if (recipes.containsKey(id)) continue;
+            CraftRecipe r = new CraftRecipe(id, Materials.palFeed((Integer) f[1], 1));
+            r.tier = (Integer) f[2];
+            r.seconds = (Integer) f[3];
+            for (ItemStack it : (ItemStack[]) f[4]) r.ingredients.add(it);
+            recipes.put(id, r);
+        }
+    }
 
     private void addMaterials() {
         CraftRecipe st = new CraftRecipe("강철", Materials.steel(1));
@@ -77,6 +101,7 @@ public final class RecipeRegistry {
     public void save() {
         YamlConfiguration y = new YamlConfiguration();
         if (matV1) y.set("_mat-v1", true);
+        if (feedV1) y.set("_feed-v1", true);
         for (CraftRecipe r : recipes.values()) {
             y.set(r.id + ".result", r.result);
             y.set(r.id + ".seconds", r.seconds);
@@ -103,6 +128,8 @@ public final class RecipeRegistry {
     private void defaults() {
         matV1 = true;
         addMaterials();
+        feedV1 = true;
+        addFeeds();
         def("철주괴", Material.IRON_INGOT, 1, 30, 2, Material.RAW_IRON, 1);
         def("금주괴", Material.GOLD_INGOT, 1, 30, 2, Material.RAW_GOLD, 1);
         def("구운연어", Material.COOKED_SALMON, 1, 20, 2, Material.SALMON, 1);

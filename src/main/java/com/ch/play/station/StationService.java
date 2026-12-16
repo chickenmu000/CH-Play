@@ -407,7 +407,7 @@ public final class StationService {
                 double cut = op == null ? 0 : plugin.palStorage().hungerCut(op.level);
                 if (working) h -= drain * (1 - cut / 100.0) * plugin.traits().hunger(op);
                 if (h < food.eatBelow) {
-                    h += food.eat(plot);
+                    h += food.eat(plot, food.needTier(plugin.pals().type(wk.type()), op));
                     if (food.lastEaten != null) plugin.cooking().palAte(wk.pal(), food.lastEaten, op);
                 }
                 h = Math.max(0, Math.min(100, h));
@@ -609,7 +609,10 @@ public final class StationService {
             String state;
             if (t == null) state = "&c?";
             else if (lv < t.level) state = "&c" + t.work.korean + " 레벨이 부족해요";
-            else if (h <= 0) state = "&c배고파서 쉬는 중";
+            else if (h <= 0) {
+                int need = plugin.food().needTier(pt, op);
+                state = "&c배고파요! " + com.ch.play.station.Materials.FEED_NAME[need] + " 먹이 이상 필요";
+            }
             else if (op != null && op.sleeping) state = "&9" + ZZ[(int) ((System.currentTimeMillis() / 1000) % ZZ.length)] + " 자는 중";
             else if (st.full) state = "&c보관함이 가득 찼어요";
             else if (st.blocked != null) state = "&7쉬는 중";

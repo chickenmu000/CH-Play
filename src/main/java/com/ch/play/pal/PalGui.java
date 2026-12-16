@@ -182,7 +182,9 @@ public final class PalGui implements InventoryHolder {
             inventory.setItem(20, Text.item(Material.BREAD, "&e배고픔 " + com.ch.play.station.StationService.bar((int) hg) + " &f" + (int) Math.ceil(hg) + "/100",
                     List.of(plugin.expeditions().awayAny(pal.id) ? "&6원정 중" : working ? "&a일하는 중: &f" + plugin.stations().stationName(pal.station) : "&7쉬는 중 &8(작업장을 우클릭해서 배치)",
                             "&bLv." + pal.level + " &7· 배고픔 &f" + Text.money(plugin.palStorage().hungerCut(pal.level)) + "% &7덜 줄어요",
-                            plugin.fatigue().text(pal) + "&7/100" + (pal.sleeping ? " &9zZ 자는 중" : ""))));
+                            plugin.fatigue().text(pal) + "&7/100" + (pal.sleeping ? " &9zZ 자는 중" : ""),
+                            "&7먹이: " + com.ch.play.station.Materials.FEED_COLOR[plugin.food().needTier(t, pal)]
+                                    + com.ch.play.station.Materials.FEED_NAME[plugin.food().needTier(t, pal)] + " 펠먹이 &7이상 &8(요리는 다 먹어요)")));
 
             List<String> tl = new ArrayList<>(plugin.traits().lore(pal));
             long cookLeft = plugin.cooking().buffLeft(pal.id);

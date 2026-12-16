@@ -56,7 +56,7 @@ public final class StationRegistry {
 
     // ------------------------------------------------------------------ 불러오기 · 저장
 
-    private boolean feedV1;
+    private boolean feedV1, feedV2;
 
     public void load() {
         types.clear();
@@ -108,6 +108,19 @@ public final class StationRegistry {
             feedV1 = true;
             save();
         }
+        feedV2 = y.getBoolean("_feed-v2", false);
+        if (!feedV2) {
+            // 중급 채집장 → 중급 펠먹이, 상급 채집장 → 고급 펠먹이
+            for (int tier = 2; tier <= 3; tier++) {
+                StationType g = types.get(WorkType.GATHER.korean + "_" + StationType.tierName(tier));
+                if (g == null) continue;
+                Material old = tier == 2 ? Material.SWEET_BERRIES : Material.GLOW_BERRIES;
+                g.products.removeIf(pr -> pr.item != null && pr.item.getType() == old && !pr.item.hasItemMeta());
+                g.products.add(0, new StationType.Product(Materials.palFeed(tier, 1), 100));
+            }
+            feedV2 = true;
+            save();
+        }
         if (!y.getBoolean("_ranch-added", false)) {
             ranchDefaults();
             save();
@@ -119,6 +132,7 @@ public final class StationRegistry {
         y.set("_craft-added", true);
         y.set("_ranch-added", true);
         if (feedV1) y.set("_feed-v1", true);
+        if (feedV2) y.set("_feed-v2", true);
         for (StationType t : types.values()) {
             ConfigurationSection s = y.createSection(t.id);
             s.set("name", t.name);
@@ -179,8 +193,11 @@ public final class StationRegistry {
         def(WorkType.GATHER, "채집장", 1);
         types.get(WorkType.GATHER.korean + "_" + StationType.tierName(1)).products.add(new StationType.Product(Materials.palFeedLow(1), 100));
         feedV1 = true;
-        def(WorkType.GATHER, "채집장", 2, Material.SWEET_BERRIES, 2, 100, Material.APPLE, 1, 40);
-        def(WorkType.GATHER, "채집장", 3, Material.GLOW_BERRIES, 2, 100, Material.APPLE, 1, 60, Material.HONEYCOMB, 1, 20);
+        def(WorkType.GATHER, "채집장", 2, Material.APPLE, 1, 40);
+        types.get(WorkType.GATHER.korean + "_" + StationType.tierName(2)).products.add(0, new StationType.Product(Materials.palFeed(2, 1), 100));
+        def(WorkType.GATHER, "채집장", 3, Material.APPLE, 1, 60, Material.HONEYCOMB, 1, 20);
+        types.get(WorkType.GATHER.korean + "_" + StationType.tierName(3)).products.add(0, new StationType.Product(Materials.palFeed(3, 1), 100));
+        feedV2 = true;
 
         def(WorkType.FARM, "농장", 1, Material.WHEAT, 2, 100);
         def(WorkType.FARM, "농장", 2, Material.WHEAT, 2, 100, Material.CARROT, 1, 100, Material.POTATO, 1, 50);
