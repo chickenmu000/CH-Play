@@ -35,6 +35,20 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class StationService {
 
     public static final int STORAGE = 5;
+
+    /** 작업장 종류별 보관함 칸 수 (낚시터는 물고기가 안 겹쳐서 크게) */
+    public int storageSize(StationType t) {
+        if (t != null && t.work == com.ch.play.pal.WorkType.FISH)
+            return Math.max(STORAGE, Math.min(27, plugin.getConfig().getInt("station.fish-storage", 15)));
+        return STORAGE;
+    }
+
+    /** 보관함 크기 맞추기 (줄어들 땐 넘친 아이템을 버리지 않고 그대로 둬요) */
+    public void fitStorage(Station st, StationType t) {
+        int want = storageSize(t);
+        if (st.storage.length >= want) return;
+        st.storage = Arrays.copyOf(st.storage, want);
+    }
     public static final int INPUT = 9;
     private static final double NEAR = 32;
 
@@ -110,6 +124,7 @@ public final class StationService {
 
     public Station place(StationType t, Block b, Player p) {
         Station st = new Station(t.id, b.getWorld().getName(), b.getX(), b.getY(), b.getZ(), p.getUniqueId());
+        fitStorage(st, t);
         stations.put(st.key, st);
         save();
         return st;
@@ -242,6 +257,10 @@ public final class StationService {
             CraftRecipe r = plugin.recipes().get(st.recipe);
             return r != null && !fits(st.storage, r.result);
         }
+        if (t.work == com.ch.play.pal.WorkType.FISH && plugin.fishing() != null && plugin.getConfig().getBoolean("station.fish-custom", true)) {
+            for (ItemStack it : st.storage) if (it == null || it.getType().isAir()) return false;
+            return true;
+        }
         if (t.products.isEmpty()) return false;
         for (StationType.Product p : t.products) if (p.item != null && fits(st.storage, p.item)) return false;
         return true;
@@ -365,6 +384,19 @@ public final class StationService {
             st.full = full(st, t);
             return;
         }
+        if (t.work == com.ch.play.pal.WorkType.FISH && plugin.fishing() != null && plugin.getConfig().getBoolean("station.fish-custom", true)) {
+            String owner = Bukkit.getOfflinePlayer(st.owner).getName();
+            ItemStack fish = plugin.fishing().stationCatch(t.tier, owner == null ? "?" : owner);
+            if (fish != null) {
+                add(st.storage, fish);
+                if (st.luck > 0 && r.nextDouble() < st.luck) {
+                    ItemStack more = plugin.fishing().stationCatch(t.tier, owner == null ? "?" : owner);
+                    if (more != null) add(st.storage, more);
+                }
+                st.full = full(st, t);
+                return;
+            }
+        }
         for (StationType.Product p : t.products) {
             if (p.item == null || p.item.getType().isAir()) continue;
             if (r.nextDouble() * 100 >= p.chance) continue;
@@ -405,6 +437,7 @@ public final class StationService {
             st.active = loaded && playerNear(w, st);
 
             boolean craft = t != null && t.work == com.ch.play.pal.WorkType.CRAFT;
+            if (t != null) fitStorage(st, t);
             if (t != null) st.full = full(st, t);
             st.blocked = craft ? craftBlocked(st, t) : null;
             boolean working = t != null && !st.full && st.blocked == null;
@@ -769,7 +802,13 @@ public final class StationService {
                     String[] a = line.split("\\|", 3);
                     if (a.length == 3) st.workers.add(new Station.Worker(UUID.fromString(a[0]), UUID.fromString(a[1]), a[2]));
                 }
-                for (int i = 0; i < STORAGE; i++) st.storage[i] = s.getItemStack("storage." + i);
+                fitStorage(st, reg().type(st.typeId));
+                for (int i = 0; i < 27; i++) {
+                    ItemStack it = s.getItemStack("storage." + i);
+                    if (it == null) continue;
+                    if (i >= st.storage.length) st.storage = Arrays.copyOf(st.storage, i + 1);
+                    st.storage[i] = it;
+                }
                 for (int i = 0; i < INPUT; i++) st.input[i] = s.getItemStack("input." + i);
                 st.recipe = s.getString("recipe", "");
                 st.goal = Math.max(0, s.getInt("goal", 0));
@@ -799,7 +838,7 @@ public final class StationService {
             List<String> pals = new ArrayList<>();
             for (Station.Worker w : st.workers) pals.add(w.pal() + "|" + w.owner() + "|" + w.type());
             y.set(b + "pals", pals);
-            for (int s = 0; s < STORAGE; s++) if (st.storage[s] != null) y.set(b + "storage." + s, st.storage[s]);
+            for (int s = 0; s < st.storage.length; s++) if (st.storage[s] != null) y.set(b + "storage." + s, st.storage[s]);
             for (int s = 0; s < INPUT; s++) if (st.input[s] != null) y.set(b + "input." + s, st.input[s]);
             if (st.recipe != null && !st.recipe.isEmpty()) y.set(b + "recipe", st.recipe);
             if (st.goal > 0) {

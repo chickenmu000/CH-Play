@@ -36,7 +36,7 @@ public final class StationRegistry {
         List<String> lore = new ArrayList<>();
         lore.add("&7" + StationType.tierName(t.tier) + " " + t.work.korean + " 작업장");
         lore.add(t.work == WorkType.RANCH ? "&7배치할 수 있는 펠: &f목장 펠 &7(펠마다 생산품이 달라요)" : "&7배치할 수 있는 펠: &f" + t.work.korean + " " + t.level + "레벨 이상");
-        lore.add("&7펠 칸: &f" + t.slots + "칸 &7· 보관함 &f" + StationService.STORAGE + "칸");
+        lore.add("&7펠 칸: &f" + t.slots + "칸 &7· 보관함 &f" + (plugin.stations() == null ? StationService.STORAGE : plugin.stations().storageSize(t)) + "칸");
         lore.add("");
         lore.add("&e내 땅 안에 설치하세요.");
         lore.add("&e설치한 작업장을 우클릭하면 펠을 배치해요.");

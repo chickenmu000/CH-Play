@@ -97,6 +97,12 @@ pal:
 station:
   # 일하는 펠이 작업장에서 이 칸 수보다 멀어지면 제자리로 텔레포트
   worker-leash: 6
+  # 일하는 펠 소리 · 동작
+  work-effects: true
+  work-sound-volume: 0.3
+  # 낚시터: 내가 등록한 물고기(fish_db.yml)를 잡아요 · 보관함 칸 수
+  fish-custom: true
+  fish-storage: 15
 
 # 개척 레벨 (마인크래프트 레벨과 따로)
 pioneer:

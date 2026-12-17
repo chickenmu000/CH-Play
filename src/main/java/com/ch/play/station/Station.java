@@ -23,7 +23,7 @@ public final class Station {
     public final UUID owner;
     public final List<Worker> workers = new ArrayList<>();
     public double progress;
-    public final ItemStack[] storage = new ItemStack[StationService.STORAGE];
+    public ItemStack[] storage = new ItemStack[StationService.STORAGE];
     /** 펠별 배고픔 (100 = 배부름) */
     public final Map<UUID, Double> hunger = new HashMap<>();
     /** 제작대: 고른 레시피 · 재료 9칸 */

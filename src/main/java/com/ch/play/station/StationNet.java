@@ -160,10 +160,10 @@ public final class StationNet {
         int idx = a.length > 1 ? parse(a[1]) : -1;
         switch (a[0]) {
             case "st_take" -> {
-                if (idx >= 0 && idx < StationService.STORAGE) take(p, st, t, idx);
+                if (idx >= 0 && idx < st.storage.length) take(p, st, t, idx);
             }
             case "st_takeall" -> {
-                for (int i = 0; i < StationService.STORAGE; i++) if (!take(p, st, t, i)) break;
+                for (int i = 0; i < st.storage.length; i++) if (!take(p, st, t, i)) break;
             }
             case "st_out" -> {
                 if (idx < 0 || idx >= st.workers.size()) return;

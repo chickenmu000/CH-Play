@@ -216,10 +216,12 @@ public final class StationGui implements InventoryHolder, StationMenu {
         if (craft) renderCraft(t);
         inventory.setItem(storeLabel, station.full()
                 ? Text.item(Material.RED_STAINED_GLASS_PANE, "&c&l보관함이 가득 찼어요!", List.of("&7꺼내야 다시 일해요. →"))
-                : Text.item(Material.HOPPER, "&f보관함", List.of("&7생산품이 여기 쌓여요. →", "&7가득 차면 작업을 멈춰요.")));
+                : Text.item(Material.HOPPER, "&f보관함 &7(" + station.storage.length + "칸)", station.storage.length > storeSlots.length
+                        ? List.of("&7생산품이 여기 쌓여요. →", "&7가득 차면 작업을 멈춰요.", "&e앞 " + storeSlots.length + "칸만 보여요. &7'모두 받기'로 전부 받아요.")
+                        : List.of("&7생산품이 여기 쌓여요. →", "&7가득 차면 작업을 멈춰요.")));
         for (int i = 0; i < storeSlots.length; i++) {
             int idx = i;
-            ItemStack it = station.storage[i];
+            ItemStack it = i < station.storage.length ? station.storage[i] : null;
             if (it == null || it.getType().isAir()) {
                 inventory.setItem(storeSlots[i], null);
                 continue;
@@ -230,7 +232,7 @@ public final class StationGui implements InventoryHolder, StationMenu {
             });
         }
         set(takeAll, Text.item(Material.CHEST, "&a모두 받기", List.of("&7보관함을 전부 인벤토리로")), (p, c) -> {
-            for (int i = 0; i < StationService.STORAGE; i++) if (!take(p, i)) break;
+            for (int i = 0; i < station.storage.length; i++) if (!take(p, i)) break;
             render();
         });
     }

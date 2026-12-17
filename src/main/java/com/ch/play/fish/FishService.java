@@ -449,6 +449,28 @@ public final class FishService implements Listener, TabExecutor {
 
     private static final Map<String, Character> BADGE = Map.of("커먼", '', "언커먼", '', "레어", '', "에픽", '', "레전더리", '');
 
+    /** 낚시터 펠이 잡은 물고기 (목록이 비었으면 null). 등급이 높은 낚시터일수록 좋은 물고기가 잘 나와요 */
+    public ItemStack stationCatch(int tier, String owner) {
+        double bonus = Math.max(0, tier - 1) * cfg().getDouble("station-tier-bonus", 8);
+        double r = ThreadLocalRandom.current().nextDouble() * 100;
+        String grade;
+        if (r <= 70 - bonus) grade = "커먼";
+        else if (r <= 93 - bonus * 0.6) grade = "언커먼";
+        else if (r <= 99 - bonus * 0.2) grade = "레어";
+        else if (r <= 99.9) grade = "에픽";
+        else grade = "레전더리";
+        List<Fish> pool = db.get(grade);
+        int gi = GRADES.indexOf(grade);
+        while ((pool == null || pool.isEmpty()) && gi > 0) pool = db.get(GRADES.get(--gi));
+        if (pool == null || pool.isEmpty()) {
+            for (List<Fish> l : db.values()) if (!l.isEmpty()) { pool = l; break; }
+        }
+        if (pool == null || pool.isEmpty()) return null;
+        Fish f = pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
+        int len = f.min() >= f.max() ? f.min() : f.min() + ThreadLocalRandom.current().nextInt(f.max() - f.min() + 1);
+        return fishItem(f, len, owner);
+    }
+
     ItemStack fishItem(Fish f, int length, String owner) {
         ItemStack it = new ItemStack(Material.PAPER);
         ItemMeta meta = it.getItemMeta();
