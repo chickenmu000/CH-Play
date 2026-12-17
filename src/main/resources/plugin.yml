@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.23.0'
+version: '2.23.1'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -26,6 +26,11 @@ commands:
     description: 작업장 종류 관리 (관리자)
     aliases: [stationadmin]
     usage: /작업장관리 [지급|음식통|리로드]
+  아이디:
+    description: 손에 든 아이템의 ItemsAdder 아이디 보기 (클릭하면 복사)
+    aliases: [iaid]
+    permission: chplay.admin
+    usage: /아이디
   연구소:
     description: 연구소 (개척 레벨 연구 포인트로 건축물 연구 · 만들기)
     aliases: [research]

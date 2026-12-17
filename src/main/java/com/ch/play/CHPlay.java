@@ -118,6 +118,28 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(elevators, this);
         joins = new com.ch.play.life.JoinService(this);
         getServer().getPluginManager().registerEvents(joins, this);
+        {
+            PluginCommand pc = getCommand("아이디");
+            if (pc != null) pc.setExecutor((s, c, l, a) -> {
+                if (!(s instanceof org.bukkit.entity.Player p)) return true;
+                org.bukkit.inventory.ItemStack hand = p.getInventory().getItemInMainHand();
+                if (hand.getType().isAir()) {
+                    msg(p, "&c아이템을 손에 들고 쓰세요.");
+                    return true;
+                }
+                String ia = IA.idOf(hand);
+                String text = ia != null ? IA.PREFIX + ia : hand.getType().name();
+                net.kyori.adventure.text.Component line = Text.c(ia != null ? "&bItemsAdder &f" : "&7바닐라 블록/아이템 &f")
+                        .append(net.kyori.adventure.text.Component.text(text)
+                                .color(net.kyori.adventure.text.format.NamedTextColor.YELLOW)
+                                .decorate(net.kyori.adventure.text.format.TextDecoration.UNDERLINED)
+                                .clickEvent(net.kyori.adventure.text.event.ClickEvent.copyToClipboard(text))
+                                .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Text.c("&a클릭하면 복사돼요"))))
+                        .append(Text.c(" &7(클릭: 복사)"));
+                p.sendMessage(line);
+                return true;
+            });
+        }
         shop = new com.ch.play.shop.ShopService(this);
         shop.load();
         getServer().getPluginManager().registerEvents(shop, this);
