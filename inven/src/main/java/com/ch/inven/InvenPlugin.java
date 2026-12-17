@@ -800,7 +800,7 @@ public final class InvenPlugin extends JavaPlugin implements Listener {
                 } else if (raw == 49 && p.hasPermission("chinven.rollback")) {
                     ListView lv = new ListView(h.target, h.name);
                     Bukkit.getScheduler().runTask(this, () -> openList(p, lv));
-                } else if (raw == 53) Bukkit.getScheduler().runTask(this, p::closeInventory);
+                } else if (raw == 53) Bukkit.getScheduler().runTask(this, () -> p.closeInventory());
                 return;
             }
             if (!h.edit) {
@@ -897,7 +897,7 @@ public final class InvenPlugin extends JavaPlugin implements Listener {
                 case 45 -> {
                     if (h.ender) Bukkit.getScheduler().runTask(this, () -> openSnap(p, new SnapView(h.target, h.name, h.snap, false, h.back)));
                     else if (h.back != null) Bukkit.getScheduler().runTask(this, () -> openList(p, h.back));
-                    else Bukkit.getScheduler().runTask(this, p::closeInventory);
+                    else Bukkit.getScheduler().runTask(this, () -> p.closeInventory());
                 }
                 case 47 -> {
                     if (restore && e.isShiftClick()) restore(p, h, h.ender ? What.ENDER : What.INV);
