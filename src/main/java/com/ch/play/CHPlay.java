@@ -121,6 +121,11 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(portal, this);
         getCommand("포탈관리").setExecutor(portal);
         getCommand("포탈관리").setTabCompleter(portal);
+        com.ch.play.life.BasicCommands basic = new com.ch.play.life.BasicCommands(this);
+        for (String c : new String[]{"스폰", "귓속말"}) {
+            getCommand(c).setExecutor(basic);
+            getCommand(c).setTabCompleter(basic);
+        }
         enchants = new com.ch.play.enchant.EnchantService(this);
         getServer().getPluginManager().registerEvents(enchants, this);
         customEnchants = new com.ch.play.enchant.CustomEnchants(this);

@@ -1,11 +1,18 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.37.1'
+version: '2.38.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  스폰:
+    description: 스폰으로 이동
+    aliases: [넴주, spawn]
+  귓속말:
+    description: 귓속말 보내기
+    usage: /귓 <이름 또는 별명> <메시지>
+    aliases: [귓, w]
   포탈관리:
     description: 스폰 포탈 영역 설정
     usage: /포탈관리 위치1|위치2|확인|삭제|열기|리로드
