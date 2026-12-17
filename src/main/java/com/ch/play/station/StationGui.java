@@ -181,7 +181,7 @@ public final class StationGui implements InventoryHolder, StationMenu {
             }
         }
         if (station.hungry()) info.add("&c배고파서 쉬는 펠이 있어요. 음식통을 채워 주세요.");
-        inventory.setItem(INFO, Text.item(t.block, t.name, info));
+        inventory.setItem(INFO, t.icon(t.name, info));
 
         for (int i = 0; i < PAL_SLOTS.length; i++) {
             int slot = PAL_SLOTS[i];

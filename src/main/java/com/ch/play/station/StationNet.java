@@ -137,7 +137,7 @@ public final class StationNet {
                 c(svc.status(st, t)), Text.money(st.rate()), st.active() ? "1" : "0", String.valueOf(pct), st.full() ? "1" : "0",
                 craft ? "1" : ranch ? "2" : "0", String.valueOf(t.slots), String.valueOf(sec),
                 workers.toString(), store.toString(), info.toString(), recipe, ings, inputs.toString(),
-                c(t.block.getKey().toString()));
+                c(CaptureService.spec(t.icon(t.name, java.util.List.of()))));
         boolean open = opening.remove(p.getUniqueId());
         if (!open && msg.equals(last.get(p.getUniqueId()))) return;
         last.put(p.getUniqueId(), msg);

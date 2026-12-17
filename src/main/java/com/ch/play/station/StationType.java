@@ -75,4 +75,11 @@ public final class StationType {
     public int seconds() {
         return Math.max(1, seconds);
     }
+
+    /** 아이콘: 블록, ItemsAdder 가구면 가구 모양 */
+    public org.bukkit.inventory.ItemStack icon(String name, java.util.List<String> lore) {
+        org.bukkit.inventory.ItemStack it = com.ch.play.Text.item(block, name, lore);
+        if (com.ch.play.IA.isIa(model)) com.ch.play.IA.skin(it, com.ch.play.IA.id(model));
+        return it;
+    }
 }

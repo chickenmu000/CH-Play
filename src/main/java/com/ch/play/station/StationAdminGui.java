@@ -107,7 +107,7 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
         list.sort(Comparator.comparing((StationType t) -> t.work.ordinal()).thenComparingInt(t -> t.tier));
         for (int i = 0; i < Math.min(45, list.size()); i++) {
             StationType t = list.get(i);
-            set(i, Text.item(t.block, t.name, List.of(
+            set(i, t.icon(t.name, List.of(
                     "&8ID: " + t.id,
                     "&7" + StationType.tierName(t.tier) + " " + t.work.korean + " 작업장",
                     "&7펠 " + t.slots + "칸 · " + t.work.korean + " " + t.level + "레벨 이상",
@@ -176,7 +176,7 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
             save();
         });
 
-        set(13, Text.item(t.block, "&e블록 &f" + t.block.name(), List.of("&7설치하면 이 블록이 돼요.", "",
+        set(13, t.icon("&e블록 &f" + (t.hasModel() ? t.model : t.block.name()), List.of("&7설치하면 이 블록이 돼요.", "",
                 "&e클릭: 손에 든 블록으로", "&b손에 ItemsAdder 가구를 들고 클릭하면 &7그 가구 모양으로")), (p, c) -> {
             ItemStack hand = p.getInventory().getItemInMainHand();
             String ia = com.ch.play.IA.idOf(hand);
@@ -252,7 +252,7 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
                     "&7만들 수 있는 것은 &e제작 레시피&7에서 정해요.",
                     "&7레시피마다 필요한 제작대 등급이 있어요.")));
             set(31, Text.item(Material.BOOK, "&e제작 레시피 열기", List.of()), (p, c) -> go(p, new StationAdminGui(plugin, Page.RECIPES, null)));
-            set(47, Text.item(t.block, "&a작업장 아이템 받기", List.of("&7좌클릭: 1개  &7우클릭: 16개")), (p, c) ->
+            set(47, t.icon("&a작업장 아이템 받기", List.of("&7좌클릭: 1개  &7우클릭: 16개")), (p, c) ->
                     p.getInventory().addItem(plugin.stationTypes().item(t, c.isRightClick() ? 16 : 1)));
             deleteButton(t);
             set(45, Text.item(Material.OAK_DOOR, "&7◀ 뒤로", List.of()), (p, c) -> go(p, new StationAdminGui(plugin, Page.LIST, null)));
@@ -299,7 +299,7 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
             t.products.add(new StationType.Product(hand.clone(), 100));
             save();
         });
-        set(47, Text.item(t.block, "&a작업장 아이템 받기", List.of("&7좌클릭: 1개  &7우클릭: 16개")), (p, c) ->
+        set(47, t.icon("&a작업장 아이템 받기", List.of("&7좌클릭: 1개  &7우클릭: 16개")), (p, c) ->
                 p.getInventory().addItem(plugin.stationTypes().item(t, c.isRightClick() ? 16 : 1)));
         deleteButton(t);
         set(45, Text.item(Material.OAK_DOOR, "&7◀ 뒤로", List.of()), (p, c) -> go(p, new StationAdminGui(plugin, Page.LIST, null)));
