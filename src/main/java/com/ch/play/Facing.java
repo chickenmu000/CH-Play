@@ -49,8 +49,9 @@ public final class Facing implements Listener {
         for (NamespacedKey k : it.getItemMeta().getPersistentDataContainer().getKeys())
             if (k.getNamespace().equals("ch-play")) { ours = true; break; }
         if (!ours) return;
-        // 놓은 사람 쪽을 보게, 90도 단위로
-        float yaw = Math.round((e.getPlayer().getLocation().getYaw() + 180f) / 90f) * 90f;
+        // 놓은 사람 쪽을 보게, 90도 단위로 (config.yml model-facing-offset 으로 더 돌릴 수 있어요)
+        float off = (float) org.bukkit.plugin.java.JavaPlugin.getPlugin(CHPlay.class).getConfig().getDouble("model-facing-offset", 0);
+        float yaw = Math.round((e.getPlayer().getLocation().getYaw() + off) / 90f) * 90f;
         yaw = ((yaw % 360f) + 360f) % 360f;
         if (yaw > 180f) yaw -= 360f;
         Block b = e.getBlockPlaced();
