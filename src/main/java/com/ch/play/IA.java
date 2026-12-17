@@ -79,11 +79,17 @@ public final class IA {
         ItemMeta s = src.getItemMeta();
         ItemMeta m = target.getItemMeta();
         try {
+            // 모양이 원래 재료(예: 종이)의 모델 번호로 정해지는 아이템이면, 그 재료의 모델을 쓰게 해요
             if (s.hasItemModel()) m.setItemModel(s.getItemModel());
+            else if (src.getType() != target.getType()) m.setItemModel(src.getType().getKey());
         } catch (Throwable ignored) { }
         try {
-            if (s.hasCustomModelData()) m.setCustomModelData(s.getCustomModelData());
-        } catch (Throwable ignored) { }
+            if (s.hasCustomModelData()) m.setCustomModelDataComponent(s.getCustomModelDataComponent());
+        } catch (Throwable t) {
+            try {
+                if (s.hasCustomModelData()) m.setCustomModelData(s.getCustomModelData());
+            } catch (Throwable ignored) { }
+        }
         target.setItemMeta(m);
     }
 
