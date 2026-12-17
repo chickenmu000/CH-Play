@@ -62,7 +62,7 @@ public final class FoodService {
     public double perMinute = 2;
     public double eatBelow = 60;
     /** 조리대 요리만 펠 밥으로 */
-    public boolean dishesOnly = true;
+    public boolean dishesOnly = false;
     public double otherFood = 10;
     public Material block = Material.BARREL;
     public int perPlot = 4;
@@ -288,7 +288,7 @@ public final class FoodService {
         Material m = Material.matchMaterial(y.getString("box.block", "BARREL"));
         block = m != null && m.isBlock() ? m : Material.BARREL;
         perPlot = y.getInt("box.per-plot", 4);
-        dishesOnly = y.getBoolean("dishes-only", true);
+        dishesOnly = y.getBoolean("dishes-only", false);
         model = y.getString("box.model", "");
         values.clear();
         ConfigurationSection fs = y.getConfigurationSection("food");
@@ -372,7 +372,7 @@ public final class FoodService {
                 # 펠 배고픔 · 음식 설정 (100 = 배부름, 0 = 배고파서 쉬어요)
 
                 # 펠 밥은 조리대 요리만 (false = 아래 음식들도)
-                dishes-only: true
+                dishes-only: false
 
                 hunger:
                   # 일할 때 1분에 줄어드는 배고픔 (근처에 아무도 없으면 1/10)
