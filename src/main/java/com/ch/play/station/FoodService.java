@@ -84,7 +84,14 @@ public final class FoodService {
     public FoodBox at(Block b) { return b == null ? null : boxes.get(FoodBox.key(b)); }
 
     /** 음식 하나로 차는 배고픔 (0 = 음식 아님) */
+    /** 음식 하나가 채워주는 배고픔 배율 (낮을수록 많이 먹어요) */
+    public double valueMul = 0.5;
+
     public double value(ItemStack it) {
+        return rawValue(it) * valueMul;
+    }
+
+    private double rawValue(ItemStack it) {
         if (it == null || it.getType().isAir()) return 0;
         double dish = plugin.cooking() == null ? 0 : plugin.cooking().hungerOf(it);
         if (dish > 0) return dish;
@@ -419,6 +426,7 @@ public final class FoodService {
         perMinute = Math.max(0, y.getDouble("hunger.per-minute", 2));
         eatBelow = Math.max(0, Math.min(100, y.getDouble("hunger.eat-below", 60)));
         eatUntil = Math.max(eatBelow, Math.min(100, y.getDouble("hunger.eat-until", 80)));
+        valueMul = Math.max(0.05, y.getDouble("hunger.food-value", 0.5));
         otherFood = Math.max(0, y.getDouble("other-food", 10));
         Material m = Material.matchMaterial(y.getString("box.block", "BARREL"));
         block = m != null && m.isBlock() ? m : Material.BARREL;
@@ -486,6 +494,7 @@ public final class FoodService {
         y.set("hunger.per-minute", perMinute);
         y.set("hunger.eat-below", eatBelow);
         y.set("hunger.eat-until", eatUntil);
+        y.set("hunger.food-value", valueMul);
         y.set("box.block", block.name());
         y.set("box.per-plot", perPlot);
         y.set("box.model", model);
