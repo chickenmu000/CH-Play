@@ -117,6 +117,10 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(beds, this);
         elevators = new com.ch.play.life.ElevatorService(this);
         getServer().getPluginManager().registerEvents(elevators, this);
+        portal = new com.ch.play.travel.PortalService(this);
+        getServer().getPluginManager().registerEvents(portal, this);
+        getCommand("포탈관리").setExecutor(portal);
+        getCommand("포탈관리").setTabCompleter(portal);
         enchants = new com.ch.play.enchant.EnchantService(this);
         getServer().getPluginManager().registerEvents(enchants, this);
         customEnchants = new com.ch.play.enchant.CustomEnchants(this);
@@ -353,6 +357,7 @@ public final class CHPlay extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        try { if (portal != null) portal.saveLast(); } catch (Throwable ignored) {}
         try { if (customEnchants != null) customEnchants.restoreLava(); } catch (Throwable ignored) {}
         try { if (food() != null) food().removeLabels(); } catch (Throwable ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -417,6 +422,9 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.life.ElevatorService elevators() { return elevators; }
 
     private com.ch.play.enchant.EnchantService enchants;
+    private com.ch.play.travel.PortalService portal;
+
+    public com.ch.play.travel.PortalService portal() { return portal; }
     private com.ch.play.enchant.CustomEnchants customEnchants;
 
     public com.ch.play.enchant.EnchantService enchants() { return enchants; }

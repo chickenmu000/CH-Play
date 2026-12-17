@@ -1,11 +1,15 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.36.1'
+version: '2.37.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  포탈관리:
+    description: 스폰 포탈 영역 설정
+    usage: /포탈관리 위치1|위치2|확인|삭제|열기|리로드
+    permission: chplay.admin
   거주구역:
     description: 거주구역 관리 (관리자)
     aliases: [residence, landadmin]
