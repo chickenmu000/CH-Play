@@ -41,7 +41,11 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class EnchantService implements Listener {
 
     private final CHPlay plugin;
-    private final NamespacedKey tableKey, socketsKey, slotsKey;
+    private final NamespacedKey tableKey, socketsKey, slotsKey, modelKey;
+    /** ItemsAdder 모양으로 놓인 인챈트 테이블 (월드:x:y:z) */
+    private final Set<String> tables = new LinkedHashSet<>();
+    /** 마지막 결과 (모드 화면 연출용) */
+    private String lastResult = "", lastKind = "";
     private static final String FILLED = "◆ ", EMPTY = "◇ ", HEAD = "── 소켓 ", DESC = "  └ ";
 
     public EnchantService(CHPlay plugin) {
@@ -49,6 +53,8 @@ public final class EnchantService implements Listener {
         this.tableKey = new NamespacedKey(plugin, "enchant_table");
         this.socketsKey = new NamespacedKey(plugin, "sockets");
         this.slotsKey = new NamespacedKey(plugin, "socket_enchants");
+        this.modelKey = new NamespacedKey(plugin, "enchant_table_model");
+        load();
         if (cfg().getBoolean("remove-vanilla-recipe", true)) {
             try {
                 Bukkit.removeRecipe(NamespacedKey.minecraft("enchanting_table"));
@@ -260,15 +266,23 @@ public final class EnchantService implements Listener {
         return 2;
     }
 
+    private final Map<UUID, String[]> results = new HashMap<>();
+
+    /** 결과 알림: 모드 화면이면 화면에, 아니면 채팅에 */
+    private void say(Player p, String text) {
+        if (com.ch.play.Net.modded(p)) results.put(p.getUniqueId(), new String[]{text, text.startsWith("&d") ? "ok" : "fail"});
+        else plugin.msg(p, text);
+    }
+
     private void open(Player p) {
         ItemStack it = p.getInventory().getItemInMainHand();
         if (!enchantable(it)) {
-            plugin.msg(p, "&c인챈트할 수 있는 장비를 하나만 손에 들어 주세요.");
+            say(p, "&c인챈트할 수 있는 장비를 하나만 손에 들어 주세요.");
             return;
         }
         int now = sockets(it);
         if (now >= 5) {
-            plugin.msg(p, "&7이미 소켓이 최대(5줄)예요.");
+            say(p, "&7이미 소켓이 최대(5줄)예요.");
             return;
         }
         if (!pay(p, openCost())) return;
@@ -280,27 +294,27 @@ public final class EnchantService implements Listener {
         p.getInventory().setItemInMainHand(it);
         if (roll > now) {
             p.playSound(p.getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 0.2f, 1.2f);
-            plugin.msg(p, "&d소켓이 &f" + got + "줄&d로 열렸어요!" + (now > 0 ? " &7(전에는 " + now + "줄)" : ""));
+            say(p, "&d소켓이 &f" + got + "줄&d로 열렸어요!" + (now > 0 ? " &7(전에는 " + now + "줄)" : ""));
         } else {
             p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.2f, 1.4f);
-            plugin.msg(p, "&7" + roll + "줄이 나왔지만 지금(" + now + "줄)보다 적어서 그대로예요.");
+            say(p, "&7" + roll + "줄이 나왔지만 지금(" + now + "줄)보다 적어서 그대로예요.");
         }
     }
 
     private void apply(Player p) {
         ItemStack it = p.getInventory().getItemInMainHand();
         if (!enchantable(it)) {
-            plugin.msg(p, "&c인챈트할 수 있는 장비를 하나만 손에 들어 주세요.");
+            say(p, "&c인챈트할 수 있는 장비를 하나만 손에 들어 주세요.");
             return;
         }
         List<String> s = slots(it);
         int empty = s.indexOf("");
         if (sockets(it) <= 0) {
-            plugin.msg(p, "&c먼저 소켓을 개방하세요.");
+            say(p, "&c먼저 소켓을 개방하세요.");
             return;
         }
         if (empty < 0) {
-            plugin.msg(p, "&7빈 소켓이 없어요. 소켓을 다시 개방해 보세요.");
+            say(p, "&7빈 소켓이 없어요. 소켓을 다시 개방해 보세요.");
             return;
         }
         // 붙을 수 있는 인챈트 (저주 · 이미 있는 것 · 충돌하는 것 빼고)
@@ -325,7 +339,7 @@ public final class EnchantService implements Listener {
         if (slot != null) for (CustomEnchants.Def d : CustomEnchants.ALL.values())
             if (d.slots().contains(slot) && !off.contains(d.id()) && !have.contains(d.id())) cpool.add(d);
         if (pool.isEmpty() && cpool.isEmpty()) {
-            plugin.msg(p, "&7이 장비에 더 붙을 수 있는 인챈트가 없어요.");
+            say(p, "&7이 장비에 더 붙을 수 있는 인챈트가 없어요.");
             return;
         }
         if (!pay(p, applyCost())) return;
@@ -354,7 +368,7 @@ public final class EnchantService implements Listener {
             if (d.rarity().ordinal() >= CustomEnchants.Rarity.LEGENDARY.ordinal())
                 p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.2f, 1.2f);
             p.getWorld().spawnParticle(org.bukkit.Particle.ENCHANT, p.getLocation().add(0, 1.2, 0), 40, 0.4, 0.5, 0.4, 0.8);
-            plugin.msg(p, "&d" + (empty + 1) + "번 소켓에 " + d.rarity().color + d.name() + (d.max() > 1 ? " " + Ko.roman(lv) : "")
+            say(p, "&d" + (empty + 1) + "번 소켓에 " + d.rarity().color + d.name() + (d.max() > 1 ? " " + Ko.roman(lv) : "")
                     + " &8(" + d.rarity().name + ")&d 이(가) 붙었어요! &7" + d.desc());
             return;
         }
@@ -374,7 +388,7 @@ public final class EnchantService implements Listener {
         p.getInventory().setItemInMainHand(it);
         p.playSound(p.getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 0.2f, 1f);
         p.getWorld().spawnParticle(org.bukkit.Particle.ENCHANT, p.getLocation().add(0, 1.2, 0), 40, 0.4, 0.5, 0.4, 0.8);
-        plugin.msg(p, "&d" + (empty + 1) + "번 소켓에 &f" + Ko.ench(e) + " " + Ko.roman(lv) + "&d 이(가) 붙었어요!" + (lv == max && max > 1 ? " &6(최고 레벨!)" : ""));
+        say(p, "&d" + (empty + 1) + "번 소켓에 &f" + Ko.ench(e) + " " + Ko.roman(lv) + "&d 이(가) 붙었어요!" + (lv == max && max > 1 ? " &6(최고 레벨!)" : ""));
     }
 
     /** 낮은 레벨일수록 잘 나와요 */
@@ -422,13 +436,200 @@ public final class EnchantService implements Listener {
     }
 
     public void openGui(Player p) {
+        if (com.ch.play.Net.modded(p)) {
+            sendScreen(p, true);
+            return;
+        }
         p.openInventory(new Gui(p).getInventory());
+    }
+
+    // ------------------------------------------------------------------ 모드 화면
+    //  서버: ench|열기|spec|이름|소켓수|소켓줄|개방비용|부여비용|결과|결과종류|빈칸수
+    //    소켓줄: 종류¤이름¤색¤희귀도¤설명 (종류 e 빈칸 · v 바닐라 · c 커스텀) 를 ¦ 로
+    //    비용줄: 글¤됨(1/0) 을 ¦ 로
+    //  클라: ench_open · ench_apply · ench_close
+
+    private static final String L = "¦", F = "¤";
+
+    private static String clean(String s) {
+        return s == null ? "" : s.replace("|", "/").replace(L, "/").replace(F, "/");
+    }
+
+    private void sendScreen(Player p, boolean open) {
+        ItemStack hand = p.getInventory().getItemInMainHand();
+        boolean ok = enchantable(hand);
+        String spec = ok ? com.ch.play.pal.CaptureService.spec(hand) : "";
+        String name = ok ? Ko.name(hand) : "";
+        StringJoiner sl = new StringJoiner(L);
+        if (ok) for (String x : slots(hand)) {
+            if (x.isEmpty()) {
+                sl.add("e" + F + F + F + F);
+                continue;
+            }
+            if (x.startsWith("ch:")) {
+                String[] c = x.split(":");
+                CustomEnchants.Def d = CustomEnchants.ALL.get(c.length > 1 ? c[1] : "");
+                int lv = c.length > 2 ? parse(c[2]) : 1;
+                if (d == null) sl.add("c" + F + "알 수 없는 인챈트" + F + "&8" + F + F);
+                else sl.add("c" + F + clean(d.name() + (d.max() > 1 ? " " + Ko.roman(lv) : "")) + F + d.rarity().color + F + d.rarity().name + F + clean(d.desc()));
+                continue;
+            }
+            String[] a = x.split(":");
+            Enchantment e = ench(a[0]);
+            int lv = a.length > 1 ? parse(a[1]) : 1;
+            sl.add("v" + F + clean((e == null ? a[0] : Ko.ench(e)) + (e != null && e.getMaxLevel() > 1 ? " " + Ko.roman(lv) : "")) + F + "&f" + F + "바닐라" + F);
+        }
+        long empty = ok ? slots(hand).stream().filter(String::isEmpty).count() : 0;
+        String[] res = results.remove(p.getUniqueId());
+        com.ch.play.Net.send(p, String.join("|", "ench", open ? "1" : "0", clean(spec), clean(name),
+                String.valueOf(ok ? sockets(hand) : -1), sl.toString(),
+                costLine(p, openCost()), costLine(p, applyCost()),
+                res == null ? "" : clean(res[0]), res == null ? "" : res[1], String.valueOf(empty)));
+    }
+
+    private String costLine(Player p, Cost c) {
+        StringJoiner j = new StringJoiner(L);
+        if (c.levels > 0) j.add("경험치 " + c.levels + "레벨" + F + (p.getLevel() >= c.levels ? 1 : 0));
+        if (c.money > 0 && plugin.economy().ok())
+            j.add(Text.money(c.money) + "원" + F + (plugin.economy().balance(p) >= c.money ? 1 : 0));
+        for (ItemStack it : c.items) {
+            int have = count(p, it.getType());
+            j.add(clean(Ko.name(it.getType())) + " " + have + "/" + it.getAmount() + F + (have >= it.getAmount() ? 1 : 0));
+        }
+        return j.toString();
+    }
+
+    /** 모드 화면에서 온 메시지 */
+    public void onMessage(Player p, String text) {
+        switch (text) {
+            case "ench_open" -> {
+                open(p);
+                sendScreen(p, false);
+            }
+            case "ench_apply" -> {
+                apply(p);
+                sendScreen(p, false);
+            }
+            case "ench_refresh" -> sendScreen(p, false);
+            default -> results.remove(p.getUniqueId());
+        }
+    }
+
+    // ------------------------------------------------------------------ 가구 모양 (config enchant.model)
+
+    private String model() {
+        return cfg().getString("model", "");
+    }
+
+    private static String key(org.bukkit.block.Block b) {
+        return b.getWorld().getName() + ":" + b.getX() + ":" + b.getY() + ":" + b.getZ();
+    }
+
+    private boolean isItem(ItemStack it) {
+        return it != null && it.hasItemMeta() && it.getItemMeta().getPersistentDataContainer().has(tableKey);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlace(org.bukkit.event.block.BlockPlaceEvent e) {
+        if (!isItem(e.getItemInHand())) return;
+        String m = model();
+        if (!com.ch.play.IA.isIa(m) || !com.ch.play.IA.available()) return;
+        org.bukkit.block.Block b = e.getBlockPlaced();
+        String k = key(b);
+        tables.add(k);
+        save();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            b.setType(Material.BARRIER);
+            org.bukkit.entity.Entity f = com.ch.play.IA.spawn(com.ch.play.IA.id(m), com.ch.play.Facing.at(b));
+            if (f != null) f.getPersistentDataContainer().set(modelKey, PersistentDataType.STRING, k);
+        });
+    }
+
+    private boolean canBreak(Player p, String k) {
+        if (p.hasPermission("chplay.admin.bypass")) return true;
+        String[] a = k.split(":");
+        var plot = plugin.plots().at(a[0], Integer.parseInt(a[1]), Integer.parseInt(a[3]));
+        return plot == null || plot.can(p.getUniqueId(), com.ch.play.land.Perm.BUILD);
+    }
+
+    private void dismantle(Player p, String k) {
+        if (!canBreak(p, k)) {
+            p.sendActionBar(Text.c("&c인챈트 테이블을 치울 권한이 없어요."));
+            return;
+        }
+        tables.remove(k);
+        save();
+        String[] a = k.split(":");
+        org.bukkit.World w = Bukkit.getWorld(a[0]);
+        if (w == null) return;
+        org.bukkit.Location l = new org.bukkit.Location(w, Integer.parseInt(a[1]) + 0.5, Integer.parseInt(a[2]) + 0.5, Integer.parseInt(a[3]) + 0.5);
+        for (org.bukkit.entity.Entity en : w.getNearbyEntities(l, 1, 1.5, 1)) {
+            if (k.equals(en.getPersistentDataContainer().get(modelKey, PersistentDataType.STRING))) {
+                if (com.ch.play.IA.available()) com.ch.play.IA.remove(en);
+                else en.remove();
+            }
+        }
+        if (l.getBlock().getType() == Material.BARRIER) l.getBlock().setType(Material.AIR);
+        w.dropItemNaturally(l, item(1));
+        plugin.msg(p, "&7인챈트 테이블을 치웠어요.");
+    }
+
+    /** ItemsAdder 가구를 눌렀을 때 */
+    public boolean furniture(Player p, org.bukkit.entity.Entity ent, boolean breaking) {
+        String k = ent.getPersistentDataContainer().get(modelKey, PersistentDataType.STRING);
+        if (k == null || !tables.contains(k)) return false;
+        if (breaking) {
+            if (p.isSneaking()) dismantle(p, k);
+            else p.sendActionBar(Text.c("&d인챈트 테이블 &8(웅크리고 좌클릭: 치우기)"));
+        } else openGui(p);
+        return true;
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onExplode(org.bukkit.event.entity.EntityExplodeEvent e) {
+        e.blockList().removeIf(b -> tables.contains(key(b)));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onExplode(org.bukkit.event.block.BlockExplodeEvent e) {
+        e.blockList().removeIf(b -> tables.contains(key(b)));
+    }
+
+    private void load() {
+        tables.clear();
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(new java.io.File(plugin.getDataFolder(), "enchant_tables.yml"));
+        tables.addAll(y.getStringList("tables"));
+    }
+
+    private void save() {
+        YamlConfiguration y = new YamlConfiguration();
+        y.set("tables", new ArrayList<>(tables));
+        try {
+            plugin.getDataFolder().mkdirs();
+            y.save(new java.io.File(plugin.getDataFolder(), "enchant_tables.yml"));
+        } catch (java.io.IOException ex) {
+            plugin.getLogger().warning("enchant_tables.yml 저장 실패: " + ex.getMessage());
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent e) {
-        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getHand() != EquipmentSlot.HAND) return;
-        if (e.getClickedBlock() == null || e.getClickedBlock().getType() != Material.ENCHANTING_TABLE) return;
+        if (e.getHand() != EquipmentSlot.HAND || e.getClickedBlock() == null) return;
+        String k = key(e.getClickedBlock());
+        if (tables.contains(k) && e.getClickedBlock().getType() == Material.BARRIER) {
+            if (e.getAction() == Action.LEFT_CLICK_BLOCK) {
+                e.setCancelled(true);
+                if (e.getPlayer().isSneaking()) dismantle(e.getPlayer(), k);
+                return;
+            }
+            if (e.getAction() == Action.RIGHT_CLICK_BLOCK) {
+                e.setCancelled(true);
+                openGui(e.getPlayer());
+            }
+            return;
+        }
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        if (e.getClickedBlock().getType() != Material.ENCHANTING_TABLE) return;
         if (e.getPlayer().isSneaking() && e.getItem() != null && e.getItem().getType().isBlock()) return;
         e.setCancelled(true);
         openGui(e.getPlayer());

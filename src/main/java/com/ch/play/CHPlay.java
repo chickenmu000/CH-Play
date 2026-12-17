@@ -198,7 +198,8 @@ public final class CHPlay extends JavaPlugin {
         getServer().getScheduler().runTask(this, () -> IA.listen(this, (p, ent, br) ->
                 stationListener.furniture(p, ent, br) || foodListener.furniture(p, ent, br)
                         || (cooking != null && cooking.furniture(p, ent, br))
-                        || (beds != null && beds.furniture(p, ent, br))));
+                        || (beds != null && beds.furniture(p, ent, br))
+                        || (enchants != null && enchants.furniture(p, ent, br))));
         PluginCommand sc = getCommand("작업장관리");
         if (sc != null) {
             StationCommands scmd = new StationCommands(this);

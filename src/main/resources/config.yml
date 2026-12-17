@@ -203,6 +203,7 @@ model-facing-offset: 0
 # 소켓 인챈트 (인챈트 테이블 우클릭)
 enchant:
   remove-vanilla-recipe: true   # 바닐라 인챈트 테이블 조합 막기 (연구로만 얻어요)
+  model: ""                     # 모양 바꾸기: ItemsAdder 가구 (예: "ia:네임스페이스:아이디")
   allow-curses: false           # 저주 인챈트도 나오게
   blocked: []                   # 안 나오게 할 인챈트 (예: mending)
   custom-chance: 50             # 인챈트 부여 때 커스텀 인챈트가 나올 확률 %
