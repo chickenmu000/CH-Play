@@ -101,6 +101,7 @@ public final class CustomEnchants implements Listener {
         def("extinguish", "소화", "불이 붙으면 확률로 꺼져요", Rarity.ELITE, 3, EnumSet.of(Slot.LEGS));
         def("gears", "질주", "착용 중 신속", Rarity.LEGENDARY, 3, EnumSet.of(Slot.BOOTS));
         def("springs", "도약", "착용 중 점프 강화", Rarity.ELITE, 3, EnumSet.of(Slot.BOOTS));
+        def("lava_walker", "용암 걷기", "용암 위를 걸을 수 있어요 (잠깐 굳어요)", Rarity.LEGENDARY, 1, EnumSet.of(Slot.BOOTS));
         def("jelly_legs", "젤리 다리", "확률로 낙하 피해를 안 받아요", Rarity.ULTIMATE, 3, EnumSet.of(Slot.BOOTS));
         // 도구
         def("experience", "경험", "광석을 캐면 경험치를 더 줘요", Rarity.SIMPLE, 5, TOOLS);
@@ -146,6 +147,7 @@ public final class CustomEnchants implements Listener {
         this.slotsKey = new NamespacedKey(plugin, "socket_enchants");
         this.arrowKey = new NamespacedKey(plugin, "arrow_enchants");
         Bukkit.getScheduler().runTaskTimer(plugin, this::passive, 40, 40);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::melt, 10, 10);
     }
 
     /** 이 아이템의 커스텀 인챈트 (아이디 → 레벨) */
@@ -403,6 +405,71 @@ public final class CustomEnchants implements Listener {
         PotionEffect now = p.getPotionEffect(t);
         if (now != null && (now.getAmplifier() > amp || (now.getAmplifier() == amp && now.getDuration() > ticks - 50))) return;
         p.addPotionEffect(new PotionEffect(t, ticks, amp, true, false, true));
+    }
+
+    // ------------------------------------------------------------------ 용암 걷기
+
+    /** 잠깐 굳힌 용암 (블록 → 다시 녹을 시각) */
+    private final Map<Block, Long> hardened = new HashMap<>();
+
+    @EventHandler(ignoreCancelled = true)
+    public void onMove(org.bukkit.event.player.PlayerMoveEvent e) {
+        if (e.getTo() == null || e.getFrom().getBlockX() == e.getTo().getBlockX()
+                && e.getFrom().getBlockY() == e.getTo().getBlockY() && e.getFrom().getBlockZ() == e.getTo().getBlockZ()) return;
+        Player p = e.getPlayer();
+        if (p.isFlying() || p.isInsideVehicle()) return;
+        ItemStack boots = p.getInventory().getBoots();
+        if (lv(of(boots), "lava_walker") <= 0) return;
+        Block under = e.getTo().getBlock().getRelative(BlockFace.DOWN);
+        long until = System.currentTimeMillis() + 3000;
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            if (dx * dx + dz * dz > 5) continue;
+            Block b = under.getRelative(dx, 0, dz);
+            if (hardened.containsKey(b)) {
+                hardened.put(b, until);
+                continue;
+            }
+            if (b.getType() != Material.LAVA) continue;
+            if (!(b.getBlockData() instanceof org.bukkit.block.data.Levelled lvl) || lvl.getLevel() != 0) continue;
+            if (!b.getRelative(BlockFace.UP).getType().isAir()) continue;
+            b.setType(Material.MAGMA_BLOCK, false);
+            hardened.put(b, until);
+        }
+    }
+
+    private void melt() {
+        if (hardened.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        hardened.entrySet().removeIf(en -> {
+            if (en.getValue() > now) return false;
+            Block b = en.getKey();
+            // 위에 사람이 서 있으면 조금 더 버텨요
+            for (Entity near : b.getWorld().getNearbyEntities(b.getLocation().add(0.5, 1, 0.5), 0.8, 0.6, 0.8)) {
+                if (near instanceof Player) {
+                    en.setValue(now + 1000);
+                    return false;
+                }
+            }
+            if (b.getType() == Material.MAGMA_BLOCK) b.setType(Material.LAVA, false);
+            return true;
+        });
+    }
+
+    /** 플러그인 끌 때: 굳힌 용암 되돌리기 */
+    public void restoreLava() {
+        for (Block b : hardened.keySet()) if (b.getType() == Material.MAGMA_BLOCK) b.setType(Material.LAVA, false);
+        hardened.clear();
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBreakHardened(BlockBreakEvent e) {
+        if (hardened.containsKey(e.getBlock())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onMagma(EntityDamageEvent e) {
+        if (e.getCause() != EntityDamageEvent.DamageCause.HOT_FLOOR || !(e.getEntity() instanceof Player p)) return;
+        if (lv(of(p.getInventory().getBoots()), "lava_walker") > 0) e.setCancelled(true);
     }
 
     // ------------------------------------------------------------------ 내구도 · 죽음

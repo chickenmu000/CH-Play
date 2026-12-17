@@ -119,7 +119,8 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(elevators, this);
         enchants = new com.ch.play.enchant.EnchantService(this);
         getServer().getPluginManager().registerEvents(enchants, this);
-        getServer().getPluginManager().registerEvents(new com.ch.play.enchant.CustomEnchants(this), this);
+        customEnchants = new com.ch.play.enchant.CustomEnchants(this);
+        getServer().getPluginManager().registerEvents(customEnchants, this);
         joins = new com.ch.play.life.JoinService(this);
         getServer().getPluginManager().registerEvents(joins, this);
         {
@@ -350,6 +351,7 @@ public final class CHPlay extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        try { if (customEnchants != null) customEnchants.restoreLava(); } catch (Throwable ignored) {}
         try { if (food() != null) food().removeLabels(); } catch (Throwable ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) {
             Object h = p.getOpenInventory().getTopInventory().getHolder();
@@ -413,6 +415,7 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.life.ElevatorService elevators() { return elevators; }
 
     private com.ch.play.enchant.EnchantService enchants;
+    private com.ch.play.enchant.CustomEnchants customEnchants;
 
     public com.ch.play.enchant.EnchantService enchants() { return enchants; }
     public com.ch.play.life.JoinService joins() { return joins; }
