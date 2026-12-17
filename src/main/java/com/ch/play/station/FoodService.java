@@ -274,6 +274,37 @@ public final class FoodService {
     private final Map<String, org.bukkit.entity.TextDisplay> labels = new HashMap<>();
     private final Map<String, String> labelText = new HashMap<>();
 
+    private org.bukkit.NamespacedKey labelKey() {
+        return new org.bukkit.NamespacedKey(plugin, "foodbox_label");
+    }
+
+    private boolean isLabel(org.bukkit.entity.Entity e) {
+        if (!(e instanceof org.bukkit.entity.TextDisplay td)) return false;
+        if (td.getPersistentDataContainer().has(labelKey())) return true;
+        // 예전 버전에서 남은 글씨
+        String plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(td.text());
+        return plain.startsWith("음식통");
+    }
+
+    /** 음식통 글씨를 모두 지워요 (플러그인 끌 때) */
+    public void removeLabels() {
+        for (org.bukkit.entity.TextDisplay td : labels.values()) if (td.isValid()) td.remove();
+        labels.clear();
+        labelText.clear();
+        for (FoodBox b : boxes.values()) sweep(b);
+    }
+
+    /** 음식통 위에 남아 있는 글씨 치우기 */
+    private void sweep(FoodBox b) {
+        org.bukkit.World w = Bukkit.getWorld(b.world);
+        if (w == null || !w.isChunkLoaded(b.x >> 4, b.z >> 4)) return;
+        org.bukkit.Location c = new org.bukkit.Location(w, b.x + 0.5, b.y + 1.5, b.z + 0.5);
+        for (org.bukkit.entity.Entity e : w.getNearbyEntities(c, 1, 2, 1)) {
+            if (e == labels.get(b.key)) continue;
+            if (isLabel(e)) e.remove();
+        }
+    }
+
     /** 음식통 위에 들어 있는 음식을 띄워요 (1초마다) */
     public void updateLabels() {
         boolean on = plugin.getConfig().getBoolean("station.foodbox-label", true);
@@ -306,12 +337,15 @@ public final class FoodService {
             String text = sb.toString();
             org.bukkit.entity.TextDisplay td = labels.get(b.key);
             if (td == null || !td.isValid()) {
+                labels.remove(b.key);
+                sweep(b);
                 org.bukkit.Location at = new org.bukkit.Location(w, b.x + 0.5, b.y + height, b.z + 0.5);
                 td = w.spawn(at, org.bukkit.entity.TextDisplay.class, d -> {
                     d.setPersistent(false);
                     d.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
                     d.setAlignment(org.bukkit.entity.TextDisplay.TextAlignment.CENTER);
                     d.setViewRange(0.3f);
+                    d.getPersistentDataContainer().set(labelKey(), org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
                 });
                 labels.put(b.key, td);
                 labelText.remove(b.key);

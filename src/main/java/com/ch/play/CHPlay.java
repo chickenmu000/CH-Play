@@ -358,6 +358,7 @@ public final class CHPlay extends JavaPlugin {
         if (meteor != null) meteor.stop();
         if (achievements != null) achievements.saveAll();
         if (cooking != null) cooking.save();
+        if (food() != null) food().removeLabels();
         if (wildPals != null) wildPals.stop();
         if (stations != null) {
             stations.stop();
