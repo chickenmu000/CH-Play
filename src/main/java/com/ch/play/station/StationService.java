@@ -42,6 +42,7 @@ public final class StationService {
     private final Map<String, Station> stations = new LinkedHashMap<>();
     private final NamespacedKey workerKey;
     private final NamespacedKey modelKey;
+    private final WorkFx fx;
     private BukkitTask task;
     private int saveTimer;
     private boolean dirty;
@@ -50,6 +51,7 @@ public final class StationService {
         this.plugin = plugin;
         this.workerKey = new NamespacedKey(plugin, "worker");
         this.modelKey = new NamespacedKey(plugin, "station_model");
+        this.fx = new WorkFx(plugin);
     }
 
     public Collection<Station> all() { return stations.values(); }
@@ -333,6 +335,7 @@ public final class StationService {
     }
 
     private void produce(Station st, StationType t) {
+        if (st.active) fx.done(st, t, st.bukkitWorld());
         if (t.work == com.ch.play.pal.WorkType.CRAFT) {
             CraftRecipe cr = plugin.recipes().get(st.recipe);
             if (cr != null && hasIngredients(st.input, cr)) {
@@ -460,8 +463,10 @@ public final class StationService {
                 }
                 dirty = true;
             }
-            if (st.active) show(st, t, w);
-            else despawn(st);
+            if (st.active) {
+                show(st, t, w);
+                if (working && rate > 0) fx.animate(st, t, w);
+            } else despawn(st);
             if (loaded && t != null && t.hasModel()) {
                 Block bb = w.getBlockAt(st.x, st.y, st.z);
                 if (bb.getType() == t.block && t.block != Material.BARRIER) bb.setType(Material.BARRIER);
