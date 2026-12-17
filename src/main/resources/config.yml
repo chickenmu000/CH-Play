@@ -224,3 +224,10 @@ enchant:
     money: 500
     items:
       LAPIS_LAZULI: 8
+  reroll:                       # 재부여 비용 (잠그지 않은 인챈트 다시 뽑기)
+    levels: 8
+    money: 800
+    items:
+      LAPIS_LAZULI: 12
+    lock-levels: 6              # 잠금 하나마다 경험치 레벨 +6
+    lock-multiplier: 2.0        # 잠금 하나마다 돈 · 재료 x2

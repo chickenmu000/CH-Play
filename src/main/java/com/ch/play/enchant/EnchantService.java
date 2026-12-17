@@ -41,7 +41,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class EnchantService implements Listener {
 
     private final CHPlay plugin;
-    private final NamespacedKey tableKey, socketsKey, slotsKey, modelKey;
+    private final NamespacedKey tableKey, socketsKey, slotsKey, modelKey, locksKey;
     /** ItemsAdder 모양으로 놓인 인챈트 테이블 (월드:x:y:z) */
     private final Set<String> tables = new LinkedHashSet<>();
     /** 마지막 결과 (모드 화면 연출용) */
@@ -54,6 +54,7 @@ public final class EnchantService implements Listener {
         this.socketsKey = new NamespacedKey(plugin, "sockets");
         this.slotsKey = new NamespacedKey(plugin, "socket_enchants");
         this.modelKey = new NamespacedKey(plugin, "enchant_table_model");
+        this.locksKey = new NamespacedKey(plugin, "socket_locks");
         load();
         if (cfg().getBoolean("remove-vanilla-recipe", true)) {
             try {
@@ -102,11 +103,56 @@ public final class EnchantService implements Listener {
         return out;
     }
 
+    /** 소켓 한 칸 (kind: e 빈칸 · v 바닐라 · c 커스텀) */
+    record Entry(char kind, String name, String color, String rarity, String desc, Enchantment vanilla, CustomEnchants.Def custom, int level) {}
+
+    static Entry entry(String s) {
+        if (s == null || s.isEmpty()) return new Entry('e', "빈 소켓", "&8", "", "", null, null, 0);
+        String[] a = s.split(":");
+        if (s.startsWith("ch:")) {
+            CustomEnchants.Def d = CustomEnchants.ALL.get(a.length > 1 ? a[1] : "");
+            int lv = a.length > 2 ? parse(a[2]) : 1;
+            if (d == null) return new Entry('c', "알 수 없는 인챈트", "&8", "", "", null, null, lv);
+            return new Entry('c', d.name() + (d.max() > 1 ? " " + Ko.roman(lv) : ""), d.rarity().color, d.rarity().name, d.desc(), null, d, lv);
+        }
+        // "minecraft:efficiency:2" (예전: "efficiency:2")
+        String key = a.length >= 3 ? a[0] + ":" + a[1] : a[0];
+        int lv = parse(a[a.length - 1]);
+        Enchantment e = ench(key.contains(":") ? key : "minecraft:" + key);
+        String plain = e == null ? key : e.getKey().getKey();
+        String nm = (e == null ? plain : Ko.ench(e)) + (e != null && e.getMaxLevel() > 1 ? " " + Ko.roman(lv) : "");
+        return new Entry('v', nm, "&f", "바닐라", VanillaDesc.of(plain), e, null, lv);
+    }
+
+    /** 잠근 소켓 번호들 */
+    Set<Integer> locks(ItemStack it) {
+        Set<Integer> out = new TreeSet<>();
+        if (it == null || !it.hasItemMeta()) return out;
+        String s = it.getItemMeta().getPersistentDataContainer().get(locksKey, PersistentDataType.STRING);
+        if (s != null && !s.isEmpty()) for (String x : s.split(",")) {
+            try { out.add(Integer.parseInt(x.trim())); } catch (NumberFormatException ignored) {}
+        }
+        return out;
+    }
+
+    private void setLocks(ItemStack it, Set<Integer> locks) {
+        ItemMeta m = it.getItemMeta();
+        StringJoiner j = new StringJoiner(",");
+        for (int i : locks) j.add(String.valueOf(i));
+        m.getPersistentDataContainer().set(locksKey, PersistentDataType.STRING, j.toString());
+        it.setItemMeta(m);
+    }
+
     private void write(ItemStack it, int sockets, List<String> slots) {
+        Set<Integer> locks = locks(it);
+        locks.removeIf(i -> i >= slots.size() || slots.get(i).isEmpty());
         ItemMeta m = it.getItemMeta();
         PersistentDataContainer pdc = m.getPersistentDataContainer();
         pdc.set(socketsKey, PersistentDataType.INTEGER, sockets);
         pdc.set(slotsKey, PersistentDataType.STRING, String.join(",", slots));
+        StringJoiner lj = new StringJoiner(",");
+        for (int i : locks) lj.add(String.valueOf(i));
+        pdc.set(locksKey, PersistentDataType.STRING, lj.toString());
         m.addItemFlags(ItemFlag.HIDE_ENCHANTS);
         // 로어: 예전 소켓 줄은 지우고 새로
         List<net.kyori.adventure.text.Component> lore = m.lore() == null ? new ArrayList<>() : new ArrayList<>(m.lore());
@@ -115,27 +161,16 @@ public final class EnchantService implements Listener {
             return p.startsWith(FILLED) || p.startsWith(EMPTY) || p.startsWith(HEAD) || p.startsWith(DESC);
         });
         lore.add(Text.c("&8" + HEAD + sockets + "줄 ──"));
-        for (String s : slots) {
-            if (s.isEmpty()) {
+        for (int i = 0; i < slots.size(); i++) {
+            Entry en = entry(slots.get(i));
+            if (en.kind() == 'e') {
                 lore.add(Text.c("&8" + EMPTY + "빈 소켓"));
                 continue;
             }
-            if (s.startsWith("ch:")) {
-                String[] c = s.split(":");
-                CustomEnchants.Def d = CustomEnchants.ALL.get(c.length > 1 ? c[1] : "");
-                int lv = c.length > 2 ? parse(c[2]) : 1;
-                if (d == null) {
-                    lore.add(Text.c("&8" + FILLED + "알 수 없는 인챈트"));
-                    continue;
-                }
-                lore.add(Text.c(d.rarity().color + FILLED + d.name() + (d.max() > 1 ? " " + Ko.roman(lv) : "") + " &8(" + d.rarity().name + ")"));
-                lore.add(Text.c("&8" + DESC + d.desc()));
-                continue;
-            }
-            String[] a = s.split(":");
-            Enchantment e = ench(a[0]);
-            int lv = a.length > 1 ? parse(a[1]) : 1;
-            lore.add(Text.c("&b" + FILLED + "&f" + (e == null ? a[0] : Ko.ench(e)) + " " + Ko.roman(lv)));
+            String lock = locks.contains(i) ? " &e[잠금]" : "";
+            String tag = en.kind() == 'c' ? " &8(" + en.rarity() + ")" : " &8(바닐라)";
+            lore.add(Text.c(en.color() + FILLED + en.name() + tag + lock));
+            if (!en.desc().isEmpty()) lore.add(Text.c("&8" + DESC + en.desc()));
         }
         m.lore(lore);
         it.setItemMeta(m);
@@ -187,6 +222,20 @@ public final class EnchantService implements Listener {
     private Cost openCost() { return cost("open", 10, 1000, Material.LAPIS_LAZULI, 16, Material.AMETHYST_SHARD, 4); }
 
     private Cost applyCost() { return cost("apply", 5, 500, Material.LAPIS_LAZULI, 8); }
+
+    /** 재부여 비용: 잠금 하나마다 레벨 +lock-levels, 돈 · 재료 x lock-multiplier */
+    private Cost rerollCost(int locks) {
+        Cost b = cost("reroll", 8, 800, Material.LAPIS_LAZULI, 12);
+        int addLv = cfg().getInt("reroll.lock-levels", 6);
+        double mul = Math.pow(Math.max(1, cfg().getDouble("reroll.lock-multiplier", 2.0)), locks);
+        List<ItemStack> items = new ArrayList<>();
+        for (ItemStack i : b.items) {
+            ItemStack c = i.clone();
+            c.setAmount((int) Math.min(64 * 36, Math.ceil(i.getAmount() * mul)));
+            items.add(c);
+        }
+        return new Cost(b.levels + addLv * locks, Math.round(b.money * mul), items);
+    }
 
     private List<String> costLore(Player p, Cost c) {
         List<String> l = new ArrayList<>();
@@ -301,23 +350,8 @@ public final class EnchantService implements Listener {
         }
     }
 
-    private void apply(Player p) {
-        ItemStack it = p.getInventory().getItemInMainHand();
-        if (!enchantable(it)) {
-            say(p, "&c인챈트할 수 있는 장비를 하나만 손에 들어 주세요.");
-            return;
-        }
-        List<String> s = slots(it);
-        int empty = s.indexOf("");
-        if (sockets(it) <= 0) {
-            say(p, "&c먼저 소켓을 개방하세요.");
-            return;
-        }
-        if (empty < 0) {
-            say(p, "&7빈 소켓이 없어요. 소켓을 다시 개방해 보세요.");
-            return;
-        }
-        // 붙을 수 있는 인챈트 (저주 · 이미 있는 것 · 충돌하는 것 빼고)
+    /** 이 장비에 새로 붙을 인챈트 하나를 뽑아서 아이템에 적용하고 소켓 값을 돌려줘요 (없으면 null) */
+    private String rollOne(ItemStack it, List<String> s) {
         boolean curses = cfg().getBoolean("allow-curses", false);
         List<String> blocked = cfg().getStringList("blocked");
         List<Enchantment> pool = new ArrayList<>();
@@ -327,10 +361,9 @@ public final class EnchantService implements Listener {
             if (blocked.contains(e.getKey().getKey()) || blocked.contains(e.getKey().toString())) continue;
             if (it.containsEnchantment(e)) continue;
             boolean conflict = false;
-            for (Enchantment have : it.getEnchantments().keySet()) if (have.conflictsWith(e)) { conflict = true; break; }
+            for (Enchantment h : it.getEnchantments().keySet()) if (h.conflictsWith(e)) { conflict = true; break; }
             if (!conflict) pool.add(e);
         }
-        // 커스텀 인챈트 후보 (희귀도 가중치)
         List<CustomEnchants.Def> cpool = new ArrayList<>();
         CustomEnchants.Slot slot = CustomEnchants.slotOf(it.getType());
         List<String> off = cfg().getStringList("custom-disabled");
@@ -338,11 +371,7 @@ public final class EnchantService implements Listener {
         for (String x : s) if (x.startsWith("ch:")) have.add(x.split(":")[1]);
         if (slot != null) for (CustomEnchants.Def d : CustomEnchants.ALL.values())
             if (d.slots().contains(slot) && !off.contains(d.id()) && !have.contains(d.id())) cpool.add(d);
-        if (pool.isEmpty() && cpool.isEmpty()) {
-            say(p, "&7이 장비에 더 붙을 수 있는 인챈트가 없어요.");
-            return;
-        }
-        if (!pay(p, applyCost())) return;
+        if (pool.isEmpty() && cpool.isEmpty()) return null;
         ThreadLocalRandom r = ThreadLocalRandom.current();
         boolean custom = !cpool.isEmpty() && (pool.isEmpty() || r.nextDouble() * 100 < cfg().getDouble("custom-chance", 50));
         if (custom) {
@@ -355,40 +384,118 @@ public final class EnchantService implements Listener {
                 if (pick < 0) { d = x; break; }
             }
             int lv = lowLevel(r, d.max());
-            s.set(empty, "ch:" + d.id() + ":" + lv);
             if (d.id().equals("unbreakable")) {
                 ItemMeta um = it.getItemMeta();
                 um.setUnbreakable(true);
                 um.addItemFlags(ItemFlag.HIDE_UNBREAKABLE);
                 it.setItemMeta(um);
             }
-            write(it, sockets(it), s);
-            p.getInventory().setItemInMainHand(it);
-            p.playSound(p.getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 0.2f, 1f);
-            if (d.rarity().ordinal() >= CustomEnchants.Rarity.LEGENDARY.ordinal())
-                p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.2f, 1.2f);
-            p.getWorld().spawnParticle(org.bukkit.Particle.ENCHANT, p.getLocation().add(0, 1.2, 0), 40, 0.4, 0.5, 0.4, 0.8);
-            say(p, "&d" + (empty + 1) + "번 소켓에 " + d.rarity().color + d.name() + (d.max() > 1 ? " " + Ko.roman(lv) : "")
-                    + " &8(" + d.rarity().name + ")&d 이(가) 붙었어요! &7" + d.desc());
-            return;
+            return "ch:" + d.id() + ":" + lv;
         }
         Enchantment e = pool.get(r.nextInt(pool.size()));
-        // 레벨: 낮을수록 잘 나와요 (최고 레벨은 드물게)
-        int max = e.getMaxLevel();
-        int total = 0;
-        for (int l = 1; l <= max; l++) total += max - l + 1;
-        int pick = r.nextInt(Math.max(1, total)), lv = 1;
-        for (int l = 1; l <= max; l++) {
-            pick -= max - l + 1;
-            if (pick < 0) { lv = l; break; }
-        }
+        int lv = lowLevel(r, e.getMaxLevel());
         it.addUnsafeEnchantment(e, lv);
-        s.set(empty, e.getKey() + ":" + lv);
+        return e.getKey() + ":" + lv;
+    }
+
+    /** 소켓에서 빼요 (바닐라 인챈트 · 파괴 불가 되돌리기) */
+    private void strip(ItemStack it, String x) {
+        Entry en = entry(x);
+        if (en.vanilla() != null) it.removeEnchantment(en.vanilla());
+        if (en.custom() != null && en.custom().id().equals("unbreakable")) {
+            ItemMeta m = it.getItemMeta();
+            m.setUnbreakable(false);
+            it.setItemMeta(m);
+        }
+    }
+
+    private void announce(Player p, int idx, String x) {
+        Entry en = entry(x);
+        boolean rare = en.custom() != null && en.custom().rarity().ordinal() >= CustomEnchants.Rarity.LEGENDARY.ordinal();
+        p.playSound(p.getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 0.2f, 1f);
+        if (rare) p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.2f, 1.2f);
+        p.getWorld().spawnParticle(org.bukkit.Particle.ENCHANT, p.getLocation().add(0, 1.2, 0), 40, 0.4, 0.5, 0.4, 0.8);
+    }
+
+    private void apply(Player p) {
+        ItemStack it = p.getInventory().getItemInMainHand();
+        if (!enchantable(it)) {
+            say(p, "&c인챈트할 수 있는 장비를 하나만 손에 들어 주세요.");
+            return;
+        }
+        if (sockets(it) <= 0) {
+            say(p, "&c먼저 소켓을 개방하세요.");
+            return;
+        }
+        List<String> s = slots(it);
+        int empty = s.indexOf("");
+        if (empty < 0) {
+            say(p, "&7빈 소켓이 없어요. 재부여로 바꿔 보세요.");
+            return;
+        }
+        ItemStack test = it.clone();
+        if (rollOne(test, new ArrayList<>(s)) == null) {
+            say(p, "&7이 장비에 더 붙을 수 있는 인챈트가 없어요.");
+            return;
+        }
+        if (!pay(p, applyCost())) return;
+        String x = rollOne(it, s);
+        s.set(empty, x);
         write(it, sockets(it), s);
         p.getInventory().setItemInMainHand(it);
-        p.playSound(p.getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 0.2f, 1f);
-        p.getWorld().spawnParticle(org.bukkit.Particle.ENCHANT, p.getLocation().add(0, 1.2, 0), 40, 0.4, 0.5, 0.4, 0.8);
-        say(p, "&d" + (empty + 1) + "번 소켓에 &f" + Ko.ench(e) + " " + Ko.roman(lv) + "&d 이(가) 붙었어요!" + (lv == max && max > 1 ? " &6(최고 레벨!)" : ""));
+        announce(p, empty, x);
+        Entry en = entry(x);
+        say(p, "&d" + (empty + 1) + "번 소켓에 " + en.color() + en.name() + (en.kind() == 'c' ? " &8(" + en.rarity() + ")" : "")
+                + "&d 이(가) 붙었어요! &7" + en.desc());
+    }
+
+    /** 잠그지 않은 인챈트를 모두 다시 뽑아요 */
+    private void reroll(Player p) {
+        ItemStack it = p.getInventory().getItemInMainHand();
+        if (!enchantable(it) || sockets(it) <= 0) {
+            say(p, "&c소켓이 열린 장비를 손에 들어 주세요.");
+            return;
+        }
+        List<String> s = slots(it);
+        Set<Integer> locks = locks(it);
+        List<Integer> targets = new ArrayList<>();
+        for (int i = 0; i < s.size(); i++) if (!s.get(i).isEmpty() && !locks.contains(i)) targets.add(i);
+        if (targets.isEmpty()) {
+            say(p, "&7다시 뽑을 인챈트가 없어요. (잠그지 않은 인챈트가 있어야 해요)");
+            return;
+        }
+        if (!pay(p, rerollCost(locks.size()))) return;
+        for (int i : targets) {
+            strip(it, s.get(i));
+            s.set(i, "");
+        }
+        StringJoiner got = new StringJoiner(", ");
+        String best = null;
+        for (int i : targets) {
+            String x = rollOne(it, s);
+            if (x == null) break;
+            s.set(i, x);
+            Entry en = entry(x);
+            got.add(en.color() + en.name() + "&d");
+            if (best == null || (en.custom() != null && (entry(best).custom() == null || en.custom().rarity().ordinal() > entry(best).custom().rarity().ordinal()))) best = x;
+        }
+        write(it, sockets(it), s);
+        p.getInventory().setItemInMainHand(it);
+        if (best != null) announce(p, 0, best);
+        say(p, "&d다시 뽑았어요: " + got);
+    }
+
+    private void toggleLock(Player p, int idx) {
+        ItemStack it = p.getInventory().getItemInMainHand();
+        if (!enchantable(it)) return;
+        List<String> s = slots(it);
+        if (idx < 0 || idx >= s.size() || s.get(idx).isEmpty()) return;
+        Set<Integer> locks = locks(it);
+        if (!locks.remove(idx)) locks.add(idx);
+        setLocks(it, locks);
+        write(it, sockets(it), s);
+        p.getInventory().setItemInMainHand(it);
+        p.playSound(p.getLocation(), locks.contains(idx) ? Sound.BLOCK_IRON_TRAPDOOR_CLOSE : Sound.BLOCK_IRON_TRAPDOOR_OPEN, 0.2f, 1.4f);
     }
 
     /** 낮은 레벨일수록 잘 나와요 */
@@ -408,14 +515,12 @@ public final class EnchantService implements Listener {
     private final class Gui implements InventoryHolder {
         final Inventory inv;
         Gui(Player p) {
-            inv = Bukkit.createInventory(this, 27, Text.c("&5인챈트 테이블"));
+            inv = Bukkit.createInventory(this, 36, Text.c("&5인챈트 테이블"));
             ItemStack glass = Text.item(Material.PURPLE_STAINED_GLASS_PANE, " ", List.of());
-            for (int i = 0; i < 27; i++) inv.setItem(i, glass);
+            for (int i = 0; i < 36; i++) inv.setItem(i, glass);
             ItemStack hand = p.getInventory().getItemInMainHand();
-            if (enchantable(hand)) {
-                ItemStack show = hand.clone();
-                inv.setItem(13, show);
-            } else inv.setItem(13, Text.item(Material.BARRIER, "&c장비를 손에 드세요", List.of("&7무기 · 방어구 · 도구를 하나만 손에 든 채로", "&7인챈트 테이블을 우클릭해요.")));
+            if (enchantable(hand)) inv.setItem(4, hand.clone());
+            else inv.setItem(4, Text.item(Material.BARRIER, "&c장비를 손에 드세요", List.of("&7무기 · 방어구 · 도구를 하나만 손에 든 채로", "&7인챈트 테이블을 우클릭해요.")));
             int now = sockets(hand);
             List<String> ol = new ArrayList<>();
             ol.add("&7소켓을 &f2~5줄&7 중 랜덤으로 열어요.");
@@ -424,13 +529,41 @@ public final class EnchantService implements Listener {
             ol.add("");
             ol.addAll(costLore(p, openCost()));
             inv.setItem(11, Text.item(Material.AMETHYST_CLUSTER, "&d소켓 개방", ol));
-            long empty = slots(hand).stream().filter(String::isEmpty).count();
+            List<String> s = slots(hand);
+            long empty = s.stream().filter(String::isEmpty).count();
             List<String> al = new ArrayList<>();
             al.add("&7빈 소켓 하나에 랜덤 인챈트를 붙여요.");
             al.add("&7빈 소켓: &f" + empty + "개");
             al.add("");
             al.addAll(costLore(p, applyCost()));
-            inv.setItem(15, Text.item(Material.ENCHANTED_BOOK, "&b인챈트 부여", al));
+            inv.setItem(13, Text.item(Material.ENCHANTED_BOOK, "&b인챈트 부여", al));
+            Set<Integer> locks = locks(hand);
+            int lockN = (int) locks.stream().filter(i -> i < s.size() && !s.get(i).isEmpty()).count();
+            List<String> rl = new ArrayList<>();
+            rl.add("&7잠그지 않은 인챈트를 전부 다시 뽑아요.");
+            rl.add("&7잠금 &f" + lockN + "개 &7(잠글수록 비싸져요)");
+            rl.add("");
+            rl.addAll(costLore(p, rerollCost(lockN)));
+            inv.setItem(15, Text.item(Material.EXPERIENCE_BOTTLE, "&6재부여", rl));
+            for (int i = 0; i < 5; i++) {
+                int slot = 20 + i;
+                if (i >= s.size()) {
+                    inv.setItem(slot, Text.item(Material.GRAY_STAINED_GLASS_PANE, "&8잠긴 소켓", List.of()));
+                    continue;
+                }
+                Entry en = entry(s.get(i));
+                if (en.kind() == 'e') {
+                    inv.setItem(slot, Text.item(Material.LIGHT_GRAY_STAINED_GLASS_PANE, "&7" + (i + 1) + "번: 빈 소켓", List.of()));
+                    continue;
+                }
+                boolean lk = locks.contains(i);
+                List<String> l = new ArrayList<>();
+                l.add("&8" + (en.kind() == 'c' ? en.rarity() : "바닐라"));
+                l.add("&7" + en.desc());
+                l.add("");
+                l.add(lk ? "&e잠김 &7- 클릭해서 풀기" : "&7클릭해서 잠그기 (재부여 때 안 바뀌어요)");
+                inv.setItem(slot, Text.item(lk ? Material.GOLD_BLOCK : Material.ENCHANTED_BOOK, en.color() + (i + 1) + "번: " + en.name() + (lk ? " &e[잠금]" : ""), l));
+            }
         }
         @Override public Inventory getInventory() { return inv; }
     }
@@ -461,30 +594,23 @@ public final class EnchantService implements Listener {
         String spec = ok ? com.ch.play.pal.CaptureService.spec(hand) : "";
         String name = ok ? Ko.name(hand) : "";
         StringJoiner sl = new StringJoiner(L);
-        if (ok) for (String x : slots(hand)) {
-            if (x.isEmpty()) {
-                sl.add("e" + F + F + F + F);
-                continue;
-            }
-            if (x.startsWith("ch:")) {
-                String[] c = x.split(":");
-                CustomEnchants.Def d = CustomEnchants.ALL.get(c.length > 1 ? c[1] : "");
-                int lv = c.length > 2 ? parse(c[2]) : 1;
-                if (d == null) sl.add("c" + F + "알 수 없는 인챈트" + F + "&8" + F + F);
-                else sl.add("c" + F + clean(d.name() + (d.max() > 1 ? " " + Ko.roman(lv) : "")) + F + d.rarity().color + F + d.rarity().name + F + clean(d.desc()));
-                continue;
-            }
-            String[] a = x.split(":");
-            Enchantment e = ench(a[0]);
-            int lv = a.length > 1 ? parse(a[1]) : 1;
-            sl.add("v" + F + clean((e == null ? a[0] : Ko.ench(e)) + (e != null && e.getMaxLevel() > 1 ? " " + Ko.roman(lv) : "")) + F + "&f" + F + "바닐라" + F);
+        Set<Integer> locks = ok ? locks(hand) : Set.of();
+        List<String> sx = ok ? slots(hand) : List.of();
+        int rerollable = 0;
+        for (int i = 0; i < sx.size(); i++) {
+            Entry en = entry(sx.get(i));
+            boolean lk = locks.contains(i) && en.kind() != 'e';
+            if (en.kind() != 'e' && !lk) rerollable++;
+            sl.add(en.kind() + F + clean(en.kind() == 'e' ? "" : en.name()) + F + en.color() + F + clean(en.rarity()) + F + clean(en.desc()) + F + (lk ? 1 : 0));
         }
-        long empty = ok ? slots(hand).stream().filter(String::isEmpty).count() : 0;
+        long empty = sx.stream().filter(String::isEmpty).count();
         String[] res = results.remove(p.getUniqueId());
+        int lockN = (int) locks.stream().filter(i -> i < sx.size() && !sx.get(i).isEmpty()).count();
         com.ch.play.Net.send(p, String.join("|", "ench", open ? "1" : "0", clean(spec), clean(name),
                 String.valueOf(ok ? sockets(hand) : -1), sl.toString(),
                 costLine(p, openCost()), costLine(p, applyCost()),
-                res == null ? "" : clean(res[0]), res == null ? "" : res[1], String.valueOf(empty)));
+                res == null ? "" : clean(res[0]), res == null ? "" : res[1], String.valueOf(empty),
+                costLine(p, rerollCost(lockN)), String.valueOf(lockN), String.valueOf(rerollable)));
     }
 
     private String costLine(Player p, Cost c) {
@@ -511,7 +637,16 @@ public final class EnchantService implements Listener {
                 sendScreen(p, false);
             }
             case "ench_refresh" -> sendScreen(p, false);
-            default -> results.remove(p.getUniqueId());
+            case "ench_reroll" -> {
+                reroll(p);
+                sendScreen(p, false);
+            }
+            default -> {
+                if (text.startsWith("ench_lock|")) {
+                    try { toggleLock(p, Integer.parseInt(text.substring(10).trim())); } catch (NumberFormatException ignored) {}
+                    sendScreen(p, false);
+                } else results.remove(p.getUniqueId());
+            }
         }
     }
 
@@ -641,9 +776,11 @@ public final class EnchantService implements Listener {
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p)) return;
         int raw = e.getRawSlot();
-        if (raw != 11 && raw != 15) return;
         if (raw == 11) open(p);
-        else apply(p);
+        else if (raw == 13) apply(p);
+        else if (raw == 15) reroll(p);
+        else if (raw >= 20 && raw <= 24) toggleLock(p, raw - 20);
+        else return;
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (p.getOpenInventory().getTopInventory().getHolder() instanceof Gui) openGui(p);
         });
