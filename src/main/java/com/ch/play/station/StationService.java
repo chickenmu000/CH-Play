@@ -189,6 +189,7 @@ public final class StationService {
 
     /** 펠을 주인 상자로 돌려보내요 (주인이 없으면 파일만 고쳐요) */
     private void release(Station.Worker w, double hunger) {
+        plugin.fatigue().leaveBed(w.pal());
         List<OwnedPal> list = plugin.palStorage().get(w.owner());
         for (OwnedPal p : list) if (p.id.equals(w.pal())) {
             p.station = "";
@@ -454,10 +455,19 @@ public final class StationService {
                 if (lv < t.level) continue;
                 double h = st.hunger(wk.pal());
                 OwnedPal op = plugin.palStorage().find(wk.owner(), wk.pal());
-                if (working) h -= drain * food.appetite(plugin.pals().type(wk.type()), op) * plugin.traits().hunger(op);
                 Entity pm = st.mobs.get(wk.pal());
+                // 밤: 침대에 가서 자요 (침대 하나에 하나). 아침이면 일어나요
+                Location bedAt = plugin.fatigue().bed(op, plot, w);
+                boolean inBed = bedAt != null;
+                if (inBed) {
+                    if (!fx.inBed(pm) && !fx.walking(pm)) fx.goSleep(pm, bedAt, fx.walkSpeed(op));
+                } else if (fx.inBed(pm)) fx.wake(pm);
+                double nightMul = !inBed && plugin.fatigue().bedless(op, w) ? plugin.fatigue().noBedMultiplier() : 1;
+                if (working && !inBed) h -= drain * food.appetite(plugin.pals().type(wk.type()), op) * plugin.traits().hunger(op) * nightMul;
                 int tier = food.needTier(plugin.pals().type(wk.type()), op);
-                if (fx.waiting(pm)) {
+                if (inBed) {
+                    // 자는 중엔 안 먹어요
+                } else if (fx.waiting(pm)) {
                     // 음식통 앞에서 기다리는 중: 밥이 들어오면 배부를 때까지 먹고 돌아가요
                     double got = food.eatFull(plot, h, food.eatUntil, tier);
                     if (got > 0) {
@@ -479,11 +489,11 @@ public final class StationService {
                 }
                 h = Math.max(0, Math.min(100, h));
                 st.hunger.put(wk.pal(), h);
-                if (h <= 0) {
+                if (h <= 0 && !inBed) {
                     hungry = true;
                     continue;
                 }
-                double awake = plugin.fatigue().tick(op, plot, w, working, st.active);
+                double awake = plugin.fatigue().tick(op, plot, w, working, st.active, inBed);
                 if (awake <= 0) {
                     sleeping++;
                     continue;

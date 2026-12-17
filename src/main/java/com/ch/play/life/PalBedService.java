@@ -79,6 +79,20 @@ public final class PalBedService implements Listener {
         return it != null && it.hasItemMeta() && it.getItemMeta().getPersistentDataContainer().has(itemKey, PersistentDataType.BYTE);
     }
 
+    /** 이 마을의 펠 침대들 (키 → 누울 자리) */
+    public Map<String, Location> in(Plot plot) {
+        Map<String, Location> out = new LinkedHashMap<>();
+        for (Bed b : beds.values()) {
+            if (!plot.world.equals(b.world) || !plot.contains(b.x, b.z)) continue;
+            Location c = b.center();
+            if (c != null) {
+                c.setYaw(com.ch.play.Facing.yaw(c.getBlock()));
+                out.put(b.key, c);
+            }
+        }
+        return out;
+    }
+
     /** 이 마을의 펠 침대 수 */
     public int count(Plot plot) {
         int n = 0;

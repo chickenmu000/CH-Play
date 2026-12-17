@@ -60,7 +60,7 @@ final class WorkFx {
     private static final class Trip {
         Location home, box;
         java.util.List<org.bukkit.inventory.ItemStack> food = new java.util.ArrayList<>();
-        boolean waiting;
+        boolean waiting, sleep;
         int phase, ticks, wait;
         double step;
     }
@@ -72,7 +72,52 @@ final class WorkFx {
     /** 배고파서 음식통 앞에서 밥을 기다리는 중 */
     public boolean waiting(Entity e) {
         Trip t = e == null ? null : trips.get(e.getUniqueId());
-        return t != null && t.waiting;
+        return t != null && t.waiting && !t.sleep;
+    }
+
+    /** 침대에서 자는 중 (또는 침대로 가는 중) */
+    public boolean inBed(Entity e) {
+        Trip t = e == null ? null : trips.get(e.getUniqueId());
+        return t != null && t.sleep && t.phase < 2;
+    }
+
+    /** 침대로 가서 아침까지 자요 */
+    public void goSleep(Entity mob, Location bed, double bps) {
+        if (mob == null || bed == null) return;
+        if (trips.containsKey(mob.getUniqueId())) return;
+        start(mob, bed, java.util.List.of(), bps, true);
+        Trip t = trips.get(mob.getUniqueId());
+        if (t != null) t.sleep = true;
+        else if (mob.getWorld() == bed.getWorld()) {
+            // 걸어가지 않으면 바로 침대로
+            Trip n = new Trip();
+            n.home = mob.getLocation();
+            n.box = bed.clone();
+            n.sleep = n.waiting = true;
+            n.phase = 1;
+            trips.put(mob.getUniqueId(), n);
+            mob.teleport(bed);
+            sleepTask(mob, n);
+        }
+    }
+
+    /** 아침: 일어나서 작업장으로 돌아가요 */
+    public void wake(Entity mob) {
+        Trip t = mob == null ? null : trips.get(mob.getUniqueId());
+        if (t == null || !t.sleep) return;
+        t.waiting = false;
+        t.phase = 2;
+    }
+
+    private void sleepTask(Entity mob, Trip t) {
+        new org.bukkit.scheduler.BukkitRunnable() {
+            @Override public void run() {
+                if (!mob.isValid() || trips.get(mob.getUniqueId()) != t) { cancel(); return; }
+                if (t.phase == 2) { end(mob, t); cancel(); return; }
+                t.wait++;
+                if (t.wait % 40 == 0) mob.getWorld().spawnParticle(Particle.CLOUD, mob.getLocation().add(0, 1.0, 0), 1, 0.1, 0.05, 0.1, 0);
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
     }
 
     /** 걷는 속도 (초당 블록): 펠 속도 1~100 → walk-speed-min ~ walk-speed-max */
@@ -124,12 +169,16 @@ final class WorkFx {
         new org.bukkit.scheduler.BukkitRunnable() {
             @Override public void run() {
                 t.ticks++;
-                if (!mob.isValid() || (!t.waiting && t.ticks > 20 * 90)) {
+                if (!mob.isValid() || (!t.waiting && !t.sleep && t.ticks > 20 * 90)) {
                     end(mob, t);
                     cancel();
                     return;
                 }
-                if (t.phase == 1) { // 먹는 중 · 기다리는 중
+                if (t.phase == 1) { // 먹는 중 · 기다리는 중 · 자는 중
+                    if (t.sleep && t.waiting) {
+                        if (t.wait++ % 40 == 0) mob.getWorld().spawnParticle(Particle.CLOUD, mob.getLocation().add(0, 1.0, 0), 1, 0.1, 0.05, 0.1, 0);
+                        return;
+                    }
                     if (t.waiting) {
                         if (t.wait++ % 40 == 0) mob.getWorld().spawnParticle(Particle.ANGRY_VILLAGER, mob.getLocation().add(0, 1.2, 0), 1, 0.1, 0.1, 0.1, 0);
                         return;
@@ -146,9 +195,12 @@ final class WorkFx {
                 Location at = mob.getLocation();
                 Vector d = goal.toVector().subtract(at.toVector()).setY(0);
                 double left = d.length();
-                double stop = t.phase == 0 ? 1.3 : 0.15;
+                double stop = t.phase == 0 ? (t.sleep ? 0.3 : 1.3) : 0.15;
                 if (left <= stop) {
-                    if (t.phase == 0) {
+                    if (t.phase == 0 && t.sleep) {
+                        mob.teleport(t.box); // 침대에 눕기
+                        t.phase = 1;
+                    } else if (t.phase == 0) {
                         Location face = at.clone();
                         Vector look = t.box.toVector().subtract(at.toVector()).setY(0);
                         if (look.lengthSquared() > 0.01) face.setDirection(look);
