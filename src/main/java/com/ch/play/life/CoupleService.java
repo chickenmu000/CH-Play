@@ -96,6 +96,36 @@ public final class CoupleService implements Listener, TabExecutor {
         m.getPersistentDataContainer().set(ringKey, PersistentDataType.STRING, kind);
         m.setEnchantmentGlintOverride(true);
         it.setItemMeta(m);
+        look(it, w);
+        return it;
+    }
+
+    /**
+     * 반지 모양 (config.yml)
+     *   couple.ring-model    : 커플링
+     *   couple.wedding-model : 약혼반지 · 결혼반지
+     *   값: ia:네임스페이스:아이디 · 아이템 모델(네임스페이스:경로) · 바닐라 아이템 이름(DIAMOND 등)
+     */
+    @SuppressWarnings("deprecation")
+    private ItemStack look(ItemStack it, boolean wedding) {
+        String v = plugin.getConfig().getString(wedding ? "couple.wedding-model" : "couple.ring-model", "");
+        if (v == null || v.isBlank()) return it;
+        v = v.trim();
+        if (com.ch.play.IA.isIa(v)) {
+            com.ch.play.IA.skin(it, com.ch.play.IA.id(v));
+            return it;
+        }
+        if (v.contains(":")) {
+            org.bukkit.NamespacedKey k = org.bukkit.NamespacedKey.fromString(v.toLowerCase(Locale.ROOT));
+            if (k != null) {
+                ItemMeta m = it.getItemMeta();
+                m.setItemModel(k);
+                it.setItemMeta(m);
+            }
+            return it;
+        }
+        Material mat = Material.matchMaterial(v);
+        if (mat != null && mat.isItem()) it.setType(mat);
         return it;
     }
 
@@ -113,6 +143,7 @@ public final class CoupleService implements Listener, TabExecutor {
         m.getPersistentDataContainer().set(ringKey, PersistentDataType.STRING, "keepsake");
         m.setEnchantmentGlintOverride(true);
         it.setItemMeta(m);
+        look(it, wedding);
         return it;
     }
 

@@ -170,3 +170,9 @@ fishing:
       레어: 40
       에픽: 200
       레전더리: 3000
+
+# 커플링 · 약혼반지 모양 (비우면 기본: 금 조각 · 다이아몬드)
+#  ia:네임스페이스:아이디 (ItemsAdder) · 네임스페이스:경로 (아이템 모델) · DIAMOND 처럼 바닐라 아이템 이름
+couple:
+  ring-model: ""
+  wedding-model: ""
