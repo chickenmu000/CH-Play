@@ -125,7 +125,7 @@ public final class StationNet {
                 StringJoiner ij = new StringJoiner(L);
                 for (ItemStack ing : r.ingredients) {
                     int have = 0;
-                    for (ItemStack it : st.input) if (it != null && it.isSimilar(ing)) have += it.getAmount();
+                    for (ItemStack it : st.input) if (Materials.matches(it, ing)) have += it.getAmount();
                     ij.add(item(ing) + F + have);
                 }
                 ings = ij.toString();
@@ -243,18 +243,23 @@ public final class StationNet {
         }
         int moved = 0;
         int times = StationService.remaining(st);
+        if (times == 0) {
+            // 목표를 다 만든 상태면 새로 시작
+            st.made = 0;
+            times = st.goal;
+        }
         ItemStack[] inv = p.getInventory().getStorageContents();
         for (ItemStack ing : r.ingredients) {
             // 목표 개수가 있으면 그만큼만 (이미 넣은 재료는 빼고)
             int want = Integer.MAX_VALUE;
             if (times >= 0) {
                 int have = 0;
-                for (ItemStack s : st.input) if (s != null && s.isSimilar(ing)) have += s.getAmount();
+                for (ItemStack s : st.input) if (Materials.matches(s, ing)) have += s.getAmount();
                 want = Math.max(0, ing.getAmount() * times - have);
             }
             for (int i = 0; i < inv.length && want > 0; i++) {
                 ItemStack it = inv[i];
-                if (it == null || !it.isSimilar(ing)) continue;
+                if (!Materials.matches(it, ing)) continue;
                 ItemStack give = it.clone();
                 give.setAmount(Math.min(want, it.getAmount()));
                 ItemStack rest = plugin.stations().putInput(st, give);
@@ -269,7 +274,16 @@ public final class StationNet {
         if (moved > 0) {
             p.playSound(p.getLocation(), org.bukkit.Sound.ITEM_BUNDLE_INSERT, 0.7f, 1.1f);
             plugin.msg(p, "&a재료 " + moved + "개를 넣었어요.");
-        } else plugin.msg(p, "&7넣을 재료가 인벤토리에 없거나 재료 칸이 가득 찼어요.");
+        } else {
+            StringBuilder need = new StringBuilder();
+            for (ItemStack ing : r.ingredients) {
+                int have = 0;
+                for (ItemStack s : st.input) if (Materials.matches(s, ing)) have += s.getAmount();
+                for (ItemStack s : p.getInventory().getStorageContents()) if (Materials.matches(s, ing)) have += s.getAmount();
+                if (have < ing.getAmount()) need.append(need.length() == 0 ? "" : ", ").append(nameOf(ing)).append(" ").append(ing.getAmount() - have).append("개");
+            }
+            plugin.msg(p, need.length() > 0 ? "&c모자란 재료: &f" + need : "&7재료 칸이 가득 찼어요.");
+        }
     }
 
     private void sendPick(Player p, Station st, StationType t) {

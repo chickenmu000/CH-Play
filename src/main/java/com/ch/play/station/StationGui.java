@@ -248,7 +248,7 @@ public final class StationGui implements InventoryHolder, StationMenu {
             lore.add("&7재료:");
             for (ItemStack ing : r.ingredients) {
                 int have = 0;
-                for (ItemStack it : station.input) if (it != null && it.isSimilar(ing)) have += it.getAmount();
+                for (ItemStack it : station.input) if (Materials.matches(it, ing)) have += it.getAmount();
                 lore.add((have >= ing.getAmount() ? "&a" : "&c") + "- " + itemName(ing) + " ×" + ing.getAmount() + " &7(있음 " + have + ")");
             }
             lore.add("&7시간: &f" + r.seconds() + "초 &8(속도 ×1 기준)");

@@ -59,6 +59,21 @@ public final class Materials {
         return 0;
     }
 
+    /** 제작 재료가 맞는지 (CH 재료 · IA 아이템은 ID로, 그냥 아이템은 종류로) */
+    public static boolean matches(ItemStack it, ItemStack ing) {
+        if (it == null || ing == null || it.getType().isAir()) return false;
+        if (it.isSimilar(ing)) return true;
+        String a = idOf(ing);
+        if (a != null) return a.equals(idOf(it));
+        if (idOf(it) != null) return false;
+        String ia = com.ch.play.IA.idOf(ing);
+        if (ia != null) return ia.equals(com.ch.play.IA.idOf(it));
+        if (com.ch.play.IA.idOf(it) != null) return false;
+        if (it.getType() != ing.getType()) return false;
+        // 레시피 재료가 그냥 아이템이면 이름 · 설명이 달라도 같은 종류면 OK
+        return !ing.hasItemMeta() || !ing.getItemMeta().hasDisplayName();
+    }
+
     /** CH 재료 ID (아니면 null) */
     public static String idOf(ItemStack it) {
         if (it == null || !it.hasItemMeta()) return null;

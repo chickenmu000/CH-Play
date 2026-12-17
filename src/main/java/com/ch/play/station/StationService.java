@@ -277,7 +277,7 @@ public final class StationService {
 
     private static int count(ItemStack[] items, ItemStack like) {
         int n = 0;
-        for (ItemStack it : items) if (it != null && it.isSimilar(like)) n += it.getAmount();
+        for (ItemStack it : items) if (Materials.matches(it, like)) n += it.getAmount();
         return n;
     }
 
@@ -291,7 +291,7 @@ public final class StationService {
             int left = ing.getAmount();
             for (int i = 0; i < input.length && left > 0; i++) {
                 ItemStack it = input[i];
-                if (it == null || !it.isSimilar(ing)) continue;
+                if (!Materials.matches(it, ing)) continue;
                 int take = Math.min(left, it.getAmount());
                 it.setAmount(it.getAmount() - take);
                 if (it.getAmount() <= 0) input[i] = null;
