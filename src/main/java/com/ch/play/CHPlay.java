@@ -117,6 +117,8 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(beds, this);
         elevators = new com.ch.play.life.ElevatorService(this);
         getServer().getPluginManager().registerEvents(elevators, this);
+        enchants = new com.ch.play.enchant.EnchantService(this);
+        getServer().getPluginManager().registerEvents(enchants, this);
         joins = new com.ch.play.life.JoinService(this);
         getServer().getPluginManager().registerEvents(joins, this);
         {
@@ -408,6 +410,10 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.pal.FatigueService fatigue() { return fatigue; }
     public com.ch.play.life.PalBedService beds() { return beds; }
     public com.ch.play.life.ElevatorService elevators() { return elevators; }
+
+    private com.ch.play.enchant.EnchantService enchants;
+
+    public com.ch.play.enchant.EnchantService enchants() { return enchants; }
     public com.ch.play.life.JoinService joins() { return joins; }
     public com.ch.play.shop.ShopService shop() { return shop; }
     public com.ch.play.station.StationNet stationNet() { return stationNet; }

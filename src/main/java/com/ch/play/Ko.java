@@ -33,6 +33,19 @@ public final class Ko {
         return names;
     }
 
+    /** 인챈트 한국어 이름 */
+    public static String ench(org.bukkit.enchantments.Enchantment e) {
+        String k = e.getKey().getKey();
+        String n = names().get("ENCH_" + k.toUpperCase(Locale.ROOT));
+        return n != null ? n : k.replace('_', ' ');
+    }
+
+    private static final String[] ROMAN = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+
+    public static String roman(int n) {
+        return n >= 0 && n < ROMAN.length ? ROMAN[n] : String.valueOf(n);
+    }
+
     public static String name(Material m) {
         String n = names().get(m.name());
         return n != null ? n : m.name().toLowerCase(Locale.ROOT).replace('_', ' ');

@@ -71,6 +71,7 @@ public final class TechRegistry {
         if (e.ref.equals("wedding_ring")) return plugin.couples() == null ? null : plugin.couples().ring("wedding");
         if (e.ref.equals("pal_bed")) return plugin.beds() == null ? null : plugin.beds().item(1);
         if (e.ref.equals("elevator")) return plugin.elevators() == null ? null : plugin.elevators().item(1);
+        if (e.ref.equals("enchant_table")) return plugin.enchants() == null ? null : plugin.enchants().item(1);
         if (e.ref.equals("cooking")) return plugin.cooking() == null ? null : plugin.cooking().item(1);
         if (e.ref.equals("guestbook")) return plugin.guestbooks() == null ? null : plugin.guestbooks().item(1);
         if (e.ref.equals("fishrod")) return plugin.fishing() == null ? null : plugin.fishing().rod(1);
@@ -225,6 +226,7 @@ public final class TechRegistry {
         elev1 = y.getBoolean("_elevator-v1", false);
         bench4 = y.getBoolean("_bench-v4", false);
         gatherOff = y.getBoolean("_gather-off-v1", false);
+        ench1 = y.getBoolean("_enchant-v1", false);
         matAdded = y.getBoolean("_mat-v1", false);
         if (!matAdded) {
             if (entries.values().stream().noneMatch(x -> x.ref.equals("recipe:강철"))) def("recipe:강철", 1, 1);
@@ -267,6 +269,7 @@ public final class TechRegistry {
         if (elev1) y.set("_elevator-v1", true);
         if (bench4) y.set("_bench-v4", true);
         if (gatherOff) y.set("_gather-off-v1", true);
+        if (ench1) y.set("_enchant-v1", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -312,6 +315,7 @@ public final class TechRegistry {
         if (ref.equals("cooking")) return "조리대";
         if (ref.equals("pal_bed")) return "펠침대";
         if (ref.equals("elevator")) return "엘리베이터";
+        if (ref.equals("enchant_table")) return "인챈트테이블";
         if (ref.equals("couple_ring")) return "커플링";
         if (ref.equals("wedding_ring")) return "약혼반지";
         return ref;
@@ -410,7 +414,7 @@ public final class TechRegistry {
 
     /** 다른 기능(낚시 · 너클 · 레시피)이 다 켜진 뒤에 부르는 정리 */
     public void postLoad() {
-        if (benchAdded && bench2 && bench3 && cook1 && couple1 && bed1 && ranch1 && elev1 && bench4 && gatherOff) return;
+        if (benchAdded && bench2 && bench3 && cook1 && couple1 && bed1 && ranch1 && elev1 && bench4 && gatherOff && ench1) return;
         benchV1();
         benchV2();
         benchV3();
@@ -454,6 +458,28 @@ public final class TechRegistry {
             }
             if (ch) plugin.recipes().save();
         }
+        if (!ench1 && plugin.enchants() != null) {
+            ench1 = true;
+            // 인챈트 테이블: 연구 5레벨 · 하급 제작대에서 만들어요
+            if (entries.values().stream().noneMatch(x -> x.ref.equals("enchant_table")))
+                def("enchant_table", 5, 2, Material.BOOK, 16, Material.LAPIS_LAZULI, 32, Material.DIAMOND, 4);
+            if (plugin.recipes().all().values().stream().noneMatch(r -> "enchant_table".equals(r.research))) {
+                String rid = "인챈트테이블";
+                int n = 2;
+                while (plugin.recipes().all().containsKey(rid)) rid = "인챈트테이블" + n++;
+                com.ch.play.station.CraftRecipe r = new com.ch.play.station.CraftRecipe(rid, plugin.enchants().item(1));
+                r.tier = 1;
+                r.seconds = 60;
+                r.research = "enchant_table";
+                r.ingredients.add(new ItemStack(Material.BOOK, 3));
+                r.ingredients.add(new ItemStack(Material.DIAMOND, 2));
+                r.ingredients.add(new ItemStack(Material.OBSIDIAN, 4));
+                r.ingredients.add(com.ch.play.station.Materials.steel(2));
+                plugin.recipes().all().put(rid, r);
+                plugin.recipes().save();
+            }
+            save();
+        }
         if (!elev1 && plugin.elevators() != null) {
             elev1 = true;
             if (entries.values().stream().noneMatch(x -> x.ref.equals("elevator")))
@@ -487,6 +513,7 @@ public final class TechRegistry {
     private boolean elev1;
     private boolean bench4;
     private boolean gatherOff;
+    private boolean ench1;
 
     /** 채집장 빼기 (연구 · 제작 레시피) · 펠먹이 레시피 빼기. 설치된 채집장은 그대로 일해요 */
     private void gatherOffV1() {

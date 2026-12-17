@@ -199,3 +199,25 @@ feed:
 
 # 작업장 · 음식통 · 조리대 · 펠 침대 모델 방향 보정 (도). 반대로 보이면 180
 model-facing-offset: 0
+
+# 소켓 인챈트 (인챈트 테이블 우클릭)
+enchant:
+  remove-vanilla-recipe: true   # 바닐라 인챈트 테이블 조합 막기 (연구로만 얻어요)
+  allow-curses: false           # 저주 인챈트도 나오게
+  blocked: []                   # 안 나오게 할 인챈트 (예: mending)
+  socket-weights:               # 소켓 개방 때 줄 수 확률 (가중치)
+    '2': 50
+    '3': 30
+    '4': 15
+    '5': 5
+  open:                         # 소켓 개방 비용
+    levels: 10
+    money: 1000
+    items:
+      LAPIS_LAZULI: 16
+      AMETHYST_SHARD: 4
+  apply:                        # 인챈트 부여 비용
+    levels: 5
+    money: 500
+    items:
+      LAPIS_LAZULI: 8
