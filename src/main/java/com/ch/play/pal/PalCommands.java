@@ -153,13 +153,70 @@ public final class PalCommands implements TabExecutor {
                 for (PalType.RanchDrop d : t.ranch)
                     plugin.msg(sender, "&7 - &f" + com.ch.play.tech.TechRegistry.itemName(d.item()) + " " + d.item().getAmount() + "~" + d.max() + "개 &7" + Text.money(d.chance()) + "%");
             }
+            case "지급" -> {
+                // /펠관리 지급 <펠> [레벨] [플레이어] [마리]
+                if (args.length < 2) {
+                    plugin.msg(sender, "&7/펠관리 지급 <펠> [레벨] [플레이어] [마리] &8(특성 · 탑승 속도는 랜덤)");
+                    return true;
+                }
+                PalType t = plugin.pals().type(args[1]);
+                if (t == null) {
+                    for (PalType x : plugin.pals().types().values())
+                        if (Text.plainName(x.name).equals(args[1])) t = x;
+                }
+                if (t == null) {
+                    plugin.msg(sender, "&c그런 펠이 없어요: " + args[1]);
+                    return true;
+                }
+                int level = 1;
+                if (args.length > 2) try { level = Math.max(1, Math.min(100, Integer.parseInt(args[2]))); } catch (NumberFormatException ignored) {}
+                java.util.UUID owner;
+                String ownerName;
+                Player on = null;
+                if (args.length > 3) {
+                    on = Bukkit.getPlayerExact(args[3]);
+                    if (on != null) {
+                        owner = on.getUniqueId();
+                        ownerName = on.getName();
+                    } else {
+                        var off = Bukkit.getOfflinePlayerIfCached(args[3]);
+                        if (off == null) {
+                            plugin.msg(sender, "&c그런 플레이어가 없어요: " + args[3]);
+                            return true;
+                        }
+                        owner = off.getUniqueId();
+                        ownerName = off.getName() == null ? args[3] : off.getName();
+                    }
+                } else if (sender instanceof Player self) {
+                    on = self;
+                    owner = self.getUniqueId();
+                    ownerName = self.getName();
+                } else {
+                    plugin.msg(sender, "&c콘솔에서는 플레이어를 적어 주세요.");
+                    return true;
+                }
+                int count = 1;
+                if (args.length > 4) try { count = Math.max(1, Math.min(20, Integer.parseInt(args[4]))); } catch (NumberFormatException ignored) {}
+                for (int i = 0; i < count; i++) {
+                    OwnedPal pal = new OwnedPal(java.util.UUID.randomUUID(), t.id, System.currentTimeMillis());
+                    pal.speed = plugin.pals().rollSpeed(t);
+                    pal.level = level;
+                    pal.traits.addAll(plugin.traits().roll());
+                    plugin.palStorage().get(owner).add(pal);
+                    String tr = pal.traits.isEmpty() ? "&8특성 없음" : plugin.traits().text(pal);
+                    plugin.msg(sender, "&a" + ownerName + " &7님에게 &f" + Text.plainName(t.name) + " &7Lv." + level + " &8· " + tr);
+                    if (on != null && on != sender) plugin.msg(on, "&a관리자가 &f" + Text.plainName(t.name) + " &7Lv." + level + " &a을(를) 줬어요! &7(/펠 로 확인) &8· " + tr);
+                }
+                plugin.palStorage().save(owner);
+                if (on != null) on.playSound(on.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1.6f);
+            }
             case "리로드" -> {
                 plugin.knuckles().load();
                 plugin.pals().load();
                 plugin.traits().load();
                 plugin.msg(sender, "펠 · 스피어 · 특성을 다시 불러왔어요.");
             }
-            default -> plugin.msg(sender, "&7/펠관리 [스피어|스피어모양|너클|너클모양|목장|리로드]");
+            default -> plugin.msg(sender, "&7/펠관리 [지급|스피어|스피어모양|너클|너클모양|목장|리로드]");
         }
         return true;
     }
@@ -168,7 +225,10 @@ public final class PalCommands implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (!command.getName().equals("펠관리")) return out;
-        if (args.length == 1) out.addAll(List.of("스피어", "스피어모양", "너클", "너클모양", "목장", "리로드"));
+        if (args.length == 1) out.addAll(List.of("지급", "스피어", "스피어모양", "너클", "너클모양", "목장", "리로드"));
+        else if (args.length == 2 && args[0].equals("지급")) out.addAll(plugin.pals().types().keySet());
+        else if (args.length == 3 && args[0].equals("지급")) out.addAll(List.of("1", "10", "20", "30"));
+        else if (args.length == 4 && args[0].equals("지급")) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         else if (args.length == 2 && (args[0].equals("스피어") || args[0].equals("스피어모양"))) out.addAll(plugin.pals().spheres().keySet());
         else if (args.length == 2 && args[0].startsWith("너클")) out.addAll(plugin.knuckles().all().keySet());
         else if (args.length == 2 && args[0].equals("목장")) out.addAll(plugin.pals().types().keySet());
