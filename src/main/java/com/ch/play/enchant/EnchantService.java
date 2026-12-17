@@ -44,6 +44,8 @@ public final class EnchantService implements Listener {
     private final NamespacedKey tableKey, socketsKey, slotsKey, modelKey, locksKey;
     /** ItemsAdder 모양으로 놓인 인챈트 테이블 (월드:x:y:z) */
     private final Set<String> tables = new LinkedHashSet<>();
+    /** 그냥 블록(인챈트 테이블)으로 놓인 우리 인챈트 테이블 */
+    private final Set<String> plain = new LinkedHashSet<>();
     /** 마지막 결과 (모드 화면 연출용) */
     private String lastResult = "", lastKind = "";
     private static final String FILLED = "◆ ", EMPTY = "◇ ", HEAD = "── 소켓 ", DESC = "  └ ";
@@ -671,11 +673,23 @@ public final class EnchantService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlace(org.bukkit.event.block.BlockPlaceEvent e) {
-        if (!isItem(e.getItemInHand())) return;
+        if (!isItem(e.getItemInHand())) {
+            // 바닐라 인챈트 테이블은 못 놓아요
+            if (e.getItemInHand().getType() == Material.ENCHANTING_TABLE && cfg().getBoolean("block-vanilla-table", true)
+                    && !e.getPlayer().hasPermission("chplay.admin.bypass")) {
+                e.setCancelled(true);
+                e.getPlayer().sendActionBar(Text.c("&c기본 인챈트 테이블은 쓸 수 없어요. 연구로 만든 인챈트 테이블을 쓰세요."));
+            }
+            return;
+        }
         String m = model();
-        if (!com.ch.play.IA.isIa(m) || !com.ch.play.IA.available()) return;
         org.bukkit.block.Block b = e.getBlockPlaced();
         String k = key(b);
+        if (!com.ch.play.IA.isIa(m) || !com.ch.play.IA.available()) {
+            plain.add(k);
+            save();
+            return;
+        }
         tables.add(k);
         save();
         Bukkit.getScheduler().runTask(plugin, () -> {
@@ -739,11 +753,14 @@ public final class EnchantService implements Listener {
         tables.clear();
         YamlConfiguration y = YamlConfiguration.loadConfiguration(new java.io.File(plugin.getDataFolder(), "enchant_tables.yml"));
         tables.addAll(y.getStringList("tables"));
+        plain.clear();
+        plain.addAll(y.getStringList("plain"));
     }
 
     private void save() {
         YamlConfiguration y = new YamlConfiguration();
         y.set("tables", new ArrayList<>(tables));
+        y.set("plain", new ArrayList<>(plain));
         try {
             plugin.getDataFolder().mkdirs();
             y.save(new java.io.File(plugin.getDataFolder(), "enchant_tables.yml"));
@@ -772,7 +789,22 @@ public final class EnchantService implements Listener {
         if (e.getClickedBlock().getType() != Material.ENCHANTING_TABLE) return;
         if (e.getPlayer().isSneaking() && e.getItem() != null && e.getItem().getType().isBlock()) return;
         e.setCancelled(true);
+        if (!plain.contains(k) && cfg().getBoolean("block-vanilla-table", true)) {
+            e.getPlayer().sendActionBar(Text.c("&c기본 인챈트 테이블은 쓸 수 없어요. &7(부수면 연구용 인챈트 테이블로 바뀌어요)"));
+            return;
+        }
         openGui(e.getPlayer());
+    }
+
+    /** 인챈트 테이블을 부수면 우리 인챈트 테이블 아이템으로 */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBreakTable(org.bukkit.event.block.BlockBreakEvent e) {
+        if (e.getBlock().getType() != Material.ENCHANTING_TABLE) return;
+        String k = key(e.getBlock());
+        if (plain.remove(k)) save();
+        if (e.getPlayer().getGameMode() == org.bukkit.GameMode.CREATIVE) return;
+        e.setDropItems(false);
+        e.getBlock().getWorld().dropItemNaturally(e.getBlock().getLocation().add(0.5, 0.5, 0.5), item(1));
     }
 
     @EventHandler
