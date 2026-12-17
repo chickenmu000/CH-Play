@@ -97,6 +97,11 @@ public final class EnchantService implements Listener {
             String s = it.getItemMeta().getPersistentDataContainer().get(slotsKey, PersistentDataType.STRING);
             if (s != null && !s.isEmpty()) out.addAll(Arrays.asList(s.split(",", -1)));
         }
+        // 없어진 커스텀 인챈트는 빈 소켓으로
+        for (int i = 0; i < out.size(); i++) {
+            String x = out.get(i);
+            if (x.startsWith("ch:") && !CustomEnchants.ALL.containsKey(x.split(":").length > 1 ? x.split(":")[1] : "")) out.set(i, "");
+        }
         int n = sockets(it);
         while (out.size() < n) out.add("");
         while (out.size() > n) out.remove(out.size() - 1);

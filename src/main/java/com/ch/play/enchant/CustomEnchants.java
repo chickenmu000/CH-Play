@@ -114,7 +114,6 @@ public final class CustomEnchants implements Listener {
         def("replanter", "자동 심기", "다 자란 작물을 캐면 다시 심어요", Rarity.UNIQUE, 1, EnumSet.of(Slot.HOE));
         // 공통
         def("reforged", "단련", "확률로 내구도가 안 닳아요", Rarity.ELITE, 5, GEAR);
-        def("soulbound", "영혼 결속", "죽어도 확률로 이 장비를 지켜요", Rarity.FABLED, 3, GEAR);
         def("unbreakable", "파괴 불가", "내구도가 닳지 않아요", Rarity.FABLED, 1, GEAR);
     }
 
@@ -481,35 +480,6 @@ public final class CustomEnchants implements Listener {
         int l;
         if ((l = lv(en, "reforged")) > 0 && chance(10 * l)) e.setCancelled(true);
         else if ((l = lv(en, "immortal")) > 0 && chance(12 * l)) e.setCancelled(true);
-    }
-
-    private final Map<UUID, List<ItemStack>> kept = new HashMap<>();
-
-    @EventHandler(priority = EventPriority.HIGH)
-    public void onDeath(PlayerDeathEvent e) {
-        if (e.getKeepInventory()) return;
-        List<ItemStack> keep = new ArrayList<>();
-        Iterator<ItemStack> it = e.getDrops().iterator();
-        while (it.hasNext()) {
-            ItemStack d = it.next();
-            int l = lv(of(d), "soulbound");
-            if (l > 0 && chance(25 * l)) {
-                keep.add(d);
-                it.remove();
-            }
-        }
-        if (!keep.isEmpty()) kept.computeIfAbsent(e.getEntity().getUniqueId(), k -> new ArrayList<>()).addAll(keep);
-    }
-
-    @EventHandler
-    public void onRespawn(PlayerRespawnEvent e) {
-        List<ItemStack> keep = kept.remove(e.getPlayer().getUniqueId());
-        if (keep == null) return;
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            for (ItemStack i : keep) for (ItemStack left : e.getPlayer().getInventory().addItem(i).values())
-                e.getPlayer().getWorld().dropItemNaturally(e.getPlayer().getLocation(), left);
-            plugin.msg(e.getPlayer(), "&d영혼 결속으로 장비 " + keep.size() + "개를 지켰어요.");
-        });
     }
 
     // ------------------------------------------------------------------ 채굴
