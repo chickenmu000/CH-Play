@@ -141,7 +141,7 @@ public final class StationNet {
         boolean open = opening.remove(p.getUniqueId());
         if (!open && msg.equals(last.get(p.getUniqueId()))) return;
         last.put(p.getUniqueId(), msg);
-        Net.send(p, msg + "|" + (open ? "1" : "0"));
+        Net.send(p, msg + "|" + (open ? "1" : "0") + "|" + st.goal + "|" + st.made);
     }
 
     // ------------------------------------------------------------------ 클라 → 서버
@@ -188,11 +188,15 @@ public final class StationNet {
             case "st_recipe" -> {
                 CraftRecipe r = a.length > 1 ? plugin.recipes().get(a[1]) : null;
                 if (r == null || r.tier > t.tier || plugin.tech().recipeLocked(p, r)) return;
-                if (!r.id.equals(st.recipe)) st.progress = 0;
+                if (!r.id.equals(st.recipe)) {
+                    st.progress = 0;
+                    st.made = 0;
+                }
                 st.recipe = r.id;
                 svc.changed(st);
             }
             case "st_fill" -> fill(p, st);
+            case "st_goal" -> svc.setGoal(st, idx < 0 ? 0 : idx);
             case "st_in" -> {
                 if (idx < 0 || idx >= StationService.INPUT || st.input[idx] == null) return;
                 Map<Integer, ItemStack> left = p.getInventory().addItem(st.input[idx].clone());
@@ -238,15 +242,27 @@ public final class StationNet {
             return;
         }
         int moved = 0;
+        int times = StationService.remaining(st);
         ItemStack[] inv = p.getInventory().getStorageContents();
         for (ItemStack ing : r.ingredients) {
-            for (int i = 0; i < inv.length; i++) {
+            // 목표 개수가 있으면 그만큼만 (이미 넣은 재료는 빼고)
+            int want = Integer.MAX_VALUE;
+            if (times >= 0) {
+                int have = 0;
+                for (ItemStack s : st.input) if (s != null && s.isSimilar(ing)) have += s.getAmount();
+                want = Math.max(0, ing.getAmount() * times - have);
+            }
+            for (int i = 0; i < inv.length && want > 0; i++) {
                 ItemStack it = inv[i];
                 if (it == null || !it.isSimilar(ing)) continue;
-                ItemStack rest = plugin.stations().putInput(st, it.clone());
-                int put = it.getAmount() - (rest == null ? 0 : rest.getAmount());
+                ItemStack give = it.clone();
+                give.setAmount(Math.min(want, it.getAmount()));
+                ItemStack rest = plugin.stations().putInput(st, give);
+                int put = give.getAmount() - (rest == null ? 0 : rest.getAmount());
                 moved += put;
-                p.getInventory().setItem(i, rest == null || rest.getAmount() <= 0 ? null : rest);
+                want -= put;
+                it.setAmount(it.getAmount() - put);
+                p.getInventory().setItem(i, it.getAmount() <= 0 ? null : it);
                 if (rest != null && rest.getAmount() > 0) break;
             }
         }

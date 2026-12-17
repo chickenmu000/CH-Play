@@ -310,11 +310,24 @@ public final class StationService {
         return rest;
     }
 
+    /** 만들 개수 정하기 (0 = 계속). 만든 개수는 처음부터 다시 세요 */
+    public void setGoal(Station st, int goal) {
+        st.goal = Math.max(0, Math.min(999, goal));
+        st.made = 0;
+        changed(st);
+    }
+
+    /** 목표까지 더 만들 개수 (계속 모드면 -1) */
+    public static int remaining(Station st) {
+        return st.goal <= 0 ? -1 : Math.max(0, st.goal - st.made);
+    }
+
     /** 이 제작대에서 지금 만들 수 없는 이유 (만들 수 있으면 null) */
     private String craftBlocked(Station st, StationType t) {
         CraftRecipe r = plugin.recipes().get(st.recipe);
         if (r == null) return "&e레시피를 고르세요";
         if (r.tier > t.tier) return "&c이 제작대 등급으로는 못 만들어요";
+        if (st.goal > 0 && st.made >= st.goal) return "&a" + st.goal + "개를 다 만들었어요";
         if (!hasIngredients(st.input, r)) return "&e재료가 부족해요";
         return null;
     }
@@ -324,6 +337,7 @@ public final class StationService {
             CraftRecipe cr = plugin.recipes().get(st.recipe);
             if (cr != null && hasIngredients(st.input, cr)) {
                 consume(st.input, cr);
+                if (st.goal > 0) st.made++;
                 add(st.storage, cr.result.clone());
                 if (st.luck > 0 && ThreadLocalRandom.current().nextDouble() < st.luck) add(st.storage, cr.result.clone());
             }
@@ -753,6 +767,8 @@ public final class StationService {
                 for (int i = 0; i < STORAGE; i++) st.storage[i] = s.getItemStack("storage." + i);
                 for (int i = 0; i < INPUT; i++) st.input[i] = s.getItemStack("input." + i);
                 st.recipe = s.getString("recipe", "");
+                st.goal = Math.max(0, s.getInt("goal", 0));
+                st.made = Math.max(0, s.getInt("made", 0));
                 ConfigurationSection hs = s.getConfigurationSection("hunger");
                 if (hs != null) for (String hk : hs.getKeys(false)) st.hunger.put(UUID.fromString(hk), hs.getDouble(hk));
                 stations.put(st.key, st);
@@ -781,6 +797,10 @@ public final class StationService {
             for (int s = 0; s < STORAGE; s++) if (st.storage[s] != null) y.set(b + "storage." + s, st.storage[s]);
             for (int s = 0; s < INPUT; s++) if (st.input[s] != null) y.set(b + "input." + s, st.input[s]);
             if (st.recipe != null && !st.recipe.isEmpty()) y.set(b + "recipe", st.recipe);
+            if (st.goal > 0) {
+                y.set(b + "goal", st.goal);
+                y.set(b + "made", st.made);
+            }
             for (Map.Entry<UUID, Double> h : st.hunger.entrySet()) y.set(b + "hunger." + h.getKey(), Math.round(h.getValue() * 100) / 100.0);
         }
         try {

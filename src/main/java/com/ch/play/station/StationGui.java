@@ -255,6 +255,19 @@ public final class StationGui implements InventoryHolder, StationMenu {
             ItemStack icon = r.result.clone();
             set(C_RECIPE, withLore(icon, "&f만들 것: &e" + itemName(r.result) + " ×" + r.result.getAmount(), lore), (p, c) -> go(p, Page.RECIPE));
         }
+        String goalText = station.goal <= 0 ? "&f재료가 있는 만큼 계속" : "&f" + station.made + " / " + station.goal + "개";
+        ItemStack goalIcon = Text.item(Material.REPEATER, "&e만들 개수: " + goalText, List.of(
+                "&7정한 개수만큼 만들면 멈춰요.",
+                "",
+                "&e좌클릭: +1  &e우클릭: -1",
+                "&e쉬프트+좌클릭: +10  &e쉬프트+우클릭: -10",
+                "&7(0 = 계속 만들기)"));
+        goalIcon.setAmount(Math.max(1, Math.min(64, station.goal <= 0 ? 1 : station.goal - station.made)));
+        set(26, goalIcon, (p, c) -> {
+            int step = c.isShiftClick() ? 10 : 1;
+            plugin.stations().setGoal(station, station.goal + (c.isRightClick() ? -step : step));
+            render();
+        });
         inventory.setItem(18, Text.item(Material.CHEST, "&f재료 칸 ↓", List.of(
                 "&7아이템을 커서에 들고 칸을 클릭하면 넣어요.",
                 "&7내 인벤토리에서 쉬프트+클릭해도 들어가요.",
@@ -300,6 +313,7 @@ public final class StationGui implements InventoryHolder, StationMenu {
             set(slot++, withLore(icon, (ok ? "&f" : "&7") + itemName(r.result) + " ×" + r.result.getAmount(), lore), (p, c) -> {
                 if (!ok) return;
                 if (!r.id.equals(station.recipe)) station.progress = 0;
+                if (!r.id.equals(station.recipe)) station.made = 0;
                 station.recipe = r.id;
                 plugin.stations().changed(station);
                 go(p, Page.MAIN);

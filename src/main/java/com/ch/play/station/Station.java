@@ -29,6 +29,9 @@ public final class Station {
     /** 제작대: 고른 레시피 · 재료 9칸 */
     public String recipe = "";
     public final ItemStack[] input = new ItemStack[StationService.INPUT];
+    /** 제작대: 만들 개수 (0 = 재료가 있는 만큼 계속) · 지금까지 만든 개수 */
+    public int goal;
+    public int made;
 
     // 저장 안 하는 것
     boolean full;
