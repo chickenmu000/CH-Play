@@ -224,6 +224,7 @@ public final class TechRegistry {
         ranch1 = y.getBoolean("_ranch-v1", false);
         elev1 = y.getBoolean("_elevator-v1", false);
         bench4 = y.getBoolean("_bench-v4", false);
+        gatherOff = y.getBoolean("_gather-off-v1", false);
         matAdded = y.getBoolean("_mat-v1", false);
         if (!matAdded) {
             if (entries.values().stream().noneMatch(x -> x.ref.equals("recipe:강철"))) def("recipe:강철", 1, 1);
@@ -265,6 +266,7 @@ public final class TechRegistry {
         if (ranch1) y.set("_ranch-v1", true);
         if (elev1) y.set("_elevator-v1", true);
         if (bench4) y.set("_bench-v4", true);
+        if (gatherOff) y.set("_gather-off-v1", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -408,11 +410,12 @@ public final class TechRegistry {
 
     /** 다른 기능(낚시 · 너클 · 레시피)이 다 켜진 뒤에 부르는 정리 */
     public void postLoad() {
-        if (benchAdded && bench2 && bench3 && cook1 && couple1 && bed1 && ranch1 && elev1 && bench4) return;
+        if (benchAdded && bench2 && bench3 && cook1 && couple1 && bed1 && ranch1 && elev1 && bench4 && gatherOff) return;
         benchV1();
         benchV2();
         benchV3();
         benchV4();
+        gatherOffV1();
         cookV1();
         if (!bed1 && plugin.beds() != null) {
             bed1 = true;
@@ -483,6 +486,18 @@ public final class TechRegistry {
     private boolean couple1;
     private boolean elev1;
     private boolean bench4;
+    private boolean gatherOff;
+
+    /** 채집장 빼기 (연구 · 제작 레시피) · 펠먹이 레시피 빼기. 설치된 채집장은 그대로 일해요 */
+    private void gatherOffV1() {
+        if (gatherOff) return;
+        gatherOff = true;
+        entries.values().removeIf(e -> e.ref.startsWith("station:채집_"));
+        boolean ch = plugin.recipes().all().values().removeIf(r -> r.research != null && r.research.startsWith("station:채집_"));
+        if (ch) plugin.recipes().save();
+        plugin.recipes().removeFeeds();
+        save();
+    }
 
     /** 작업장 · 제작대 재료를 강철 · 단단한 판자 · 질긴 가죽 · 섬유 위주로 (한 번만) */
     private void benchV4() {

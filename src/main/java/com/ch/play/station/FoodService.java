@@ -61,6 +61,8 @@ public final class FoodService {
 
     public double perMinute = 2;
     public double eatBelow = 60;
+    /** 조리대 요리만 펠 밥으로 */
+    public boolean dishesOnly = true;
     public double otherFood = 10;
     public Material block = Material.BARREL;
     public int perPlot = 4;
@@ -82,7 +84,9 @@ public final class FoodService {
         double dish = plugin.cooking() == null ? 0 : plugin.cooking().hungerOf(it);
         if (dish > 0) return dish;
         int ft = Materials.feedTier(it);
-        if (ft > 0) return Materials.FEED_HUNGER[ft];
+        if (ft > 0) return Materials.FEED_HUNGER[ft]; // 예전에 받은 펠먹이는 그대로 먹을 수 있어요
+        // 펠 밥은 조리대 요리만 (food.yml 의 dishes-only: false 면 예전처럼 다른 음식도)
+        if (dishesOnly) return 0;
         for (Custom c : custom) if (c.item.isSimilar(it)) return c.value;
         Double v = values.get(it.getType());
         if (v != null) return v;
@@ -229,6 +233,8 @@ public final class FoodService {
     /** 이 펠이 먹을 수 있는 가장 낮은 먹이 등급 (펠 희귀도 + 레벨) */
     public int needTier(com.ch.play.pal.PalType pt, com.ch.play.pal.OwnedPal op) {
         var c = plugin.getConfig();
+        // 펠먹이 등급 제도는 껐어요 (요리면 무엇이든 먹어요). 다시 켜려면 config.yml feed.tiers: true
+        if (!c.getBoolean("feed.tiers", false)) return 1;
         int rarity = pt == null ? 1 : pt.rarity;
         int base = c.getInt("feed.rarity-tier." + rarity, switch (rarity) {
             case 1, 2 -> 1;
@@ -260,6 +266,7 @@ public final class FoodService {
         Material m = Material.matchMaterial(y.getString("box.block", "BARREL"));
         block = m != null && m.isBlock() ? m : Material.BARREL;
         perPlot = y.getInt("box.per-plot", 4);
+        dishesOnly = y.getBoolean("dishes-only", true);
         model = y.getString("box.model", "");
         values.clear();
         ConfigurationSection fs = y.getConfigurationSection("food");
@@ -341,6 +348,9 @@ public final class FoodService {
     private void writeDefaults(File f) {
         String text = """
                 # 펠 배고픔 · 음식 설정 (100 = 배부름, 0 = 배고파서 쉬어요)
+
+                # 펠 밥은 조리대 요리만 (false = 아래 음식들도)
+                dishes-only: true
 
                 hunger:
                   # 일할 때 1분에 줄어드는 배고픔 (근처에 아무도 없으면 1/10)

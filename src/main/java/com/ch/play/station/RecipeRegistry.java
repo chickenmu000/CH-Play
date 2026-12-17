@@ -68,6 +68,13 @@ public final class RecipeRegistry {
     private boolean matV1;
     private boolean feedV1;
 
+    /** 펠먹이 레시피 빼기 (펠 밥은 조리대 요리로). 빠졌으면 true */
+    public boolean removeFeeds() {
+        boolean ch = recipes.values().removeIf(r -> r.result != null && Materials.feedTier(r.result) > 0);
+        if (ch) save();
+        return ch;
+    }
+
     /** 펠먹이 올리기: 중급(하급 제작대) · 고급(중급) · 최고급(상급) */
     private void addFeeds() {
         Object[][] fs = {
