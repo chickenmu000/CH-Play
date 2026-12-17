@@ -66,7 +66,11 @@ public final class PlayerMenuService implements Listener, TabExecutor {
 
     private String nick(Player p) { return strip(call("nick", p.getUniqueId())); }
 
-    private String label(Player p) {
+    TradeService trade;
+
+    public void setTrade(TradeService t) { this.trade = t; }
+
+    public String label(Player p) {
         String n = nick(p);
         return n.isEmpty() ? p.getName() : n;
     }
@@ -126,6 +130,10 @@ public final class PlayerMenuService implements Listener, TabExecutor {
             return;
         }
         p.openInventory(new Menu(p, t).inv);
+    }
+
+    public void say(Player p, String text, boolean ok) {
+        tell(p, text, ok);
     }
 
     private void tell(Player p, String text, boolean ok) {
@@ -196,8 +204,7 @@ public final class PlayerMenuService implements Listener, TabExecutor {
             m.lore(l);
             head.setItemMeta(m);
             inv.setItem(11, head);
-            inv.setItem(13, Text.item(Material.GOLD_INGOT, "&e돈 보내기", List.of("&7채팅에 &f/송금 " + t.getName() + " <금액>", "&7을 입력하세요")));
-            inv.setItem(15, Text.item(Material.CHEST, "&b아이템 보내기", List.of("&7보낼 아이템을 넣고 보내요")));
+            inv.setItem(15, Text.item(Material.EMERALD, "&a거래 요청", List.of("&7상대가 수락하면 둘 다 거래창이 열려요", "&7아이템 · 돈을 같이 주고받아요")));
         }
         @Override public Inventory getInventory() { return inv; }
     }
@@ -237,10 +244,10 @@ public final class PlayerMenuService implements Listener, TabExecutor {
             e.setCancelled(true);
             Player t = Bukkit.getPlayer(m.target);
             if (t == null) return;
-            if (e.getRawSlot() == 13) {
-                p.closeInventory();
-                plugin.msg(p, "&7채팅에 &f/송금 " + t.getName() + " <금액> &7을 입력하세요.");
-            } else if (e.getRawSlot() == 15) Bukkit.getScheduler().runTask(plugin, () -> openItems(p, t));
+            if (e.getRawSlot() == 15) {
+                Bukkit.getScheduler().runTask(plugin, () -> p.closeInventory());
+                trade.request(p, t);
+            }
             return;
         }
         if (h instanceof Box b) {
@@ -329,6 +336,9 @@ public final class PlayerMenuService implements Listener, TabExecutor {
                 if (t != null && !near(p, t)) tell(p, "&7조금 더 가까이 가 주세요.", false);
                 else sendMoney(p, t, amt);
             }
+            case "pm_trade" -> {
+                if (t != null) trade.request(p, t);
+            }
             case "pm_items" -> {
                 if (t != null) openItems(p, t);
             }
@@ -348,6 +358,10 @@ public final class PlayerMenuService implements Listener, TabExecutor {
             Player t = find(String.join(" ", a));
             if (t == null) plugin.msg(p, "&c그 플레이어는 접속 중이 아니에요.");
             else open(p, t);
+            return true;
+        }
+        if (cmd.getName().equals("거래수락") || cmd.getName().equals("거래거절")) {
+            trade.answer(p, a.length > 0 ? a[0] : null, cmd.getName().equals("거래수락"));
             return true;
         }
         if (cmd.getName().equals("송금")) {

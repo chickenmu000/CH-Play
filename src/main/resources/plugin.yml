@@ -1,13 +1,19 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.39.0'
+version: '2.40.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  거래수락:
+    description: 거래 요청 수락
+    usage: /거래수락 [이름]
+  거래거절:
+    description: 거래 요청 거절
+    usage: /거래거절 [이름]
   거래:
-    description: 플레이어 메뉴 (정보 · 돈 · 아이템 보내기)
+    description: 플레이어 메뉴 (정보 · 거래 요청)
     usage: /거래 <이름 또는 별명>
   송금:
     description: 돈 보내기
