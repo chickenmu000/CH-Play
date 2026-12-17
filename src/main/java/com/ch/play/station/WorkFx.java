@@ -54,11 +54,25 @@ final class WorkFx {
         }
     }
 
-    /** 밥 먹으러 가는 중인 펠 */
-    private final java.util.Set<UUID> walking = new java.util.HashSet<>();
+    /** 밥 먹으러 가는 중 / 음식통 앞에서 기다리는 중인 펠 */
+    private final Map<UUID, Trip> trips = new java.util.HashMap<>();
+
+    private static final class Trip {
+        Location home, box;
+        java.util.List<org.bukkit.inventory.ItemStack> food = new java.util.ArrayList<>();
+        boolean waiting;
+        int phase, ticks, wait;
+        double step;
+    }
 
     public boolean walking(Entity e) {
-        return e != null && walking.contains(e.getUniqueId());
+        return e != null && trips.containsKey(e.getUniqueId());
+    }
+
+    /** 배고파서 음식통 앞에서 밥을 기다리는 중 */
+    public boolean waiting(Entity e) {
+        Trip t = e == null ? null : trips.get(e.getUniqueId());
+        return t != null && t.waiting;
     }
 
     /** 걷는 속도 (초당 블록): 펠 속도 1~100 → walk-speed-min ~ walk-speed-max */
@@ -71,70 +85,108 @@ final class WorkFx {
     }
 
     /** 음식통까지 걸어가서 먹고 제자리로 돌아와요 (보기용, 배고픔은 이미 찼어요) */
-    public void goEat(Entity mob, Location box, org.bukkit.inventory.ItemStack food, double bps) {
+    public void goEat(Entity mob, Location box, java.util.List<org.bukkit.inventory.ItemStack> food, double bps) {
+        start(mob, box, food, bps, false);
+    }
+
+    /** 음식통 앞에 가서 밥이 들어올 때까지 기다려요 */
+    public void goWait(Entity mob, Location box, double bps) {
+        start(mob, box, java.util.List.of(), bps, true);
+    }
+
+    /** 기다리던 펠이 밥을 먹었어요 → 먹고 돌아가요 */
+    public void fed(Entity mob, java.util.List<org.bukkit.inventory.ItemStack> food) {
+        Trip t = mob == null ? null : trips.get(mob.getUniqueId());
+        if (t == null) return;
+        t.food = new java.util.ArrayList<>(food);
+        t.waiting = false;
+        t.wait = 0;
+    }
+
+    private void start(Entity mob, Location box, java.util.List<org.bukkit.inventory.ItemStack> food, double bps, boolean waiting) {
         if (mob == null || !mob.isValid() || box == null) return;
-        if (!plugin.getConfig().getBoolean("station.eat-walk", true)) return;
-        if (box.getWorld() != mob.getWorld()) return;
+        if (trips.containsKey(mob.getUniqueId())) return;
+        boolean walk = plugin.getConfig().getBoolean("station.eat-walk", true) && box.getWorld() == mob.getWorld();
         Location home = mob.getLocation();
-        if (home.distanceSquared(box) > 48 * 48 || home.distanceSquared(box) < 2.5 * 2.5) {
-            eatFx(home, food);
+        double d2 = walk ? home.distanceSquared(box) : Double.MAX_VALUE;
+        if (!walk || d2 > 48 * 48 || d2 < 2.5 * 2.5) {
+            // 제자리에서 먹어요 (기다리기는 안 해요)
+            for (int i = 0; i < Math.min(3, food.size()); i++) eatFx(home, food.get(i));
             return;
         }
-        if (!walking.add(mob.getUniqueId())) return;
-        double step = Math.max(0.05, bps / 20.0);
-        Location target = box.clone();
+        Trip t = new Trip();
+        t.home = home;
+        t.box = box.clone();
+        t.food = new java.util.ArrayList<>(food);
+        t.waiting = waiting;
+        t.step = Math.max(0.05, bps / 20.0);
+        trips.put(mob.getUniqueId(), t);
         new org.bukkit.scheduler.BukkitRunnable() {
-            int phase = 0, ticks = 0, wait = 0;
             @Override public void run() {
-                ticks++;
-                if (!mob.isValid() || ticks > 20 * 40) {
-                    walking.remove(mob.getUniqueId());
-                    if (mob.isValid()) mob.teleport(home);
+                t.ticks++;
+                if (!mob.isValid() || (!t.waiting && t.ticks > 20 * 90)) {
+                    end(mob, t);
                     cancel();
                     return;
                 }
-                if (phase == 1) { // 먹는 중
-                    if (wait++ % 10 == 0) eatFx(mob.getLocation(), food);
-                    if (wait >= 30) phase = 2;
+                if (t.phase == 1) { // 먹는 중 · 기다리는 중
+                    if (t.waiting) {
+                        if (t.wait++ % 40 == 0) mob.getWorld().spawnParticle(Particle.ANGRY_VILLAGER, mob.getLocation().add(0, 1.2, 0), 1, 0.1, 0.1, 0.1, 0);
+                        return;
+                    }
+                    int bites = Math.max(1, Math.min(6, t.food.size()));
+                    if (t.wait % 10 == 0) {
+                        int i = t.wait / 10;
+                        eatFx(mob.getLocation(), t.food.isEmpty() ? null : t.food.get(Math.min(i, t.food.size() - 1)));
+                    }
+                    if (++t.wait >= bites * 15) t.phase = 2;
                     return;
                 }
-                Location goal = phase == 0 ? target : home;
+                Location goal = t.phase == 0 ? t.box : t.home;
                 Location at = mob.getLocation();
                 Vector d = goal.toVector().subtract(at.toVector()).setY(0);
                 double left = d.length();
-                double stop = phase == 0 ? 1.3 : 0.15;
+                double stop = t.phase == 0 ? 1.3 : 0.15;
                 if (left <= stop) {
-                    if (phase == 0) {
+                    if (t.phase == 0) {
                         Location face = at.clone();
-                        Vector look = target.toVector().subtract(at.toVector()).setY(0);
+                        Vector look = t.box.toVector().subtract(at.toVector()).setY(0);
                         if (look.lengthSquared() > 0.01) face.setDirection(look);
                         face.setPitch(0);
                         mob.teleport(face);
-                        phase = 1;
+                        t.phase = 1;
                     } else {
-                        Location back = home.clone();
-                        mob.teleport(back);
-                        walking.remove(mob.getUniqueId());
+                        end(mob, t);
                         cancel();
                     }
                     return;
                 }
-                Vector mv = d.normalize().multiply(Math.min(step, left - stop + 0.01));
+                Vector mv = d.normalize().multiply(Math.min(t.step, left - stop + 0.01));
                 Location next = at.clone().add(mv);
                 // 땅 따라 걷기 (한 칸 오르내리기)
                 org.bukkit.block.Block feet = next.getBlock();
                 if (!feet.isPassable()) {
                     if (feet.getRelative(0, 1, 0).isPassable()) next.setY(feet.getY() + 1);
-                    else { mob.teleport(home); walking.remove(mob.getUniqueId()); cancel(); return; }
+                    else {
+                        // 막혔어요: 기다리는 중이면 그 자리에서 기다리고, 아니면 돌아가요
+                        if (t.phase == 0) t.phase = 1;
+                        else { end(mob, t); cancel(); }
+                        return;
+                    }
                 } else if (feet.getRelative(0, -1, 0).isPassable() && !feet.getRelative(0, -2, 0).isPassable()) {
                     next.setY(feet.getY() - 1);
                 }
                 next.setDirection(mv);
                 next.setPitch(0);
                 mob.teleport(next);
-                if (ticks % 6 == 0) next.getWorld().playSound(next, Sound.BLOCK_GRASS_STEP, vol() * 0.6f, 1.2f);
+                if (t.ticks % 6 == 0) next.getWorld().playSound(next, Sound.BLOCK_GRASS_STEP, vol() * 0.6f, 1.2f);
             }
         }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    private void end(Entity mob, Trip t) {
+        trips.remove(mob.getUniqueId());
+        if (mob.isValid()) mob.teleport(t.home);
     }
 
     private void eatFx(Location at, org.bukkit.inventory.ItemStack food) {
@@ -146,7 +198,7 @@ final class WorkFx {
     }
 
     private void act(Entity mob, Location center, WorkType work, ThreadLocalRandom r) {
-        if (hopping.contains(mob.getUniqueId()) || walking.contains(mob.getUniqueId())) return;
+        if (hopping.contains(mob.getUniqueId()) || trips.containsKey(mob.getUniqueId())) return;
         Location base = mob.getLocation();
         // 작업장 쪽 보기
         Vector dir = center.toVector().subtract(base.toVector()).setY(0);

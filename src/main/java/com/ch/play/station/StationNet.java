@@ -280,7 +280,7 @@ public final class StationNet {
                 int have = 0;
                 for (ItemStack s : st.input) if (Materials.matches(s, ing)) have += s.getAmount();
                 for (ItemStack s : p.getInventory().getStorageContents()) if (Materials.matches(s, ing)) have += s.getAmount();
-                if (have < ing.getAmount()) need.append(need.length() == 0 ? "" : ", ").append(nameOf(ing)).append(" ").append(ing.getAmount() - have).append("개");
+                if (have < ing.getAmount()) need.append(need.length() == 0 ? "" : ", ").append(com.ch.play.Ko.name(ing)).append(" ").append(ing.getAmount() - have).append("개");
             }
             plugin.msg(p, need.length() > 0 ? "&c모자란 재료: &f" + need : "&7재료 칸이 가득 찼어요.");
         }

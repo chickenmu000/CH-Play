@@ -84,7 +84,7 @@ public final class TechRegistry {
         if (it.hasItemMeta() && it.getItemMeta().hasDisplayName()) {
             return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacyAmpersand().serialize(it.getItemMeta().displayName());
         }
-        return "&f" + it.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        return "&f" + com.ch.play.Ko.name(it.getType());
     }
 
     // ------------------------------------------------------------------ 플레이어
@@ -679,7 +679,7 @@ public final class TechRegistry {
         if (it.hasItemMeta() && it.getItemMeta().hasDisplayName()) {
             return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(it.getItemMeta().displayName());
         }
-        return it.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        return com.ch.play.Ko.name(it.getType());
     }
 
     public static int count(Player p, ItemStack like) {

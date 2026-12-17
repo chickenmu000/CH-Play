@@ -455,11 +455,26 @@ public final class StationService {
                 double h = st.hunger(wk.pal());
                 OwnedPal op = plugin.palStorage().find(wk.owner(), wk.pal());
                 if (working) h -= drain * food.appetite(plugin.pals().type(wk.type()), op) * plugin.traits().hunger(op);
-                if (h < food.eatBelow && !fx.walking(st.mobs.get(wk.pal()))) {
-                    h += food.eat(plot, food.needTier(plugin.pals().type(wk.type()), op));
-                    if (food.lastEaten != null) {
-                        plugin.cooking().palAte(wk.pal(), food.lastEaten, op);
-                        fx.goEat(st.mobs.get(wk.pal()), food.lastBox, food.lastEaten, fx.walkSpeed(op));
+                Entity pm = st.mobs.get(wk.pal());
+                int tier = food.needTier(plugin.pals().type(wk.type()), op);
+                if (fx.waiting(pm)) {
+                    // 음식통 앞에서 기다리는 중: 밥이 들어오면 배부를 때까지 먹고 돌아가요
+                    double got = food.eatFull(plot, h, food.eatUntil, tier);
+                    if (got > 0) {
+                        h += got;
+                        for (ItemStack e : food.eaten) plugin.cooking().palAte(wk.pal(), e, op);
+                        fx.fed(pm, food.eaten);
+                    }
+                } else if (h < food.eatBelow && !fx.walking(pm)) {
+                    double got = food.eatFull(plot, h, food.eatUntil, tier);
+                    if (got > 0) {
+                        h += got;
+                        for (ItemStack e : food.eaten) plugin.cooking().palAte(wk.pal(), e, op);
+                        fx.goEat(pm, food.lastBox, food.eaten, fx.walkSpeed(op));
+                    } else if (h <= 0 && pm != null) {
+                        // 배가 텅 비면 음식통 앞에 가서 기다려요
+                        Location bx = food.nearestBox(plot, pm.getLocation());
+                        if (bx != null) fx.goWait(pm, bx, fx.walkSpeed(op));
                     }
                 }
                 h = Math.max(0, Math.min(100, h));
@@ -527,6 +542,7 @@ public final class StationService {
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.getOpenInventory().getTopInventory().getHolder() instanceof StationGui g) g.refresh();
         }
+        plugin.food().updateLabels();
         if (++saveTimer >= 60) {
             saveTimer = 0;
             if (dirty) save();

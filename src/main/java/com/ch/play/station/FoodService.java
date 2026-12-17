@@ -8,6 +8,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -61,6 +62,10 @@ public final class FoodService {
 
     public double perMinute = 2;
     public double eatBelow = 60;
+    /** 먹기 시작하면 이만큼 찰 때까지 계속 먹어요 */
+    public double eatUntil = 80;
+    /** eatFull 로 먹은 음식들 */
+    public final List<ItemStack> eaten = new java.util.ArrayList<>();
     /** 조리대 요리만 펠 밥으로 */
     public boolean dishesOnly = false;
     public double otherFood = 10;
@@ -234,6 +239,90 @@ public final class FoodService {
         return v;
     }
 
+    /** 배고픔 h 가 target 이 될 때까지 계속 먹어요. 찬 양 (먹은 음식은 eaten, 음식통은 lastBox) */
+    public double eatFull(Plot plot, double h, double target, int minTier) {
+        eaten.clear();
+        double got = 0;
+        org.bukkit.Location first = null;
+        for (int i = 0; i < 64 && h + got < target; i++) {
+            double v = eat(plot, minTier);
+            if (v <= 0 || lastEaten == null) break;
+            got += v;
+            eaten.add(lastEaten);
+            if (first == null) first = lastBox;
+        }
+        lastBox = first;
+        return got;
+    }
+
+    /** 이 땅에서 가장 가까운 음식통 (없으면 null) */
+    public org.bukkit.Location nearestBox(Plot plot, org.bukkit.Location from) {
+        org.bukkit.Location best = null;
+        double bd = Double.MAX_VALUE;
+        for (FoodBox b : boxes.values()) {
+            if (!plot.world.equals(b.world) || !plot.contains(b.x, b.z)) continue;
+            org.bukkit.Location c = b.center();
+            if (c == null || c.getWorld() != from.getWorld()) continue;
+            double d = c.distanceSquared(from);
+            if (d < bd) { bd = d; best = c; }
+        }
+        return best;
+    }
+
+    // ------------------------------------------------------------------ 음식통 위 표시
+
+    private final Map<String, org.bukkit.entity.TextDisplay> labels = new HashMap<>();
+    private final Map<String, String> labelText = new HashMap<>();
+
+    /** 음식통 위에 들어 있는 음식을 띄워요 (1초마다) */
+    public void updateLabels() {
+        boolean on = plugin.getConfig().getBoolean("station.foodbox-label", true);
+        double height = plugin.getConfig().getDouble("station.foodbox-label-height", 1.3);
+        labels.entrySet().removeIf(e -> {
+            if (on && boxes.containsKey(e.getKey())) return false;
+            if (e.getValue().isValid()) e.getValue().remove();
+            labelText.remove(e.getKey());
+            return true;
+        });
+        if (!on) return;
+        for (FoodBox b : boxes.values()) {
+            org.bukkit.World w = Bukkit.getWorld(b.world);
+            if (w == null || !w.isChunkLoaded(b.x >> 4, b.z >> 4)) continue;
+            java.util.LinkedHashMap<String, Integer> count = new java.util.LinkedHashMap<>();
+            for (ItemStack it : b.getInventory().getContents()) {
+                if (it == null || it.getType().isAir()) continue;
+                count.merge(com.ch.play.Ko.name(it), it.getAmount(), Integer::sum);
+            }
+            StringBuilder sb = new StringBuilder("&6음식통");
+            if (count.isEmpty()) sb.append("\n&7비어 있어요");
+            int shown = 0;
+            for (Map.Entry<String, Integer> e : count.entrySet()) {
+                if (shown++ >= 6) {
+                    sb.append("\n&7외 ").append(count.size() - 6).append("종");
+                    break;
+                }
+                sb.append("\n&f").append(e.getKey()).append(" &7×").append(e.getValue());
+            }
+            String text = sb.toString();
+            org.bukkit.entity.TextDisplay td = labels.get(b.key);
+            if (td == null || !td.isValid()) {
+                org.bukkit.Location at = new org.bukkit.Location(w, b.x + 0.5, b.y + height, b.z + 0.5);
+                td = w.spawn(at, org.bukkit.entity.TextDisplay.class, d -> {
+                    d.setPersistent(false);
+                    d.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+                    d.setAlignment(org.bukkit.entity.TextDisplay.TextAlignment.CENTER);
+                    d.setViewRange(0.3f);
+                });
+                labels.put(b.key, td);
+                labelText.remove(b.key);
+            }
+            if (!text.equals(labelText.get(b.key))) {
+                td.text(com.ch.play.Text.c(text));
+                labelText.put(b.key, text);
+            }
+        }
+    }
+
     /** 이 펠이 먹을 수 있는 가장 낮은 먹이 등급 (펠 희귀도 + 레벨) */
     public int needTier(com.ch.play.pal.PalType pt, com.ch.play.pal.OwnedPal op) {
         var c = plugin.getConfig();
@@ -284,6 +373,7 @@ public final class FoodService {
         YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
         perMinute = Math.max(0, y.getDouble("hunger.per-minute", 2));
         eatBelow = Math.max(0, Math.min(100, y.getDouble("hunger.eat-below", 60)));
+        eatUntil = Math.max(eatBelow, Math.min(100, y.getDouble("hunger.eat-until", 80)));
         otherFood = Math.max(0, y.getDouble("other-food", 10));
         Material m = Material.matchMaterial(y.getString("box.block", "BARREL"));
         block = m != null && m.isBlock() ? m : Material.BARREL;
@@ -350,6 +440,7 @@ public final class FoodService {
         y.options().setHeader(List.of("펠 배고픔 · 음식 설정 (100 = 배부름, 0 = 배고파서 쉬어요)", "/작업장관리 → 음식 설정 에서 바꿀 수 있어요"));
         y.set("hunger.per-minute", perMinute);
         y.set("hunger.eat-below", eatBelow);
+        y.set("hunger.eat-until", eatUntil);
         y.set("box.block", block.name());
         y.set("box.per-plot", perPlot);
         y.set("box.model", model);
@@ -379,6 +470,8 @@ public final class FoodService {
                   per-minute: 2
                   # 이 아래로 떨어지면 같은 땅의 음식통에서 하나씩 먹어요
                   eat-below: 60
+                  # 먹기 시작하면 이만큼 찰 때까지 계속 먹어요
+                  eat-until: 80
 
                 box:
                   # 음식통 블록

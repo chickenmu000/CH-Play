@@ -347,7 +347,7 @@ public final class StationGui implements InventoryHolder, StationMenu {
         if (it.hasItemMeta() && it.getItemMeta().hasDisplayName()) {
             return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(it.getItemMeta().displayName());
         }
-        String n = it.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        String n = com.ch.play.Ko.name(it.getType());
         return n;
     }
 

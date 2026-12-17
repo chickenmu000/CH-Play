@@ -83,7 +83,7 @@ public final class TechGui implements InventoryHolder, StationMenu {
         if (it.hasItemMeta() && it.getItemMeta().hasDisplayName()) {
             return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(it.getItemMeta().displayName());
         }
-        return it.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        return com.ch.play.Ko.name(it.getType());
     }
 
     static int count(Player p, ItemStack like) {
