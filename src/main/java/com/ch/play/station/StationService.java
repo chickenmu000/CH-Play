@@ -253,6 +253,16 @@ public final class StationService {
         }
     }
 
+    /** 낚시터가 내가 등록한 물고기를 잡는지 */
+    public boolean customFish(StationType t) {
+        return t != null && t.work == com.ch.play.pal.WorkType.FISH && plugin.fishing() != null && plugin.getConfig().getBoolean("station.fish-custom", true);
+    }
+
+    /** 생산품 목록에 보일 아이콘 (내가 등록한 물고기) */
+    public static ItemStack customFishIcon() {
+        return com.ch.play.Text.item(org.bukkit.Material.TROPICAL_FISH, "&b물고기 (등록한 물고기 중 랜덤)", java.util.List.of("&7등급이 높은 낚시터일수록 좋은 물고기가 잘 나와요"));
+    }
+
     private boolean full(Station st, StationType t) {
         if (t.work == com.ch.play.pal.WorkType.CRAFT) {
             CraftRecipe r = plugin.recipes().get(st.recipe);

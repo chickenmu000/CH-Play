@@ -173,6 +173,8 @@ public final class StationGui implements InventoryHolder, StationMenu {
                     PalType pt = plugin.pals().type(w.type());
                     if (pt != null && seen.add(pt.id)) info.add("&8  · " + Text.plainName(pt.name) + ": &f" + pt.ranchText());
                 }
+            } else if (plugin.stations().customFish(t)) {
+                info.add("&8- &b물고기 &7(등록한 물고기 중 랜덤)");
             } else {
                 for (StationType.Product pr : t.products) {
                     info.add("&8- &f" + itemName(pr.item) + " ×" + pr.item.getAmount() + " &7" + Text.money(pr.chance) + "%");

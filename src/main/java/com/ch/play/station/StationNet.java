@@ -112,6 +112,8 @@ public final class StationNet {
                     if (pt != null && seen.add(pt.id)) info.add(c(Text.plainName(pt.name) + ": " + pt.ranchText()));
                 }
                 if (seen.isEmpty()) info.add("목장 펠마다 생산품이 달라요");
+            } else if (plugin.stations().customFish(t)) {
+                info.add(item(StationService.customFishIcon()) + F + Text.money(100));
             } else for (StationType.Product pr : t.products) {
                 info.add(item(pr.item) + F + Text.money(pr.chance));
             }
