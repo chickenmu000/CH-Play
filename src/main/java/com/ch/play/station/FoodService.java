@@ -189,6 +189,8 @@ public final class FoodService {
     /** 이 땅의 음식통에서 음식 하나를 먹어요. 찬 배고픔 (없으면 0) */
     /** 마지막으로 먹은 음식 (요리 효과용, 못 먹었으면 null) */
     public ItemStack lastEaten;
+    /** 마지막으로 먹은 음식통 위치 */
+    public org.bukkit.Location lastBox;
 
     public double eat(Plot plot) {
         return eat(plot, 1);
@@ -205,6 +207,7 @@ public final class FoodService {
     /** minTier 등급 이상 먹이 중 가장 낮은 걸 하나 먹어요 (좋은 먹이는 아껴요) */
     public double eat(Plot plot, int minTier) {
         lastEaten = null;
+        lastBox = null;
         FoodBox bestBox = null;
         int bestSlot = -1, bestTier = 99;
         for (FoodBox b : boxes.values()) {
@@ -223,6 +226,7 @@ public final class FoodService {
         ItemStack it = bestBox.getInventory().getItem(bestSlot);
         double v = value(it);
         lastEaten = it.clone();
+        lastBox = bestBox.center();
         lastEaten.setAmount(1);
         it.setAmount(it.getAmount() - 1);
         bestBox.getInventory().setItem(bestSlot, it.getAmount() <= 0 ? null : it);

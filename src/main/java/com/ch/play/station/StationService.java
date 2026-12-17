@@ -455,9 +455,12 @@ public final class StationService {
                 double h = st.hunger(wk.pal());
                 OwnedPal op = plugin.palStorage().find(wk.owner(), wk.pal());
                 if (working) h -= drain * food.appetite(plugin.pals().type(wk.type()), op) * plugin.traits().hunger(op);
-                if (h < food.eatBelow) {
+                if (h < food.eatBelow && !fx.walking(st.mobs.get(wk.pal()))) {
                     h += food.eat(plot, food.needTier(plugin.pals().type(wk.type()), op));
-                    if (food.lastEaten != null) plugin.cooking().palAte(wk.pal(), food.lastEaten, op);
+                    if (food.lastEaten != null) {
+                        plugin.cooking().palAte(wk.pal(), food.lastEaten, op);
+                        fx.goEat(st.mobs.get(wk.pal()), food.lastBox, food.lastEaten, fx.walkSpeed(op));
+                    }
                 }
                 h = Math.max(0, Math.min(100, h));
                 st.hunger.put(wk.pal(), h);
@@ -602,6 +605,7 @@ public final class StationService {
             Station.Worker wk = st.workers.get(i);
             Entity have = st.mobs.get(wk.pal());
             if (have != null) {
+                if (fx.walking(have)) continue; // 밥 먹으러 가는 중
                 // 작업장에서 너무 멀어지거나 벽에 끼면 제자리로
                 boolean away = have.getWorld() != w || have.getLocation().distanceSquared(center) > far * far;
                 boolean stuck = !have.getLocation().getBlock().isPassable();
@@ -715,6 +719,7 @@ public final class StationService {
             out.add(l);
         }
         if (out.isEmpty()) out.add(new Location(w, st.x + 0.5, st.y + 1, st.z + 0.5));
+        java.util.Collections.shuffle(out); // 펠이 한쪽에만 서지 않게
         return out;
     }
 

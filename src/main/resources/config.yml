@@ -97,6 +97,10 @@ station:
   # 일하는 펠 소리 · 동작
   work-effects: true
   work-sound-volume: 0.3
+  # 배고프면 음식통까지 걸어가서 먹고 돌아와요 (속도 = 펠 속도 1~100 → 초당 min~max 블록)
+  eat-walk: true
+  walk-speed-min: 2.0
+  walk-speed-max: 8.0
   # 낚시터: 내가 등록한 물고기(fish_db.yml)를 잡아요 · 보관함 칸 수
   fish-custom: true
   fish-storage: 15

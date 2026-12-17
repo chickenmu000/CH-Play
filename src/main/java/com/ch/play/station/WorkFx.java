@@ -54,8 +54,99 @@ final class WorkFx {
         }
     }
 
+    /** 밥 먹으러 가는 중인 펠 */
+    private final java.util.Set<UUID> walking = new java.util.HashSet<>();
+
+    public boolean walking(Entity e) {
+        return e != null && walking.contains(e.getUniqueId());
+    }
+
+    /** 걷는 속도 (초당 블록): 펠 속도 1~100 → walk-speed-min ~ walk-speed-max */
+    public double walkSpeed(OwnedPal op) {
+        var c = plugin.getConfig();
+        double min = c.getDouble("station.walk-speed-min", 2.0);
+        double max = c.getDouble("station.walk-speed-max", 8.0);
+        int sp = op == null || op.speed <= 0 ? 30 : Math.min(100, op.speed);
+        return min + (max - min) * sp / 100.0;
+    }
+
+    /** 음식통까지 걸어가서 먹고 제자리로 돌아와요 (보기용, 배고픔은 이미 찼어요) */
+    public void goEat(Entity mob, Location box, org.bukkit.inventory.ItemStack food, double bps) {
+        if (mob == null || !mob.isValid() || box == null) return;
+        if (!plugin.getConfig().getBoolean("station.eat-walk", true)) return;
+        if (box.getWorld() != mob.getWorld()) return;
+        Location home = mob.getLocation();
+        if (home.distanceSquared(box) > 48 * 48 || home.distanceSquared(box) < 2.5 * 2.5) {
+            eatFx(home, food);
+            return;
+        }
+        if (!walking.add(mob.getUniqueId())) return;
+        double step = Math.max(0.05, bps / 20.0);
+        Location target = box.clone();
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int phase = 0, ticks = 0, wait = 0;
+            @Override public void run() {
+                ticks++;
+                if (!mob.isValid() || ticks > 20 * 40) {
+                    walking.remove(mob.getUniqueId());
+                    if (mob.isValid()) mob.teleport(home);
+                    cancel();
+                    return;
+                }
+                if (phase == 1) { // 먹는 중
+                    if (wait++ % 10 == 0) eatFx(mob.getLocation(), food);
+                    if (wait >= 30) phase = 2;
+                    return;
+                }
+                Location goal = phase == 0 ? target : home;
+                Location at = mob.getLocation();
+                Vector d = goal.toVector().subtract(at.toVector()).setY(0);
+                double left = d.length();
+                double stop = phase == 0 ? 1.3 : 0.15;
+                if (left <= stop) {
+                    if (phase == 0) {
+                        Location face = at.clone();
+                        Vector look = target.toVector().subtract(at.toVector()).setY(0);
+                        if (look.lengthSquared() > 0.01) face.setDirection(look);
+                        face.setPitch(0);
+                        mob.teleport(face);
+                        phase = 1;
+                    } else {
+                        Location back = home.clone();
+                        mob.teleport(back);
+                        walking.remove(mob.getUniqueId());
+                        cancel();
+                    }
+                    return;
+                }
+                Vector mv = d.normalize().multiply(Math.min(step, left - stop + 0.01));
+                Location next = at.clone().add(mv);
+                // 땅 따라 걷기 (한 칸 오르내리기)
+                org.bukkit.block.Block feet = next.getBlock();
+                if (!feet.isPassable()) {
+                    if (feet.getRelative(0, 1, 0).isPassable()) next.setY(feet.getY() + 1);
+                    else { mob.teleport(home); walking.remove(mob.getUniqueId()); cancel(); return; }
+                } else if (feet.getRelative(0, -1, 0).isPassable() && !feet.getRelative(0, -2, 0).isPassable()) {
+                    next.setY(feet.getY() - 1);
+                }
+                next.setDirection(mv);
+                next.setPitch(0);
+                mob.teleport(next);
+                if (ticks % 6 == 0) next.getWorld().playSound(next, Sound.BLOCK_GRASS_STEP, vol() * 0.6f, 1.2f);
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    private void eatFx(Location at, org.bukkit.inventory.ItemStack food) {
+        World w = at.getWorld();
+        Location m = at.clone().add(0, 0.8, 0);
+        w.playSound(m, Sound.ENTITY_GENERIC_EAT, vol(), 0.9f + ThreadLocalRandom.current().nextFloat() * 0.3f);
+        if (food != null && !food.getType().isAir())
+            w.spawnParticle(Particle.ITEM, m, 6, 0.2, 0.1, 0.2, 0.05, food);
+    }
+
     private void act(Entity mob, Location center, WorkType work, ThreadLocalRandom r) {
-        if (hopping.contains(mob.getUniqueId())) return;
+        if (hopping.contains(mob.getUniqueId()) || walking.contains(mob.getUniqueId())) return;
         Location base = mob.getLocation();
         // 작업장 쪽 보기
         Vector dir = center.toVector().subtract(base.toVector()).setY(0);
