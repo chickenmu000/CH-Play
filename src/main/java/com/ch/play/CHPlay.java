@@ -347,6 +347,7 @@ public final class CHPlay extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        try { if (food() != null) food().removeLabels(); } catch (Throwable ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) {
             Object h = p.getOpenInventory().getTopInventory().getHolder();
             if (h instanceof BuyGui || h instanceof LandAdminGui || h instanceof PalGui || h instanceof StationMenu) p.closeInventory();
@@ -358,7 +359,7 @@ public final class CHPlay extends JavaPlugin {
         if (meteor != null) meteor.stop();
         if (achievements != null) achievements.saveAll();
         if (cooking != null) cooking.save();
-        if (food() != null) food().removeLabels();
+        try { if (food() != null) food().removeLabels(); } catch (Throwable ignored) {}
         if (wildPals != null) wildPals.stop();
         if (stations != null) {
             stations.stop();

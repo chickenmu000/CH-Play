@@ -291,7 +291,7 @@ public final class FoodService {
         for (org.bukkit.entity.TextDisplay td : labels.values()) if (td.isValid()) td.remove();
         labels.clear();
         labelText.clear();
-        for (FoodBox b : boxes.values()) sweep(b);
+        sweepAll();
     }
 
     /** 음식통 위에 남아 있는 글씨 치우기 */
@@ -305,8 +305,19 @@ public final class FoodService {
         }
     }
 
+    private int sweepTimer;
+
+    /** 어디든 남아 있는 (지금 쓰지 않는) 음식통 글씨를 지워요 */
+    public void sweepAll() {
+        java.util.Set<org.bukkit.entity.Entity> mine = new java.util.HashSet<>(labels.values());
+        for (org.bukkit.World w : Bukkit.getWorlds())
+            for (org.bukkit.entity.TextDisplay td : w.getEntitiesByClass(org.bukkit.entity.TextDisplay.class))
+                if (!mine.contains(td) && isLabel(td)) td.remove();
+    }
+
     /** 음식통 위에 들어 있는 음식을 띄워요 (1초마다) */
     public void updateLabels() {
+        if (sweepTimer++ % 5 == 0) sweepAll();
         boolean on = plugin.getConfig().getBoolean("station.foodbox-label", true);
         double height = plugin.getConfig().getDouble("station.foodbox-label-height", 1.3);
         labels.entrySet().removeIf(e -> {
