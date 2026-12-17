@@ -223,6 +223,7 @@ public final class TechRegistry {
         bed1 = y.getBoolean("_bed-v1", false);
         ranch1 = y.getBoolean("_ranch-v1", false);
         elev1 = y.getBoolean("_elevator-v1", false);
+        bench4 = y.getBoolean("_bench-v4", false);
         matAdded = y.getBoolean("_mat-v1", false);
         if (!matAdded) {
             if (entries.values().stream().noneMatch(x -> x.ref.equals("recipe:강철"))) def("recipe:강철", 1, 1);
@@ -263,6 +264,7 @@ public final class TechRegistry {
         if (bed1) y.set("_bed-v1", true);
         if (ranch1) y.set("_ranch-v1", true);
         if (elev1) y.set("_elevator-v1", true);
+        if (bench4) y.set("_bench-v4", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -406,10 +408,11 @@ public final class TechRegistry {
 
     /** 다른 기능(낚시 · 너클 · 레시피)이 다 켜진 뒤에 부르는 정리 */
     public void postLoad() {
-        if (benchAdded && bench2 && bench3 && cook1 && couple1 && bed1 && ranch1 && elev1) return;
+        if (benchAdded && bench2 && bench3 && cook1 && couple1 && bed1 && ranch1 && elev1 && bench4) return;
         benchV1();
         benchV2();
         benchV3();
+        benchV4();
         cookV1();
         if (!bed1 && plugin.beds() != null) {
             bed1 = true;
@@ -479,6 +482,59 @@ public final class TechRegistry {
 
     private boolean couple1;
     private boolean elev1;
+    private boolean bench4;
+
+    /** 작업장 · 제작대 재료를 강철 · 단단한 판자 · 질긴 가죽 · 섬유 위주로 (한 번만) */
+    private void benchV4() {
+        if (bench4) return;
+        bench4 = true;
+        java.util.function.BiFunction<Material, Integer, ItemStack> v = ItemStack::new;
+        var S = (java.util.function.IntFunction<ItemStack>) com.ch.play.station.Materials::steel;
+        var P = (java.util.function.IntFunction<ItemStack>) com.ch.play.station.Materials::hardPlank;
+        var L = (java.util.function.IntFunction<ItemStack>) com.ch.play.station.Materials::toughLeather;
+        var F = (java.util.function.IntFunction<ItemStack>) com.ch.play.station.Materials::fiber;
+        Map<String, List<ItemStack>> mats = new LinkedHashMap<>();
+        // 하급 (하급 제작대는 연구소에서 바로 · 강철이 없을 때라 바닐라 재료)
+        mats.put("station:벌목_하급", List.of(v.apply(Material.OAK_LOG, 40), S.apply(5)));
+        mats.put("station:채광_하급", List.of(v.apply(Material.COBBLESTONE, 64), S.apply(5)));
+        mats.put("station:채집_하급", List.of(v.apply(Material.OAK_LOG, 24), P.apply(5)));
+        mats.put("station:농사_하급", List.of(P.apply(5), v.apply(Material.WHEAT_SEEDS, 32)));
+        mats.put("station:낚시_하급", List.of(v.apply(Material.OAK_LOG, 24), v.apply(Material.STRING, 16), S.apply(3)));
+        mats.put("station:목장_하급", List.of(v.apply(Material.OAK_FENCE, 16), v.apply(Material.HAY_BLOCK, 8), P.apply(5)));
+        // 중급
+        mats.put("station:제작_중급", List.of(P.apply(32), S.apply(16)));
+        mats.put("station:벌목_중급", List.of(v.apply(Material.SPRUCE_LOG, 64), S.apply(16), P.apply(16)));
+        mats.put("station:채광_중급", List.of(v.apply(Material.COBBLED_DEEPSLATE, 64), S.apply(20)));
+        mats.put("station:채집_중급", List.of(v.apply(Material.SPRUCE_LOG, 48), S.apply(12), F.apply(16)));
+        mats.put("station:농사_중급", List.of(P.apply(24), S.apply(12), v.apply(Material.BONE_MEAL, 32)));
+        mats.put("station:낚시_중급", List.of(P.apply(24), S.apply(12), v.apply(Material.STRING, 32)));
+        mats.put("station:목장_중급", List.of(v.apply(Material.SPRUCE_FENCE, 24), v.apply(Material.HAY_BLOCK, 16), L.apply(8), S.apply(8)));
+        // 상급
+        mats.put("station:제작_상급", List.of(P.apply(64), S.apply(32), v.apply(Material.DIAMOND, 3)));
+        mats.put("station:벌목_상급", List.of(v.apply(Material.DARK_OAK_LOG, 64), S.apply(32), v.apply(Material.DIAMOND, 3)));
+        mats.put("station:채광_상급", List.of(S.apply(48), v.apply(Material.OBSIDIAN, 16), v.apply(Material.DIAMOND, 5)));
+        mats.put("station:채집_상급", List.of(v.apply(Material.DARK_OAK_LOG, 64), F.apply(32), S.apply(24), v.apply(Material.DIAMOND, 2)));
+        mats.put("station:농사_상급", List.of(P.apply(48), S.apply(24), v.apply(Material.GOLDEN_CARROT, 16), v.apply(Material.DIAMOND, 2)));
+        mats.put("station:낚시_상급", List.of(P.apply(48), S.apply(24), v.apply(Material.PRISMARINE_SHARD, 16), v.apply(Material.DIAMOND, 2)));
+        mats.put("station:목장_상급", List.of(v.apply(Material.DARK_OAK_FENCE, 32), L.apply(16), S.apply(24), v.apply(Material.DIAMOND, 2)));
+        boolean changed = false;
+        for (var en : mats.entrySet()) {
+            String ref = en.getKey();
+            for (TechEntry e : entries.values()) {
+                if (!e.ref.equals(ref)) continue;
+                e.materials.clear();
+                for (ItemStack m : en.getValue()) e.materials.add(m.clone());
+            }
+            for (com.ch.play.station.CraftRecipe r : plugin.recipes().all().values()) {
+                if (!ref.equals(r.research)) continue;
+                r.ingredients.clear();
+                for (ItemStack m : en.getValue()) r.ingredients.add(m.clone());
+                changed = true;
+            }
+        }
+        if (changed) plugin.recipes().save();
+        save();
+    }
     private boolean bed1;
     private boolean ranch1;
 
