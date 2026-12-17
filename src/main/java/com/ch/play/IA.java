@@ -99,7 +99,10 @@ public final class IA {
             Class<?> c = cls("dev.lone.itemsadder.api.CustomFurniture");
             if (c == null) return null;
             Object f = c.getMethod("spawnPreciseNonSolid", String.class, Location.class).invoke(null, id, at);
-            return f == null ? null : (Entity) c.getMethod("getEntity").invoke(f);
+            if (f == null) return null;
+            Entity ent = (Entity) c.getMethod("getEntity").invoke(f);
+            if (ent != null && at.getYaw() != 0) Facing.apply(ent, at.getYaw());
+            return ent;
         } catch (Throwable t) {
             Bukkit.getLogger().warning("[CH-Play] ItemsAdder 가구를 놓지 못했어요: " + id + " (" + t + ")");
             return null;

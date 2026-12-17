@@ -297,7 +297,7 @@ public final class CookingService implements Listener {
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (IA.isIa(model) && IA.available()) {
                 b.setType(Material.BARRIER);
-                Entity f = IA.spawn(IA.id(model), b.getLocation().add(0.5, 0, 0.5));
+                Entity f = IA.spawn(IA.id(model), com.ch.play.Facing.at(b));
                 if (f != null) f.getPersistentDataContainer().set(modelKey, PersistentDataType.STRING, c.key);
             }
         });

@@ -727,6 +727,7 @@ public final class StationService {
     private void showModel(Station st, StationType t, World w) {
         if (st.model != null && st.model.isValid()) return;
         Location at = new Location(w, st.x + 0.5, st.y, st.z + 0.5);
+        at.setYaw(com.ch.play.Facing.yaw(w.getBlockAt(st.x, st.y, st.z)));
         if (com.ch.play.IA.isIa(t.model)) {
             // ItemsAdder 가구: 남아 있던 게 있으면 그걸 써요
             if (!com.ch.play.IA.available()) return;
@@ -757,6 +758,7 @@ public final class StationService {
             le.setCollidable(false);
         }
         m.teleport(at);
+        com.ch.play.Facing.apply(m, at.getYaw());
         st.model = m;
     }
 

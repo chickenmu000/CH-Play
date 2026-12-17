@@ -109,7 +109,7 @@ public final class PalBedService implements Listener {
         if (IA.isIa(model()) && IA.available()) {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 b.setType(Material.BARRIER);
-                Entity f = IA.spawn(IA.id(model()), b.getLocation().add(0.5, 0, 0.5));
+                Entity f = IA.spawn(IA.id(model()), com.ch.play.Facing.at(b));
                 if (f != null) f.getPersistentDataContainer().set(modelKey, PersistentDataType.STRING, bed.key);
             });
         }

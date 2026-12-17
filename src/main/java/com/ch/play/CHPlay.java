@@ -77,6 +77,7 @@ public final class CHPlay extends JavaPlugin {
         copies = new WorldCopies(this);
         copies.load();
         getServer().getPluginManager().registerEvents(copies, this);
+        getServer().getPluginManager().registerEvents(new Facing(), this);
         villages = new VillageService(this);
         if ("chplay_villages".equals(getConfig().getString("village.world")) && villages.all().isEmpty()) {
             getConfig().set("village.world", "town");

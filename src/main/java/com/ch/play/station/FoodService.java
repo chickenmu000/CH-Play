@@ -126,7 +126,7 @@ public final class FoodService {
         boxes.put(box.key, box);
         if (com.ch.play.IA.isIa(model) && com.ch.play.IA.available()) {
             b.setType(Material.BARRIER);
-            org.bukkit.entity.Entity f = com.ch.play.IA.spawn(com.ch.play.IA.id(model), b.getLocation().add(0.5, 0, 0.5));
+            org.bukkit.entity.Entity f = com.ch.play.IA.spawn(com.ch.play.IA.id(model), com.ch.play.Facing.at(b));
             if (f != null) f.getPersistentDataContainer().set(modelKey(), PersistentDataType.STRING, box.key);
         }
         save();
