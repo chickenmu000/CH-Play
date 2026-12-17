@@ -35,6 +35,8 @@ jobs:
         run: mvn -B -q -f reboot/pom.xml package
       - name: CH-RandomBox 빌드
         run: mvn -B -q -f randombox/pom.xml package
+      - name: Build CH-Inven
+        run: mvn -B -q -f inven/pom.xml package
       - uses: actions/upload-artifact@v4
         with:
           name: CH-Play
@@ -53,3 +55,4 @@ jobs:
             quiz/target/CH-Quiz.jar
             reboot/target/CH-Reboot.jar
             randombox/target/CH-RandomBox.jar
+            inven/target/CH-Inven.jar
