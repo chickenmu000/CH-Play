@@ -176,13 +176,26 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
             save();
         });
 
-        set(13, Text.item(t.block, "&e블록 &f" + t.block.name(), List.of("&7설치하면 이 블록이 돼요.", "", "&e클릭: 손에 든 블록으로")), (p, c) -> {
-            Material m = p.getInventory().getItemInMainHand().getType();
+        set(13, Text.item(t.block, "&e블록 &f" + t.block.name(), List.of("&7설치하면 이 블록이 돼요.", "",
+                "&e클릭: 손에 든 블록으로", "&b손에 ItemsAdder 가구를 들고 클릭하면 &7그 가구 모양으로")), (p, c) -> {
+            ItemStack hand = p.getInventory().getItemInMainHand();
+            String ia = com.ch.play.IA.idOf(hand);
+            if (ia != null) {
+                t.model = com.ch.play.IA.PREFIX + ia;
+                plugin.msg(p, "&a모양을 ItemsAdder 가구 &f" + ia + " &a로 했어요. &7이미 설치된 작업장도 바뀌어요.");
+                save();
+                return;
+            }
+            Material m = hand.getType();
             if (m.isAir() || !m.isBlock()) {
-                plugin.msg(p, "&c블록을 손에 들고 클릭하세요.");
+                plugin.msg(p, "&c블록이나 ItemsAdder 가구를 손에 들고 클릭하세요.");
                 return;
             }
             t.block = m;
+            if (t.hasModel()) {
+                t.model = "";
+                plugin.msg(p, "&a가구 모양을 없애고 블록 &f" + m.name() + " &a로 했어요.");
+            }
             save();
         });
 

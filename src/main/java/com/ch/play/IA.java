@@ -54,6 +54,19 @@ public final class IA {
         }
     }
 
+    /** 손에 든 아이템이 ItemsAdder 아이템이면 "네임스페이스:아이디", 아니면 null */
+    public static String idOf(ItemStack item) {
+        if (item == null || item.getType().isAir()) return null;
+        try {
+            Class<?> c = cls("dev.lone.itemsadder.api.CustomStack");
+            if (c == null) return null;
+            Object cs = c.getMethod("byItemStack", ItemStack.class).invoke(null, item);
+            return cs == null ? null : (String) c.getMethod("getNamespacedID").invoke(cs);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     public static boolean exists(String id) {
         return stack(id) != null;
     }
