@@ -81,9 +81,6 @@ pal:
   capture-multiplier: 0.5     # 전체 확률 배율 (낮출수록 어려워요)
   capture-low-hp-bonus: 1.0   # 체력이 거의 0이면 최대 x(1 + 이 값)
   capture-level-penalty: 1.5  # 펠 레벨 1당 -% (최대 -50%)
-  # 펠 레벨(잡을 때 몹 레벨) 1당 일할 때 배고픔이 덜 줄어드는 % / 최대 %
-  hunger-level-bonus: 2
-  hunger-level-max: 60
   # 야생 펠 레벨 (희귀도별 "최소-최대"), 레벨 1당 최대 체력 +level-health%
   levels:
     '1': "1-5"
@@ -182,3 +179,16 @@ fishing:
 couple:
   ring-model: ""
   wedding-model: ""
+
+# 펠 먹성: 희귀도 · 레벨이 높을수록 일할 때 배고픔이 빨리 줄어 요리를 더 먹어요
+feed:
+  appetite:
+    rarity:            # 희귀도별 배율
+      '1': 1.0
+      '2': 1.2
+      '3': 1.5
+      '4': 1.8
+      '5': 2.2
+      '6': 2.6
+    per-level: 1.0     # 레벨 1당 +%
+    level-max: 100     # 레벨로 늘어나는 최대 % (레벨 101이면 x2)

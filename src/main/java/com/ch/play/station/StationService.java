@@ -454,8 +454,7 @@ public final class StationService {
                 if (lv < t.level) continue;
                 double h = st.hunger(wk.pal());
                 OwnedPal op = plugin.palStorage().find(wk.owner(), wk.pal());
-                double cut = op == null ? 0 : plugin.palStorage().hungerCut(op.level);
-                if (working) h -= drain * (1 - cut / 100.0) * plugin.traits().hunger(op);
+                if (working) h -= drain * food.appetite(plugin.pals().type(wk.type()), op) * plugin.traits().hunger(op);
                 if (h < food.eatBelow) {
                     h += food.eat(plot, food.needTier(plugin.pals().type(wk.type()), op));
                     if (food.lastEaten != null) plugin.cooking().palAte(wk.pal(), food.lastEaten, op);

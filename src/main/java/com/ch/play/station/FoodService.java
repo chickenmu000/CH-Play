@@ -248,6 +248,24 @@ public final class FoodService {
         return Math.max(1, Math.min(4, base));
     }
 
+    /** 먹성: 희귀도 · 레벨이 높을수록 배고픔이 빨리 줄어요 (config.yml feed.appetite) */
+    public double appetite(com.ch.play.pal.PalType pt, com.ch.play.pal.OwnedPal op) {
+        var c = plugin.getConfig();
+        int rarity = pt == null ? 1 : pt.rarity;
+        double base = c.getDouble("feed.appetite.rarity." + rarity, switch (rarity) {
+            case 1 -> 1.0;
+            case 2 -> 1.2;
+            case 3 -> 1.5;
+            case 4 -> 1.8;
+            case 5 -> 2.2;
+            default -> 2.6;
+        });
+        int lv = op == null ? 1 : op.level;
+        double per = c.getDouble("feed.appetite.per-level", 1.0);
+        double max = c.getDouble("feed.appetite.level-max", 100);
+        return base * (1 + Math.min(max, Math.max(0, lv - 1) * per) / 100.0);
+    }
+
     public void markDirty() { dirty = true; }
 
     public void saveIfDirty() {
