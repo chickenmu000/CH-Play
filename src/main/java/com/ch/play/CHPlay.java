@@ -119,6 +119,7 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(elevators, this);
         enchants = new com.ch.play.enchant.EnchantService(this);
         getServer().getPluginManager().registerEvents(enchants, this);
+        getServer().getPluginManager().registerEvents(new com.ch.play.enchant.CustomEnchants(this), this);
         joins = new com.ch.play.life.JoinService(this);
         getServer().getPluginManager().registerEvents(joins, this);
         {

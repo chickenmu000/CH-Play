@@ -205,6 +205,8 @@ enchant:
   remove-vanilla-recipe: true   # 바닐라 인챈트 테이블 조합 막기 (연구로만 얻어요)
   allow-curses: false           # 저주 인챈트도 나오게
   blocked: []                   # 안 나오게 할 인챈트 (예: mending)
+  custom-chance: 50             # 인챈트 부여 때 커스텀 인챈트가 나올 확률 %
+  custom-disabled: []           # 끌 커스텀 인챈트 아이디 (예: timber, vein_miner)
   socket-weights:               # 소켓 개방 때 줄 수 확률 (가중치)
     '2': 50
     '3': 30

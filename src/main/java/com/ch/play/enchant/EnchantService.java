@@ -42,7 +42,7 @@ public final class EnchantService implements Listener {
 
     private final CHPlay plugin;
     private final NamespacedKey tableKey, socketsKey, slotsKey;
-    private static final String FILLED = "◆ ", EMPTY = "◇ ", HEAD = "── 소켓 ";
+    private static final String FILLED = "◆ ", EMPTY = "◇ ", HEAD = "── 소켓 ", DESC = "  └ ";
 
     public EnchantService(CHPlay plugin) {
         this.plugin = plugin;
@@ -106,12 +106,24 @@ public final class EnchantService implements Listener {
         List<net.kyori.adventure.text.Component> lore = m.lore() == null ? new ArrayList<>() : new ArrayList<>(m.lore());
         lore.removeIf(c -> {
             String p = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(c);
-            return p.startsWith(FILLED) || p.startsWith(EMPTY) || p.startsWith(HEAD);
+            return p.startsWith(FILLED) || p.startsWith(EMPTY) || p.startsWith(HEAD) || p.startsWith(DESC);
         });
         lore.add(Text.c("&8" + HEAD + sockets + "줄 ──"));
         for (String s : slots) {
             if (s.isEmpty()) {
                 lore.add(Text.c("&8" + EMPTY + "빈 소켓"));
+                continue;
+            }
+            if (s.startsWith("ch:")) {
+                String[] c = s.split(":");
+                CustomEnchants.Def d = CustomEnchants.ALL.get(c.length > 1 ? c[1] : "");
+                int lv = c.length > 2 ? parse(c[2]) : 1;
+                if (d == null) {
+                    lore.add(Text.c("&8" + FILLED + "알 수 없는 인챈트"));
+                    continue;
+                }
+                lore.add(Text.c(d.rarity().color + FILLED + d.name() + (d.max() > 1 ? " " + Ko.roman(lv) : "") + " &8(" + d.rarity().name + ")"));
+                lore.add(Text.c("&8" + DESC + d.desc()));
                 continue;
             }
             String[] a = s.split(":");
@@ -140,6 +152,7 @@ public final class EnchantService implements Listener {
     public boolean enchantable(ItemStack it) {
         if (it == null || it.getType().isAir() || it.getAmount() != 1) return false;
         if (it.getType() == Material.BOOK || it.getType() == Material.ENCHANTED_BOOK) return false;
+        if (CustomEnchants.slotOf(it.getType()) != null) return true;
         for (Enchantment e : Registry.ENCHANTMENT) if (e.canEnchantItem(it)) return true;
         return false;
     }
@@ -303,12 +316,48 @@ public final class EnchantService implements Listener {
             for (Enchantment have : it.getEnchantments().keySet()) if (have.conflictsWith(e)) { conflict = true; break; }
             if (!conflict) pool.add(e);
         }
-        if (pool.isEmpty()) {
+        // 커스텀 인챈트 후보 (희귀도 가중치)
+        List<CustomEnchants.Def> cpool = new ArrayList<>();
+        CustomEnchants.Slot slot = CustomEnchants.slotOf(it.getType());
+        List<String> off = cfg().getStringList("custom-disabled");
+        Set<String> have = new HashSet<>();
+        for (String x : s) if (x.startsWith("ch:")) have.add(x.split(":")[1]);
+        if (slot != null) for (CustomEnchants.Def d : CustomEnchants.ALL.values())
+            if (d.slots().contains(slot) && !off.contains(d.id()) && !have.contains(d.id())) cpool.add(d);
+        if (pool.isEmpty() && cpool.isEmpty()) {
             plugin.msg(p, "&7이 장비에 더 붙을 수 있는 인챈트가 없어요.");
             return;
         }
         if (!pay(p, applyCost())) return;
         ThreadLocalRandom r = ThreadLocalRandom.current();
+        boolean custom = !cpool.isEmpty() && (pool.isEmpty() || r.nextDouble() * 100 < cfg().getDouble("custom-chance", 50));
+        if (custom) {
+            double sum = 0;
+            for (CustomEnchants.Def d : cpool) sum += d.rarity().weight;
+            double pick = r.nextDouble() * sum;
+            CustomEnchants.Def d = cpool.get(cpool.size() - 1);
+            for (CustomEnchants.Def x : cpool) {
+                pick -= x.rarity().weight;
+                if (pick < 0) { d = x; break; }
+            }
+            int lv = lowLevel(r, d.max());
+            s.set(empty, "ch:" + d.id() + ":" + lv);
+            if (d.id().equals("unbreakable")) {
+                ItemMeta um = it.getItemMeta();
+                um.setUnbreakable(true);
+                um.addItemFlags(ItemFlag.HIDE_UNBREAKABLE);
+                it.setItemMeta(um);
+            }
+            write(it, sockets(it), s);
+            p.getInventory().setItemInMainHand(it);
+            p.playSound(p.getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 0.2f, 1f);
+            if (d.rarity().ordinal() >= CustomEnchants.Rarity.LEGENDARY.ordinal())
+                p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.2f, 1.2f);
+            p.getWorld().spawnParticle(org.bukkit.Particle.ENCHANT, p.getLocation().add(0, 1.2, 0), 40, 0.4, 0.5, 0.4, 0.8);
+            plugin.msg(p, "&d" + (empty + 1) + "번 소켓에 " + d.rarity().color + d.name() + (d.max() > 1 ? " " + Ko.roman(lv) : "")
+                    + " &8(" + d.rarity().name + ")&d 이(가) 붙었어요! &7" + d.desc());
+            return;
+        }
         Enchantment e = pool.get(r.nextInt(pool.size()));
         // 레벨: 낮을수록 잘 나와요 (최고 레벨은 드물게)
         int max = e.getMaxLevel();
@@ -326,6 +375,18 @@ public final class EnchantService implements Listener {
         p.playSound(p.getLocation(), Sound.BLOCK_ENCHANTMENT_TABLE_USE, 0.2f, 1f);
         p.getWorld().spawnParticle(org.bukkit.Particle.ENCHANT, p.getLocation().add(0, 1.2, 0), 40, 0.4, 0.5, 0.4, 0.8);
         plugin.msg(p, "&d" + (empty + 1) + "번 소켓에 &f" + Ko.ench(e) + " " + Ko.roman(lv) + "&d 이(가) 붙었어요!" + (lv == max && max > 1 ? " &6(최고 레벨!)" : ""));
+    }
+
+    /** 낮은 레벨일수록 잘 나와요 */
+    private static int lowLevel(ThreadLocalRandom r, int max) {
+        int total = 0;
+        for (int l = 1; l <= max; l++) total += max - l + 1;
+        int pick = r.nextInt(Math.max(1, total));
+        for (int l = 1; l <= max; l++) {
+            pick -= max - l + 1;
+            if (pick < 0) return l;
+        }
+        return 1;
     }
 
     // ------------------------------------------------------------------ GUI
