@@ -121,6 +121,12 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(portal, this);
         getCommand("포탈관리").setExecutor(portal);
         getCommand("포탈관리").setTabCompleter(portal);
+        playerMenu = new com.ch.play.life.PlayerMenuService(this);
+        getServer().getPluginManager().registerEvents(playerMenu, this);
+        for (String c : new String[]{"거래", "송금"}) {
+            getCommand(c).setExecutor(playerMenu);
+            getCommand(c).setTabCompleter(playerMenu);
+        }
         com.ch.play.life.BasicCommands basic = new com.ch.play.life.BasicCommands(this);
         for (String c : new String[]{"스폰", "귓속말"}) {
             getCommand(c).setExecutor(basic);
@@ -428,6 +434,9 @@ public final class CHPlay extends JavaPlugin {
 
     private com.ch.play.enchant.EnchantService enchants;
     private com.ch.play.travel.PortalService portal;
+    private com.ch.play.life.PlayerMenuService playerMenu;
+
+    public com.ch.play.life.PlayerMenuService playerMenu() { return playerMenu; }
 
     public com.ch.play.travel.PortalService portal() { return portal; }
     private com.ch.play.enchant.CustomEnchants customEnchants;
