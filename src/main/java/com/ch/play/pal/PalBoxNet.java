@@ -79,7 +79,7 @@ public final class PalBoxNet {
                     plugin.companions().walking(me, pal.id) ? "1" : "0",
                     String.valueOf(CompanionService.affinityLevel(pal)),
                     String.valueOf(pal.affinity % 100),
-                    String.valueOf((int) Math.ceil(pal.fatigue)),
+                    String.valueOf(com.ch.play.pal.FatigueService.stamina(pal)),
                     pal.sleeping ? "1" : "0"};
             sb.append('|');
             for (int i = 0; i < f.length; i++) {

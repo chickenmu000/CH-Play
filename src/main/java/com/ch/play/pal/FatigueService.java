@@ -10,7 +10,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 펠 피로도 (0 = 쌩쌩 · 100 = 너무 피곤해요)
+ * 펠 피로도 (보이는 값 100 = 쌩쌩 · 0 = 녹초, 속으로는 fatigue 0~100 이 쌓여요)
+ *  - 일하면 피로도가 줄고, 낮을수록 작업이 느려져요 (min-speed 까지)
+ *  - 피로도가 sleep-at(20) 이하면 잠들어요. 빈 펠 침대가 있으면 가서 자고 (더 빨리 회복), 꽉 차면 일어나요.
  *  - 일하면 올라가요. 80 이상이면 느려지고, 100 이 되면 잠들어요.
  *  - 밤에는 마을의 펠 침대에 하나씩 가서 자요. 아침이 되면 피로가 0 으로 초기화돼요.
  *  - 침대가 모자라 못 잔 펠은 밤새 피로 · 배고픔이 no-bed-multiplier 배로 빨리 줄어요.
@@ -66,21 +68,26 @@ public final class FatigueService {
     /** 밤에 펠이 맡은 침대 (펠 → 침대 키) */
     private final Map<java.util.UUID, String> bedOf = new HashMap<>();
 
+    /** 피로도 (보이는 값): 100 = 쌩쌩, 0 = 녹초. 일하면 줄어요 */
+    public static int stamina(OwnedPal p) {
+        return p == null ? 100 : (int) Math.floor(Math.max(0, Math.min(100, 100 - p.fatigue)));
+    }
+
+    /** 피로도가 이만큼 이하로 떨어지면 잠들어요 */
+    public double sleepAt() { return cfg().getDouble("sleep-at", 20); }
+
+    /** 피로도 0 일 때 작업 속도 (100 이면 1배, 사이는 비례) */
+    public double minSpeed() { return cfg().getDouble("min-speed", 0.3); }
+
     /**
-     * 밤이면 이 펠이 잘 침대 자리를 정해요 (침대 하나에 펠 하나).
-     * 낮이 되면 침대에서 잔 펠은 피로가 0 으로 초기화돼요.
-     * @return 누울 자리 (낮이거나 빈 침대가 없으면 null)
+     * 지쳐서 자는 펠이 쓸 침대 (침대 하나에 펠 하나). 빈 침대가 없으면 그 자리에서 자요.
+     * @return 누울 자리 (자는 중이 아니거나 빈 침대가 없으면 null)
      */
     public org.bukkit.Location bed(OwnedPal p, Plot plot, World w) {
         if (p == null) return null;
         String have = bedOf.get(p.id);
-        if (!enabled() || plot == null || !night(w)) {
-            if (have != null) {
-                // 아침: 침대에서 잔 펠은 쌩쌩하게
-                bedOf.remove(p.id);
-                p.fatigue = 0;
-                p.sleeping = false;
-            }
+        if (!enabled() || plot == null || !p.sleeping) {
+            if (have != null) bedOf.remove(p.id);
             return null;
         }
         Map<String, org.bukkit.Location> beds = plugin.beds().in(plot);
@@ -95,9 +102,9 @@ public final class FatigueService {
         return null;
     }
 
-    /** 밤인데 침대가 없는 펠인지 */
+    /** (밤 수면 없앴어요) */
     public boolean bedless(OwnedPal p, World w) {
-        return p != null && enabled() && night(w) && !bedOf.containsKey(p.id);
+        return false;
     }
 
     /** 작업장을 떠난 펠: 침대를 비워요 */
@@ -132,27 +139,23 @@ public final class FatigueService {
     public double tick(OwnedPal p, Plot plot, World w, boolean working, boolean active, boolean inBed) {
         if (p == null || !enabled()) return 1;
         p.fatigueAt = System.currentTimeMillis();
-        if (inBed) {
-            // 침대에서 자요: 빨리 풀리고, 아침이 되면 0 으로
-            p.sleeping = true;
-            p.fatigue = Math.max(0, p.fatigue - sleepPerMinute() / 60.0 * bedMultiplier());
-            return 0;
-        }
         if (p.sleeping) {
-            // 너무 피곤해서 그 자리에서 쓰러져 자는 중 (침대보다 느리게 풀려요)
-            p.fatigue = Math.max(0, p.fatigue - sleepPerMinute() / 60.0);
+            // 자는 중: 피로도가 다시 꽉 차면 일어나요 (침대에서 자면 더 빨리)
+            p.fatigue = Math.max(0, p.fatigue - sleepPerMinute() / 60.0 * (inBed ? bedMultiplier() : 1));
             if (p.fatigue <= 0) p.sleeping = false;
             return p.sleeping ? 0 : 1;
         }
         if (working) {
-            double mul = bedless(p, w) ? noBedMultiplier() : 1;
-            p.fatigue = Math.min(100, p.fatigue + workPerMinute() / 60.0 * (active ? 1 : 0.1) * plugin.traits().fatigue(p) * mul);
+            p.fatigue = Math.min(100, p.fatigue + workPerMinute() / 60.0 * (active ? 1 : 0.1) * plugin.traits().fatigue(p));
         }
-        if (p.fatigue >= 100) {
+        double st = 100 - p.fatigue;
+        if (st <= sleepAt()) {
             p.sleeping = true;
             return 0;
         }
-        return p.fatigue >= tiredAt() ? tiredSpeed() : 1;
+        // 피로도가 낮을수록 느려져요
+        double min = Math.max(0, Math.min(1, minSpeed()));
+        return min + (1 - min) * (st / 100.0);
     }
 
     /** 예전 호출용 */
@@ -163,8 +166,8 @@ public final class FatigueService {
     /** 머리 위 글씨용 */
     public String text(OwnedPal p) {
         if (p == null) return "";
-        int f = (int) Math.ceil(p.fatigue);
-        String c = f >= 80 ? "&c" : f >= 50 ? "&e" : "&a";
-        return "&7피로 " + c + f;
+        int f = stamina(p);
+        String c = f <= 30 ? "&c" : f <= 60 ? "&e" : "&a";
+        return "&7피로도 " + c + f;
     }
 }

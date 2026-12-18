@@ -98,7 +98,7 @@ public final class StationNet {
             String sub = (ranch && pt != null ? "생산: " + pt.ranchText() : t.work.korean + " Lv " + lv + " · 속도 x" + Text.money(StationService.speed(lv)))
                     + " · 먹이 " + Materials.FEED_NAME[plugin.food().needTier(pt, op)] + "↑";
             workers.add(c(w.pal().toString()) + F + c(name) + F + c(pt == null ? "" : CaptureService.iconSpec(pt)) + F + c(sub)
-                    + F + (int) Math.ceil(h) + F + (op == null ? 0 : (int) Math.ceil(op.fatigue)) + F + c(state)
+                    + F + (int) Math.ceil(h) + F + (op == null ? 100 : com.ch.play.pal.FatigueService.stamina(op)) + F + c(state)
                     + F + (plugin.pets().boost(w.pal()) > 1 ? "1" : "0") + F + (plugin.cooking().buff(w.pal()) > 1 ? "1" : "0"));
         }
         StringJoiner store = new StringJoiner(L);
@@ -302,7 +302,7 @@ public final class StationNet {
             String name = pal.nick.isEmpty() ? pt.name : pal.nick;
             String sub = ranch ? "생산: " + pt.ranchText() : t.work.korean + " Lv " + lv + " · 속도 x" + Text.money(StationService.speed(lv));
             j.add(c(pal.id.toString()) + F + c(name) + F + c(CaptureService.iconSpec(pt)) + F + c(sub)
-                    + F + (int) Math.ceil(pal.fatigue) + F + c(Text.plainName(plugin.traits().text(pal))));
+                    + F + com.ch.play.pal.FatigueService.stamina(pal) + F + c(Text.plainName(plugin.traits().text(pal))));
         }
         Net.send(p, "stpick|" + j);
     }
