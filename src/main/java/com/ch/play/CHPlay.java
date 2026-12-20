@@ -122,6 +122,8 @@ public final class CHPlay extends JavaPlugin {
         getCommand("포탈관리").setExecutor(portal);
         getCommand("포탈관리").setTabCompleter(portal);
         getServer().getPluginManager().registerEvents(new com.ch.play.life.FarmRules(this), this);
+        campfire = new com.ch.play.life.CampfireService(this);
+        getServer().getPluginManager().registerEvents(campfire, this);
         com.ch.play.life.TitlePack titlePack = new com.ch.play.life.TitlePack(this);
         getServer().getPluginManager().registerEvents(titlePack, this);
         getCommand("칭호쿠폰").setExecutor(titlePack);
@@ -375,8 +377,11 @@ public final class CHPlay extends JavaPlugin {
                 + (channel == null ? "연결 안 됨 - 스피어는 우클릭으로" : "연결") + ")");
     }
 
+    private com.ch.play.life.CampfireService campfire;
+
     @Override
     public void onDisable() {
+        if (campfire != null) campfire.shutdown();
         try { if (trades != null) trades.cancelAll(); } catch (Throwable ignored) {}
         try { if (portal != null) portal.saveLast(); } catch (Throwable ignored) {}
         try { if (customEnchants != null) customEnchants.restoreLava(); } catch (Throwable ignored) {}

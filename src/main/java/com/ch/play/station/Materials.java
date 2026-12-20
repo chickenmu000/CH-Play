@@ -103,7 +103,7 @@ public final class Materials {
         };
     }
 
-    private static ItemStack make(Material base, String id, String name, List<String> lore, int n) {
+    public static ItemStack make(Material base, String id, String name, List<String> lore, int n) {
         ItemStack it = Text.item(base, name, lore);
         ItemMeta m = it.getItemMeta();
         m.setItemModel(new NamespacedKey("chplay", id));

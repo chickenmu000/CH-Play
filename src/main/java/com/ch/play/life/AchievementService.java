@@ -391,6 +391,9 @@ public final class AchievementService implements TabExecutor {
             {"harvest_300", "새싹 농부", "다 자란 작물을 300번 수확해요", "harvest", 300L, Material.WHEAT_SEEDS, "sprout_farmer", 3000.0, 300L},
             {"harvest_3000", "황금 들판", "다 자란 작물을 3000번 수확해요", "harvest", 3000L, Material.HAY_BLOCK, "golden_field", 20000.0, 2000L},
             {"enchant_10", "반짝이 마법사", "인챈트를 10번 부여해요", "enchant", 10L, Material.ENCHANTING_TABLE, "sparkle_mage", 5000.0, 500L},
+            {"camp_30", "모닥불 친구", "친구와 모닥불 곁에서 30분 쉬어요", "camp", 30L, Material.CAMPFIRE, "", 3000.0, 300L},
+            {"camp_300", "캠핑 마스터", "친구와 모닥불 곁에서 300분 쉬어요", "camp", 300L, Material.SOUL_CAMPFIRE, "", 20000.0, 2000L},
+            {"marshmallow_50", "마시멜로 장인", "마시멜로를 50번 맛있게 구워요", "marshmallow", 50L, Material.COOKIE, "", 5000.0, 500L},
             {"trade_10", "꼬마 상인", "다른 사람과 10번 거래해요", "trade", 10L, Material.EMERALD, "little_merchant", 3000.0, 300L},
         };
         for (Object[] r : add) {
@@ -419,7 +422,7 @@ public final class AchievementService implements TabExecutor {
         y.options().setHeader(List.of("업적. 바꾼 뒤 /업적관리 리로드",
                 "type (기록): capture 펠 포획 · cook 요리 · fish 낚시 · fishsell 물고기 판매 · pet 쓰다듬기 · walk 산책(칸)",
                 "              expedition 원정 · merchant 상인 구매 · stardust 별조각 · daily 의뢰 완료 · guestbook 방명록 · like 좋아요 · kill 처치",
-                "              craft 제작 · collect 생산품 받기 · mine 광석 · harvest 작물 수확 · enchant 인챈트 · trade 거래",
+                "              craft 제작 · collect 생산품 받기 · mine 광석 · harvest 작물 수확 · enchant 인챈트 · trade 거래 · camp 친구와 모닥불(분) · marshmallow 마시멜로 굽기",
                 "type (상태): level 개척 레벨 · dex 도감 · couple 커플 · couple_days 커플 일수 · married 결혼 · affinity 최고 친밀도",
                 "title.id / title.display: CH-RPGcore 칭호 (없으면 자동으로 만들어요)"));
         for (Ach a : list.values()) {
