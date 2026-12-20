@@ -284,7 +284,8 @@ final class WorkFx {
                 w.spawnParticle(Particle.COMPOSTER, fx, 3, 0.25, 0.2, 0.25, 0);
             }
             case FISH -> {
-                w.playSound(fx, Sound.ENTITY_FISHING_BOBBER_SPLASH, v * 0.8f, pitch);
+                // 첨벙 소리는 커서 작게, 세 번에 한 번만
+                if (r.nextInt(3) == 0) w.playSound(fx, Sound.ENTITY_FISHING_BOBBER_SPLASH, v * 0.25f, pitch);
                 w.spawnParticle(Particle.SPLASH, fx, 10, 0.3, 0.1, 0.3, 0.05);
             }
             case CRAFT -> {
