@@ -354,6 +354,7 @@ public final class AchievementService implements TabExecutor {
         File f = new File(plugin.getDataFolder(), "achievements.yml");
         if (!f.exists()) {
             defaults();
+            titlePack();
             save();
             return;
         }
@@ -373,6 +374,44 @@ public final class AchievementService implements TabExecutor {
             a.icon = m == null ? Material.BOOK : m;
             list.put(id, a);
         }
+        if (titlePack()) save();
+    }
+
+    /** 픽셀아트 칭호: 새 업적을 넣고, 칭호 표시를 그림으로 바꿔요. 바뀌었으면 true */
+    private boolean titlePack() {
+        boolean ch = false;
+        Object[][] add = {
+            {"fish_1", "첫 입질", "물고기를 처음 낚아요", "fish", 1L, Material.COD, "nibble", 500.0, 50L},
+            {"fish_300", "꼬마 강태공", "물고기를 300마리 낚아요", "fish", 300L, Material.TROPICAL_FISH, "little_angler", 8000.0, 800L},
+            {"cook_1000", "냠냠 대장", "요리를 1000번 완성해요", "cook", 1000L, Material.CAKE, "yum_chief", 30000.0, 3000L},
+            {"kill_100", "몬스터 퇴치반", "몬스터를 100마리 잡아요", "kill", 100L, Material.IRON_SWORD, "monster_buster", 3000.0, 300L},
+            {"kill_1000", "용감한 병아리", "몬스터를 1000마리 잡아요", "kill", 1000L, Material.DIAMOND_SWORD, "brave_chick", 20000.0, 2000L},
+            {"mine_500", "반짝반짝 광부", "광석을 500개 캐요", "mine", 500L, Material.IRON_PICKAXE, "sparkle_miner", 5000.0, 500L},
+            {"mine_3000", "두더지 왕", "광석을 3000개 캐요", "mine", 3000L, Material.DIAMOND_PICKAXE, "mole_king", 25000.0, 2500L},
+            {"harvest_300", "새싹 농부", "다 자란 작물을 300번 수확해요", "harvest", 300L, Material.WHEAT_SEEDS, "sprout_farmer", 3000.0, 300L},
+            {"harvest_3000", "황금 들판", "다 자란 작물을 3000번 수확해요", "harvest", 3000L, Material.HAY_BLOCK, "golden_field", 20000.0, 2000L},
+            {"enchant_10", "반짝이 마법사", "인챈트를 10번 부여해요", "enchant", 10L, Material.ENCHANTING_TABLE, "sparkle_mage", 5000.0, 500L},
+            {"trade_10", "꼬마 상인", "다른 사람과 10번 거래해요", "trade", 10L, Material.EMERALD, "little_merchant", 3000.0, 300L},
+        };
+        for (Object[] r : add) {
+            if (list.containsKey((String) r[0])) continue;
+            Ach a = new Ach((String) r[0], (String) r[1], (String) r[3], (Long) r[4]);
+            a.desc = (String) r[2];
+            a.icon = (Material) r[5];
+            a.titleId = (String) r[6];
+            a.gold = (Double) r[7];
+            a.exp = (Long) r[8];
+            list.put(a.id, a);
+            ch = true;
+        }
+        for (Ach a : list.values()) {
+            String g = a.titleId.isEmpty() ? null : TitlePack.glyph(a.titleId);
+            if (g != null && !g.equals(a.titleDisplay)) {
+                a.titleDisplay = g;
+                ch = true;
+            }
+        }
+        return ch;
     }
 
     public void save() {
@@ -380,7 +419,7 @@ public final class AchievementService implements TabExecutor {
         y.options().setHeader(List.of("업적. 바꾼 뒤 /업적관리 리로드",
                 "type (기록): capture 펠 포획 · cook 요리 · fish 낚시 · fishsell 물고기 판매 · pet 쓰다듬기 · walk 산책(칸)",
                 "              expedition 원정 · merchant 상인 구매 · stardust 별조각 · daily 의뢰 완료 · guestbook 방명록 · like 좋아요 · kill 처치",
-                "              craft 제작 · collect 생산품 받기",
+                "              craft 제작 · collect 생산품 받기 · mine 광석 · harvest 작물 수확 · enchant 인챈트 · trade 거래",
                 "type (상태): level 개척 레벨 · dex 도감 · couple 커플 · couple_days 커플 일수 · married 결혼 · affinity 최고 친밀도",
                 "title.id / title.display: CH-RPGcore 칭호 (없으면 자동으로 만들어요)"));
         for (Ach a : list.values()) {

@@ -451,6 +451,7 @@ public final class EnchantService implements Listener {
         write(it, sockets(it), s);
         p.getInventory().setItemInMainHand(it);
         announce(p, empty, x);
+        if (plugin.achievements() != null) plugin.achievements().add(p, "enchant", 1);
         Entry en = entry(x);
         say(p, "&d" + (empty + 1) + "번 소켓에 " + en.color() + en.name() + (en.kind() == 'c' ? " &8(" + en.rarity() + ")" : "")
                 + "&d 이(가) 붙었어요! &7" + en.desc());

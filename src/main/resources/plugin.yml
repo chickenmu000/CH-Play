@@ -1,11 +1,15 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.41.0'
+version: '2.42.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  칭호쿠폰:
+    description: 칭호 쿠폰 받기 (상점 · 랜덤박스용)
+    usage: /칭호쿠폰 <칭호ID|전체> [개수] [플레이어]
+    permission: chplay.admin
   거래수락:
     description: 거래 요청 수락
     usage: /거래수락 [이름]

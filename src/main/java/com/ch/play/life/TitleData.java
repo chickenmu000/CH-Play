@@ -1,0 +1,61 @@
+package com.ch.play.life;
+
+/** 픽셀아트 칭호 50개 (ItemsAdder ch_titles 글리프 U+EB00~) — 자동 생성 */
+final class TitleData {
+    private TitleData() {}
+
+    record T(String id, String name, char glyph, boolean coupon, String how) {}
+
+    static final T[] ALL = {
+        new T("collector", "펠 수집가", '\uEB00', false, "펠 50마리 포획"),
+        new T("hunter", "펠 사냥꾼", '\uEB01', false, "펠 300마리 포획"),
+        new T("pal_doctor", "펠 박사", '\uEB02', false, "도감 20종"),
+        new T("pal_master", "펠 마스터", '\uEB03', false, "도감 50종"),
+        new T("pioneer", "개척자", '\uEB04', false, "개척 레벨 10"),
+        new T("legend_pioneer", "전설의 개척자", '\uEB05', false, "개척 레벨 30"),
+        new T("chef", "요리사", '\uEB06', false, "요리 50번"),
+        new T("master_chef", "마을 셰프", '\uEB07', false, "요리 300번"),
+        new T("yum_chief", "냠냠 대장", '\uEB08', false, "요리 1000번"),
+        new T("nibble", "첫 입질", '\uEB09', false, "물고기 첫 낚시"),
+        new T("angler", "낚시왕", '\uEB0A', false, "물고기 100마리"),
+        new T("little_angler", "꼬마 강태공", '\uEB0B', false, "물고기 300마리"),
+        new T("sea_lord", "바다의 주인", '\uEB0C', false, "물고기 1000마리"),
+        new T("pal_lover", "펠 바라기", '\uEB0D', false, "펠 쓰다듬기 100번"),
+        new T("walker", "산책왕", '\uEB0E', false, "펠과 산책 5000칸"),
+        new T("best_friend", "단짝", '\uEB0F', false, "펠 친밀도 10"),
+        new T("adventurer", "모험가", '\uEB10', false, "원정 30번"),
+        new T("regular", "단골손님", '\uEB11', false, "떠돌이 상인 20번"),
+        new T("hard_worker", "성실한 일꾼", '\uEB12', false, "의뢰 30개"),
+        new T("star_picker", "별 줍는 사람", '\uEB13', false, "별조각 10개"),
+        new T("star_child", "별의 아이", '\uEB14', false, "별조각 100개"),
+        new T("wisher", "소원", '\uEB15', false, "유성우의 밤 (숨은 업적)"),
+        new T("sweetheart", "사랑꾼", '\uEB16', false, "커플 되기"),
+        new T("day100", "백일", '\uEB17', false, "커플 100일"),
+        new T("newlywed", "신혼부부", '\uEB18', false, "결혼"),
+        new T("monster_buster", "몬스터 퇴치반", '\uEB19', false, "몬스터 100마리"),
+        new T("brave_chick", "용감한 병아리", '\uEB1A', false, "몬스터 1000마리"),
+        new T("sparkle_miner", "반짝반짝 광부", '\uEB1B', false, "광석 500개"),
+        new T("mole_king", "두더지 왕", '\uEB1C', false, "광석 3000개"),
+        new T("sprout_farmer", "새싹 농부", '\uEB1D', false, "작물 수확 300번"),
+        new T("golden_field", "황금 들판", '\uEB1E', false, "작물 수확 3000번"),
+        new T("sparkle_mage", "반짝이 마법사", '\uEB1F', false, "인챈트 부여 10번"),
+        new T("little_merchant", "꼬마 상인", '\uEB20', false, "거래 10번"),
+        new T("kokodak", "꼬꼬댁", '\uEB21', true, "상점 · 랜덤박스"),
+        new T("mallang", "말랑콩떡", '\uEB22', true, "상점 · 랜덤박스"),
+        new T("sleepy_cat", "졸린 고양이", '\uEB23', true, "상점 · 랜덤박스"),
+        new T("hamzzi", "햄찌", '\uEB24', true, "상점 · 랜덤박스"),
+        new T("cotton_candy", "솜사탕", '\uEB25', true, "상점 · 랜덤박스"),
+        new T("strawberry_milk", "딸기우유", '\uEB26', true, "상점 · 랜덤박스"),
+        new T("nyang_punch", "냥냥펀치", '\uEB27', true, "상점 · 랜덤박스"),
+        new T("cutie", "귀요미", '\uEB28', true, "상점 · 랜덤박스"),
+        new T("pudding", "푸딩", '\uEB29', true, "상점 · 랜덤박스"),
+        new T("monggle", "몽글몽글", '\uEB2A', true, "상점 · 랜덤박스"),
+        new T("rainbow_fairy", "무지개 요정", '\uEB2B', true, "상점 · 랜덤박스"),
+        new T("honeybee", "꿀벌", '\uEB2C', true, "상점 · 랜덤박스"),
+        new T("bunny", "토깽이", '\uEB2D', true, "상점 · 랜덤박스"),
+        new T("jelly_bear", "젤리곰", '\uEB2E', true, "상점 · 랜덤박스"),
+        new T("little_ghost", "꼬마 유령", '\uEB2F', true, "상점 · 랜덤박스"),
+        new T("baby_dino", "아기 공룡", '\uEB30', true, "상점 · 랜덤박스"),
+        new T("mochi", "찹쌀떡", '\uEB31', true, "상점 · 랜덤박스"),
+    };
+}

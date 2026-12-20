@@ -121,6 +121,10 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(portal, this);
         getCommand("포탈관리").setExecutor(portal);
         getCommand("포탈관리").setTabCompleter(portal);
+        com.ch.play.life.TitlePack titlePack = new com.ch.play.life.TitlePack(this);
+        getServer().getPluginManager().registerEvents(titlePack, this);
+        getCommand("칭호쿠폰").setExecutor(titlePack);
+        getCommand("칭호쿠폰").setTabCompleter(titlePack);
         playerMenu = new com.ch.play.life.PlayerMenuService(this);
         getServer().getPluginManager().registerEvents(playerMenu, this);
         com.ch.play.life.TradeService trades = new com.ch.play.life.TradeService(this, playerMenu);

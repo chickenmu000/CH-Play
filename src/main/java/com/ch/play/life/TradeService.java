@@ -402,6 +402,7 @@ public final class TradeService implements Listener {
             int got = count(s.offer[1 - i]);
             plugin.msg(p, "&a거래 완료! &7받은 아이템 " + got + "개" + (s.money[1 - i] > 0 ? " · 받은 돈 " + Text.money(s.money[1 - i]) + "원" : ""));
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.2f, 1.5f);
+            if (plugin.achievements() != null) plugin.achievements().add(p, "trade", 1);
         }
         StringJoiner log = new StringJoiner(" / ");
         for (int i = 0; i < 2; i++) {
