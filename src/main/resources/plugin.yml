@@ -1,11 +1,24 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.44.0'
+version: '2.45.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  악기:
+    description: 악기 · 악보 받기 (관리자)
+    usage: /악기 <이름|전체|악보> [플레이어]
+    permission: chplay.admin
+  악보연주:
+    description: 왼손 악보를 오른손 악기로 연주
+  악보정지:
+    description: 악보 연주 멈추기
+  연주차단:
+    description: 다른 사람 악기 소리 끄기 / 켜기
+  지휘자:
+    description: 지휘자가 연주하면 같이 시작 (합주)
+    usage: /지휘자 [이름]
   칭호쿠폰:
     description: 칭호 쿠폰 받기 (상점 · 랜덤박스용)
     usage: /칭호쿠폰 <칭호ID|전체> [개수] [플레이어]
