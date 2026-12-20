@@ -91,8 +91,15 @@ public final class FoodService {
         return rawValue(it) * valueMul;
     }
 
+    /** 펠은 황금 밀만 먹어요 (food.yml golden-wheat-only) */
+    public boolean goldenOnly = true;
+    /** 황금 밀 하나로 차는 배고픔 (food-value 배율 적용 전) */
+    public double goldenValue = 20;
+
     private double rawValue(ItemStack it) {
         if (it == null || it.getType().isAir()) return 0;
+        if ("golden_wheat".equals(Materials.idOf(it))) return goldenValue;
+        if (goldenOnly) return 0;
         double dish = plugin.cooking() == null ? 0 : plugin.cooking().hungerOf(it);
         if (dish > 0) return dish;
         int ft = Materials.feedTier(it);
@@ -432,6 +439,8 @@ public final class FoodService {
         block = m != null && m.isBlock() ? m : Material.BARREL;
         perPlot = y.getInt("box.per-plot", 4);
         dishesOnly = y.getBoolean("dishes-only", false);
+        goldenOnly = y.getBoolean("golden-wheat-only", true);
+        goldenValue = Math.max(0, y.getDouble("golden-wheat-value", 20));
         model = y.getString("box.model", "");
         values.clear();
         ConfigurationSection fs = y.getConfigurationSection("food");
@@ -495,6 +504,8 @@ public final class FoodService {
         y.set("hunger.eat-below", eatBelow);
         y.set("hunger.eat-until", eatUntil);
         y.set("hunger.food-value", valueMul);
+        y.set("golden-wheat-only", goldenOnly);
+        y.set("golden-wheat-value", goldenValue);
         y.set("box.block", block.name());
         y.set("box.per-plot", perPlot);
         y.set("box.model", model);
@@ -515,6 +526,11 @@ public final class FoodService {
     private void writeDefaults(File f) {
         String text = """
                 # 펠 배고픔 · 음식 설정 (100 = 배부름, 0 = 배고파서 쉬어요)
+
+                # 펠은 황금 밀만 먹어요 (false = 아래 음식 · 요리도)
+                golden-wheat-only: true
+                # 황금 밀 하나로 차는 배고픔
+                golden-wheat-value: 20
 
                 # 펠 밥은 조리대 요리만 (false = 아래 음식들도)
                 dishes-only: false

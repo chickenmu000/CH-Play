@@ -121,6 +121,11 @@ public final class StationRegistry {
             feedV2 = true;
             save();
         }
+        golden = y.getBoolean("_golden-wheat", false);
+        if (!golden) {
+            goldenWheat();
+            save();
+        }
         if (!y.getBoolean("_ranch-added", false)) {
             ranchDefaults();
             save();
@@ -133,6 +138,7 @@ public final class StationRegistry {
         y.set("_ranch-added", true);
         if (feedV1) y.set("_feed-v1", true);
         if (feedV2) y.set("_feed-v2", true);
+        if (golden) y.set("_golden-wheat", true);
         for (StationType t : types.values()) {
             ConfigurationSection s = y.createSection(t.id);
             s.set("name", t.name);
@@ -199,15 +205,31 @@ public final class StationRegistry {
         types.get(WorkType.GATHER.korean + "_" + StationType.tierName(3)).products.add(0, new StationType.Product(Materials.palFeed(3, 1), 100));
         feedV2 = true;
 
-        def(WorkType.FARM, "농장", 1, Material.WHEAT, 2, 100);
-        def(WorkType.FARM, "농장", 2, Material.WHEAT, 2, 100, Material.CARROT, 1, 100, Material.POTATO, 1, 50);
-        def(WorkType.FARM, "농장", 3, Material.WHEAT, 3, 100, Material.CARROT, 2, 100, Material.BEETROOT, 1, 50);
+        def(WorkType.FARM, "농장", 1);
+        def(WorkType.FARM, "농장", 2, Material.CARROT, 1, 100, Material.POTATO, 1, 50);
+        def(WorkType.FARM, "농장", 3, Material.CARROT, 2, 100, Material.BEETROOT, 1, 50);
 
+        goldenWheat();
         def(WorkType.FISH, "낚시터", 1, Material.COD, 1, 100);
         def(WorkType.FISH, "낚시터", 2, Material.COD, 1, 100, Material.SALMON, 1, 50);
         def(WorkType.FISH, "낚시터", 3, Material.SALMON, 1, 100, Material.TROPICAL_FISH, 1, 30, Material.PUFFERFISH, 1, 10);
         craftDefaults();
         ranchDefaults();
+    }
+
+    private boolean golden;
+
+    /** 농장: 일반 밀 → 황금 밀 (하급 2 · 중급 2 · 상급 3) */
+    private void goldenWheat() {
+        int[] amt = {0, 2, 2, 3};
+        for (int tier = 1; tier <= 3; tier++) {
+            StationType t = types.get(WorkType.FARM.korean + "_" + StationType.tierName(tier));
+            if (t == null) continue;
+            t.products.removeIf(pr -> pr.item != null && pr.item.getType() == Material.WHEAT && !"golden_wheat".equals(Materials.idOf(pr.item)));
+            if (t.products.stream().noneMatch(pr -> "golden_wheat".equals(Materials.idOf(pr.item))))
+                t.products.add(0, new StationType.Product(Materials.goldenWheat(amt[tier]), 100));
+        }
+        golden = true;
     }
 
     private void ranchDefaults() {

@@ -31,6 +31,14 @@ public final class Materials {
         return make(Material.STRING, "fiber", "&f섬유", List.of("&7목장 펠의 털을 모아 꼰 섬유.", "&8재료"), n);
     }
 
+    /** 황금 밀: 농장에서 나와요. 펠은 이것만 먹어요 */
+    public static ItemStack goldenWheat(int n) {
+        return make(Material.WHEAT, "golden_wheat", "&6황금 밀", List.of(
+                "&7금빛으로 반짝이는 특별한 밀.",
+                "&7음식통에 넣으면 펠들이 먹어요.",
+                "&8펠 먹이 · 농장"), n);
+    }
+
     /** 펠먹이 등급 1 하급 · 2 중급 · 3 고급 · 4 최고급 */
     public static final String[] FEED_ID = {"", "pal_feed_low", "pal_feed_mid", "pal_feed_high", "pal_feed_best"};
     public static final String[] FEED_NAME = {"", "하급", "중급", "고급", "최고급"};
@@ -89,6 +97,7 @@ public final class Materials {
             case "tough_leather", "질긴가죽", "질긴_가죽" -> toughLeather(n);
             case "fiber", "섬유" -> fiber(n);
             case "steel", "강철" -> steel(n);
+            case "golden_wheat", "황금밀", "황금_밀" -> goldenWheat(n);
             case "hard_plank", "단단한판자", "단단한_판자" -> hardPlank(n);
             default -> null;
         };
