@@ -620,9 +620,12 @@ public final class CookingService implements Listener {
 
     // ------------------------------------------------------------------ 불러오기 · 저장
 
+    private boolean goldenV1;
+
     public void load() {
         dishes.clear();
         starAdded = false;
+        goldenV1 = false;
         File f = new File(plugin.getDataFolder(), "cooking.yml");
         if (!f.exists()) {
             defaults();
@@ -634,6 +637,7 @@ public final class CookingService implements Listener {
             model = y.getString("cooker.model", "");
             expPerCook = y.getLong("exp-per-cook", 5);
             starAdded = y.getBoolean("_star-v1", false);
+            goldenV1 = y.getBoolean("_golden-v1", false);
             ConfigurationSection root = y.getConfigurationSection("dishes");
             if (root != null) for (String id : root.getKeys(false)) {
                 ConfigurationSection s = root.getConfigurationSection(id);
@@ -666,6 +670,17 @@ public final class CookingService implements Listener {
                 }
                 dishes.put(id, d);
             }
+        }
+        if (!goldenV1) {
+            // 밀 · 빵 재료 → 황금 밀
+            for (Dish d : dishes.values()) d.ingredients.replaceAll(it -> {
+                boolean plain = !it.hasItemMeta() || it.isSimilar(new ItemStack(it.getType()));
+                if (plain && (it.getType() == Material.WHEAT || it.getType() == Material.BREAD))
+                    return com.ch.play.station.Materials.goldenWheat(it.getAmount());
+                return it;
+            });
+            goldenV1 = true;
+            saveSettings();
         }
         if (!starAdded && plugin.meteor() != null) {
             starAdded = true;
@@ -728,6 +743,7 @@ public final class CookingService implements Listener {
         y.set("cooker.model", model);
         y.set("exp-per-cook", expPerCook);
         if (starAdded) y.set("_star-v1", true);
+        if (goldenV1) y.set("_golden-v1", true);
         for (Dish d : dishes.values()) {
             String b = "dishes." + d.id + ".";
             y.set(b + "name", d.name);

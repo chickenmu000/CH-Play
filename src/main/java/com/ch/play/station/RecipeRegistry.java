@@ -56,6 +56,13 @@ public final class RecipeRegistry {
             feedV1 = true;
             save();
         }
+        if (!y.getBoolean("_golden-v1", false) || !f.exists()) {
+            // 밀 · 빵 재료 → 황금 밀
+            for (CraftRecipe r : recipes.values()) r.ingredients.replaceAll(it ->
+                    Materials.idOf(it) == null && (it.getType() == Material.WHEAT || it.getType() == Material.BREAD)
+                            ? Materials.goldenWheat(it.getAmount()) : it);
+            save();
+        }
         if (!matV1) {
             // 하급 제작대 레시피 정리: 기존 하급 레시피는 빼고 강철 · 단단한 판자
             recipes.values().removeIf(r -> r.tier <= 1);
@@ -78,7 +85,7 @@ public final class RecipeRegistry {
     /** 펠먹이 올리기: 중급(하급 제작대) · 고급(중급) · 최고급(상급) */
     private void addFeeds() {
         Object[][] fs = {
-                {"중급펠먹이", 2, 1, 30, new ItemStack[]{Materials.palFeed(1, 3), new ItemStack(Material.WHEAT, 2)}},
+                {"중급펠먹이", 2, 1, 30, new ItemStack[]{Materials.palFeed(1, 3), Materials.goldenWheat(2)}},
                 {"고급펠먹이", 3, 2, 45, new ItemStack[]{Materials.palFeed(2, 3), new ItemStack(Material.GOLDEN_CARROT, 1)}},
                 {"최고급펠먹이", 4, 3, 60, new ItemStack[]{Materials.palFeed(3, 3), new ItemStack(Material.GOLDEN_CARROT, 2), new ItemStack(Material.HONEY_BOTTLE, 1)}}};
         for (Object[] f : fs) {
@@ -109,6 +116,7 @@ public final class RecipeRegistry {
         YamlConfiguration y = new YamlConfiguration();
         if (matV1) y.set("_mat-v1", true);
         if (feedV1) y.set("_feed-v1", true);
+        y.set("_golden-v1", true);
         for (CraftRecipe r : recipes.values()) {
             y.set(r.id + ".result", r.result);
             y.set(r.id + ".seconds", r.seconds);
