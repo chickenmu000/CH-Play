@@ -234,3 +234,9 @@ enchant:
       LAPIS_LAZULI: 12
     lock-levels: 6              # 잠금 하나마다 경험치 레벨 +6
     lock-multiplier: 2.0        # 잠금 하나마다 돈 · 재료 x2
+
+# 모닥불 캠핑 (연구 4레벨 '캠핑 모닥불')
+campfire:
+  enabled: true
+  # ItemsAdder 가구로 바꾸기: "ia:네임스페이스:아이디"  (비우면 바닐라 모닥불)
+  model: ""

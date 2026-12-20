@@ -89,6 +89,7 @@ public final class TechAdminGui implements InventoryHolder, StationMenu {
         List<String> refs = new ArrayList<>();
         if (!used.contains("foodbox")) refs.add("foodbox");
         if (!used.contains("cooking")) refs.add("cooking");
+        if (!used.contains("campfire")) refs.add("campfire");
         if (!used.contains("pal_bed")) refs.add("pal_bed");
         if (!used.contains("elevator")) refs.add("elevator");
         if (!used.contains("couple_ring")) refs.add("couple_ring");

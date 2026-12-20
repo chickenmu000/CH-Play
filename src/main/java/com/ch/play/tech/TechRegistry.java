@@ -73,6 +73,7 @@ public final class TechRegistry {
         if (e.ref.equals("elevator")) return plugin.elevators() == null ? null : plugin.elevators().item(1);
         if (e.ref.equals("enchant_table")) return plugin.enchants() == null ? null : plugin.enchants().item(1);
         if (e.ref.equals("cooking")) return plugin.cooking() == null ? null : plugin.cooking().item(1);
+        if (e.ref.equals("campfire")) return plugin.campfire() == null ? null : plugin.campfire().item(1);
         if (e.ref.equals("guestbook")) return plugin.guestbooks() == null ? null : plugin.guestbooks().item(1);
         if (e.ref.equals("fishrod")) return plugin.fishing() == null ? null : plugin.fishing().rod(1);
         if (e.ref.equals("expedition")) return plugin.expeditions() == null ? null : plugin.expeditions().item(1);
@@ -220,6 +221,7 @@ public final class TechRegistry {
         bench2 = y.getBoolean("_bench-v2", false);
         bench3 = y.getBoolean("_bench-v3", false);
         cook1 = y.getBoolean("_cook-v1", false);
+        camp1 = y.getBoolean("_camp-v1", false);
         couple1 = y.getBoolean("_couple-v1", false);
         bed1 = y.getBoolean("_bed-v1", false);
         ranch1 = y.getBoolean("_ranch-v1", false);
@@ -263,6 +265,7 @@ public final class TechRegistry {
         if (bench2) y.set("_bench-v2", true);
         if (bench3) y.set("_bench-v3", true);
         if (cook1) y.set("_cook-v1", true);
+        if (camp1) y.set("_camp-v1", true);
         if (couple1) y.set("_couple-v1", true);
         if (bed1) y.set("_bed-v1", true);
         if (ranch1) y.set("_ranch-v1", true);
@@ -313,6 +316,7 @@ public final class TechRegistry {
         if (ref.startsWith("knuckle:")) return "너클";
         if (ref.equals("foodbox")) return "음식통";
         if (ref.equals("cooking")) return "조리대";
+        if (ref.equals("campfire")) return "모닥불";
         if (ref.equals("pal_bed")) return "펠침대";
         if (ref.equals("elevator")) return "엘리베이터";
         if (ref.equals("enchant_table")) return "인챈트테이블";
@@ -414,6 +418,7 @@ public final class TechRegistry {
 
     /** 다른 기능(낚시 · 너클 · 레시피)이 다 켜진 뒤에 부르는 정리 */
     public void postLoad() {
+        campV1();
         if (benchAdded && bench2 && bench3 && cook1 && couple1 && bed1 && ranch1 && elev1 && bench4 && gatherOff && ench1) return;
         benchV1();
         benchV2();
@@ -581,6 +586,30 @@ public final class TechRegistry {
     private boolean ranch1;
 
     private boolean cook1;
+    private boolean camp1;
+
+    /** 모닥불: 연구 4레벨, 하급 제작대에서 */
+    private void campV1() {
+        if (camp1 || plugin.campfire() == null) return;
+        camp1 = true;
+        if (entries.values().stream().noneMatch(x -> x.ref.equals("campfire")))
+            def("campfire", 4, 1, Material.OAK_LOG, 8, Material.COAL, 4, Material.STICK, 8);
+        if (plugin.recipes().all().values().stream().noneMatch(r -> "campfire".equals(r.research))) {
+            String rid = "모닥불";
+            int n = 2;
+            while (plugin.recipes().all().containsKey(rid)) rid = "모닥불" + n++;
+            com.ch.play.station.CraftRecipe r = new com.ch.play.station.CraftRecipe(rid, plugin.campfire().item(1));
+            r.tier = 1;
+            r.seconds = 20;
+            r.research = "campfire";
+            r.ingredients.add(new ItemStack(Material.OAK_LOG, 8));
+            r.ingredients.add(new ItemStack(Material.COAL, 4));
+            r.ingredients.add(new ItemStack(Material.STICK, 8));
+            plugin.recipes().all().put(rid, r);
+            plugin.recipes().save();
+        }
+        save();
+    }
 
     /** 조리대: 연구 1레벨, 하급 제작대에서 */
     private void cookV1() {

@@ -231,6 +231,7 @@ public final class CHPlay extends JavaPlugin {
         getServer().getScheduler().runTask(this, () -> IA.listen(this, (p, ent, br) ->
                 stationListener.furniture(p, ent, br) || foodListener.furniture(p, ent, br)
                         || (cooking != null && cooking.furniture(p, ent, br))
+                        || (campfire != null && campfire.furniture(p, ent, br))
                         || (beds != null && beds.furniture(p, ent, br))
                         || (enchants != null && enchants.furniture(p, ent, br))));
         PluginCommand sc = getCommand("작업장관리");
@@ -384,6 +385,7 @@ public final class CHPlay extends JavaPlugin {
     }
 
     private com.ch.play.life.CampfireService campfire;
+    public com.ch.play.life.CampfireService campfire() { return campfire; }
     private com.ch.play.life.MusicService music;
 
     @Override

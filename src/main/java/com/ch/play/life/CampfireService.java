@@ -31,7 +31,9 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 모닥불 캠핑
- *  - 불 붙은 모닥불 4칸 안: 따뜻함 (재생) · 같이 있는 사람 수만큼 더 좋아요
+ *  - 연구 4레벨 '모닥불' 아이템을 설치해야 캠핑 모닥불이 돼요 (일반 모닥불은 X)
+ *  - config campfire.model: ItemsAdder 가구 (ia:네임스페이스:아이디) → 그 모양으로, 비우면 바닐라 모닥불
+ *  - 모닥불 4칸 안: 따뜻함 (재생) · 같이 있는 사람 수만큼 더 좋아요
  *      1명 재생 I · 2명+ 재생 I + 행운 · 3명+ 재생 II + 행운 + 서두름
  *  - 모닥불 둘레 통나무 · 계단 · 반블록을 빈손 우클릭 → 앉기 (앉으면 효과가 한 단계 위)
  *  - 마시멜로 (설탕 2 + 달걀 → 4개): 모닥불에 대고 우클릭 → 굽기 (노릇 · 완벽 · 까맣게 탐)
@@ -45,11 +47,19 @@ public final class CampfireService implements Listener {
     private final Map<UUID, Integer> campSeconds = new HashMap<>();
     private final Map<UUID, Long> roasting = new HashMap<>();
     private final Map<UUID, ArmorStand> seats = new HashMap<>();
+    private final NamespacedKey itemKey, modelKey;
+    /** 설치된 모닥불: "world,x,y,z" → 주인 */
+    private final Map<String, UUID> camps = new HashMap<>();
+    private final java.io.File file;
     private BukkitTask task;
 
     public CampfireService(CHPlay plugin) {
         this.plugin = plugin;
         this.seatKey = new NamespacedKey(plugin, "camp_seat");
+        this.itemKey = new NamespacedKey(plugin, "camp_item");
+        this.modelKey = new NamespacedKey(plugin, "camp_model");
+        this.file = new java.io.File(plugin.getDataFolder(), "campfires.yml");
+        load();
         // 남아 있던 의자 정리
         for (World w : Bukkit.getWorlds())
             for (Entity e : w.getEntitiesByClass(ArmorStand.class))
@@ -82,7 +92,7 @@ public final class CampfireService implements Listener {
     public static ItemStack marshmallow(int n) {
         return Materials.make(Material.COOKIE, "marshmallow", "&f마시멜로", List.of(
                 "&7말랑말랑 하얀 마시멜로.",
-                "&7불 붙은 모닥불에 대고 우클릭하면 구워요.",
+                "&7캠핑 모닥불에 대고 우클릭하면 구워요.",
                 "&8캠핑"), n);
     }
 
@@ -99,27 +109,166 @@ public final class CampfireService implements Listener {
 
     // ------------------------------------------------------------------ 모닥불 찾기
 
-    private static boolean lit(Block b) {
-        return (b.getType() == Material.CAMPFIRE || b.getType() == Material.SOUL_CAMPFIRE)
-                && b.getBlockData() instanceof Campfire c && c.isLit();
+    private String model() {
+        return plugin.getConfig().getString("campfire.model", "");
     }
 
-    private static Block nearFire(Location l) {
-        Block c = l.getBlock();
+    static String key(Block b) {
+        return b.getWorld().getName() + "," + b.getX() + "," + b.getY() + "," + b.getZ();
+    }
+
+    private Block block(String k) {
+        String[] a = k.split(",");
+        World w = Bukkit.getWorld(a[0]);
+        return w == null ? null : w.getBlockAt(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
+    }
+
+    /** 캠핑 모닥불인지 (바닐라 모양이면 불이 붙어 있어야) */
+    private boolean lit(Block b) {
+        if (b == null || !camps.containsKey(key(b))) return false;
+        if (b.getBlockData() instanceof Campfire c) return c.isLit();
+        return true;
+    }
+
+    private Block nearFire(Location l) {
         Block best = null;
         double bd = Double.MAX_VALUE;
-        for (int x = -R; x <= R; x++)
-            for (int y = -2; y <= 2; y++)
-                for (int z = -R; z <= R; z++) {
-                    Block b = c.getRelative(x, y, z);
-                    if (!lit(b)) continue;
-                    double d = x * x + y * y + z * z;
-                    if (d < bd) {
-                        bd = d;
-                        best = b;
+        String w = l.getWorld().getName();
+        for (String k : camps.keySet()) {
+            if (!k.startsWith(w + ",")) continue;
+            String[] a = k.split(",");
+            double dx = Integer.parseInt(a[1]) + 0.5 - l.getX(), dy = Integer.parseInt(a[2]) - l.getY(), dz = Integer.parseInt(a[3]) + 0.5 - l.getZ();
+            if (Math.abs(dy) > 2.5 || Math.abs(dx) > R + 0.5 || Math.abs(dz) > R + 0.5) continue;
+            double d = dx * dx + dy * dy + dz * dz;
+            if (d >= bd) continue;
+            Block b = block(k);
+            if (!b.getChunk().isLoaded() || !lit(b)) continue;
+            bd = d;
+            best = b;
+        }
+        return best;
+    }
+
+    // ------------------------------------------------------------------ 모닥불 아이템 · 설치
+
+    public ItemStack item(int n) {
+        ItemStack it = Text.item(Material.CAMPFIRE, "&6캠핑 모닥불", List.of(
+                "&7곁에 있으면 따뜻해져서 체력이 차요.",
+                "&7친구랑 같이 있을수록 효과가 좋아요.",
+                "&7둘레 통나무 · 계단에 앉고, 마시멜로도 구워요.",
+                "",
+                "&e설치하세요. &7(웅크리고 좌클릭하면 회수)"));
+        org.bukkit.inventory.meta.ItemMeta m = it.getItemMeta();
+        m.getPersistentDataContainer().set(itemKey, PersistentDataType.BYTE, (byte) 1);
+        it.setItemMeta(m);
+        if (com.ch.play.IA.isIa(model())) com.ch.play.IA.skin(it, com.ch.play.IA.id(model()));
+        it.setAmount(Math.max(1, Math.min(64, n)));
+        return it;
+    }
+
+    private boolean isItem(ItemStack it) {
+        return it != null && it.hasItemMeta() && it.getItemMeta().getPersistentDataContainer().has(itemKey, PersistentDataType.BYTE);
+    }
+
+    private void load() {
+        camps.clear();
+        org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+        var sec = y.getConfigurationSection("camps");
+        if (sec != null) for (String k : sec.getKeys(false)) {
+            try {
+                camps.put(k.replace(";", ","), UUID.fromString(sec.getString(k, "")));
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+    }
+
+    private void save() {
+        org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
+        for (Map.Entry<String, UUID> e : camps.entrySet()) y.set("camps." + e.getKey().replace(",", ";").replace(".", "_"), e.getValue().toString());
+        try {
+            y.save(file);
+        } catch (java.io.IOException ex) {
+            plugin.getLogger().warning("campfires.yml 저장 실패: " + ex.getMessage());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlace(org.bukkit.event.block.BlockPlaceEvent e) {
+        if (!isItem(e.getItemInHand())) return;
+        Block b = e.getBlockPlaced();
+        String k = key(b);
+        camps.put(k, e.getPlayer().getUniqueId());
+        save();
+        String mdl = model();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (com.ch.play.IA.isIa(mdl) && com.ch.play.IA.available()) {
+                b.setType(Material.BARRIER);
+                Entity f = com.ch.play.IA.spawn(com.ch.play.IA.id(mdl), com.ch.play.Facing.at(b));
+                if (f != null) f.getPersistentDataContainer().set(modelKey, PersistentDataType.STRING, k);
+                Block up = b.getRelative(0, 1, 0);
+                if (up.getType().isAir()) {
+                    up.setType(Material.LIGHT);
+                    if (up.getBlockData() instanceof org.bukkit.block.data.Levelled lv) {
+                        lv.setLevel(14);
+                        up.setBlockData(lv);
                     }
                 }
-        return best;
+            }
+        });
+        e.getPlayer().sendActionBar(Text.c("&6모닥불을 피웠어요 &7· 곁에 모여 쉬어 보세요"));
+    }
+
+    private void dismantle(Player p, String k) {
+        UUID owner = camps.get(k);
+        if (owner != null && !owner.equals(p.getUniqueId()) && !p.hasPermission("chplay.admin.bypass")) {
+            p.sendActionBar(Text.c("&c다른 사람의 모닥불이에요."));
+            return;
+        }
+        camps.remove(k);
+        save();
+        Block b = block(k);
+        if (b != null) {
+            for (Entity ent : b.getWorld().getNearbyEntities(b.getLocation().add(0.5, 0.5, 0.5), 1, 1.5, 1))
+                if (k.equals(ent.getPersistentDataContainer().get(modelKey, PersistentDataType.STRING))) {
+                    if (com.ch.play.IA.available()) com.ch.play.IA.remove(ent);
+                    else ent.remove();
+                }
+            if (b.getRelative(0, 1, 0).getType() == Material.LIGHT) b.getRelative(0, 1, 0).setType(Material.AIR);
+            if (b.getType() == Material.BARRIER || b.getType() == Material.CAMPFIRE || b.getType() == Material.SOUL_CAMPFIRE) b.setType(Material.AIR);
+            b.getWorld().dropItemNaturally(b.getLocation().add(0.5, 0.5, 0.5), item(1));
+        }
+        p.sendActionBar(Text.c("&7모닥불을 회수했어요."));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBreakFire(BlockBreakEvent e) {
+        String k = key(e.getBlock());
+        if (!camps.containsKey(k)) return;
+        e.setCancelled(true);
+        dismantle(e.getPlayer(), k);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onBarrierHit(PlayerInteractEvent e) {
+        if (e.getAction() != Action.LEFT_CLICK_BLOCK || e.getClickedBlock() == null) return;
+        if (e.getClickedBlock().getType() != Material.BARRIER) return;
+        String k = key(e.getClickedBlock());
+        if (!camps.containsKey(k)) return;
+        e.setCancelled(true);
+        if (e.getPlayer().isSneaking()) dismantle(e.getPlayer(), k);
+        else e.getPlayer().sendActionBar(Text.c("&7웅크리고 좌클릭하면 모닥불을 회수해요."));
+    }
+
+    /** ItemsAdder 가구 우클릭 · 부수기 */
+    public boolean furniture(Player p, Entity ent, boolean breaking) {
+        String k = ent.getPersistentDataContainer().get(modelKey, PersistentDataType.STRING);
+        if (k == null || !camps.containsKey(k)) return false;
+        if (breaking) {
+            if (p.isSneaking()) dismantle(p, k);
+            else p.sendActionBar(Text.c("&7웅크리고 좌클릭하면 모닥불을 회수해요."));
+        } else if ("marshmallow".equals(Materials.idOf(p.getInventory().getItemInMainHand()))) roast(p, block(k));
+        else p.sendActionBar(Text.c("&6따뜻한 모닥불 &7· 마시멜로를 들고 우클릭하면 구워요"));
+        return true;
     }
 
     // ------------------------------------------------------------------ 5초마다
@@ -238,11 +387,16 @@ public final class CampfireService implements Listener {
         if (!"marshmallow".equals(Materials.idOf(it))) return;
         Block b = e.getClickedBlock();
         e.setCancelled(true);
-        Player p = e.getPlayer();
+        roast(e.getPlayer(), b);
+    }
+
+    private void roast(Player p, Block b) {
         if (b == null || !lit(b)) {
-            p.sendActionBar(Text.c("&7불 붙은 모닥불에 대고 우클릭하세요"));
+            p.sendActionBar(Text.c("&7캠핑 모닥불에 대고 우클릭하세요"));
             return;
         }
+        ItemStack it = p.getInventory().getItemInMainHand();
+        if (!"marshmallow".equals(Materials.idOf(it))) return;
         if (roasting.containsKey(p.getUniqueId())) return;
         it.setAmount(it.getAmount() - 1);
         p.getInventory().setItemInMainHand(it.getAmount() <= 0 ? null : it);
