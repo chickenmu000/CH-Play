@@ -1,14 +1,11 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.48.0'
+version: '2.48.1'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
-  포토존:
-    description: 포토존 관리
-    permission: chplay.admin
   악기:
     description: 악기 · 악보 받기 (관리자)
     usage: /악기 <이름|전체|악보> [플레이어]
