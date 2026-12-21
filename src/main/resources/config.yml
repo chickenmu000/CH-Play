@@ -240,3 +240,12 @@ campfire:
   enabled: true
   # ItemsAdder 가구로 바꾸기: "ia:네임스페이스:아이디"  (비우면 바닐라 모닥불)
   model: ""
+
+# 스탬프 투어 (/스탬프 · /스탬프관리)
+stamp:
+  # 도장 하나마다 골드
+  gold: 500
+  # 전부 모으면 골드
+  complete-gold: 20000
+  # 전부 모으면 실행할 명령어 (%player%)
+  complete-commands: []

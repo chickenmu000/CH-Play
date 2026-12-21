@@ -123,6 +123,12 @@ public final class CHPlay extends JavaPlugin {
         getCommand("포탈관리").setTabCompleter(portal);
         getServer().getPluginManager().registerEvents(new com.ch.play.life.FarmRules(this), this);
         campfire = new com.ch.play.life.CampfireService(this);
+        stamps = new com.ch.play.life.StampService(this);
+        getServer().getPluginManager().registerEvents(stamps, this);
+        for (String c : new String[]{"스탬프", "스탬프관리"}) {
+            getCommand(c).setExecutor(stamps);
+            getCommand(c).setTabCompleter(stamps);
+        }
         music = new com.ch.play.life.MusicService(this);
         getServer().getPluginManager().registerEvents(music, this);
         for (String c : new String[]{"악기", "악보연주", "악보정지", "연주차단", "지휘자"}) {
@@ -387,11 +393,13 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.life.CampfireService campfire;
     public com.ch.play.life.CampfireService campfire() { return campfire; }
     private com.ch.play.life.MusicService music;
+    private com.ch.play.life.StampService stamps;
 
     @Override
     public void onDisable() {
         if (campfire != null) campfire.shutdown();
         if (music != null) music.shutdown();
+        if (stamps != null) stamps.shutdown();
         try { if (trades != null) trades.cancelAll(); } catch (Throwable ignored) {}
         try { if (portal != null) portal.saveLast(); } catch (Throwable ignored) {}
         try { if (customEnchants != null) customEnchants.restoreLava(); } catch (Throwable ignored) {}
