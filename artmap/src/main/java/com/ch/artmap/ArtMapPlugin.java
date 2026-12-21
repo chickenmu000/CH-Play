@@ -169,6 +169,20 @@ public final class ArtMapPlugin extends JavaPlugin implements Listener, TabExecu
         return mapItem(a, "&f그리는 중인 캔버스", List.of("&7화가: &f" + a.artistName, "&7이젤에 올리면 이어서 그려요."), canvasKey);
     }
 
+    /** 사진 (CH-Play 포토존): 128x128 지도 색으로 완성된 그림을 만들어 아이템으로 */
+    public ItemStack photo(org.bukkit.World w, java.util.UUID who, String name, String title, byte[] px) {
+        ArtStore.Art a = store.newCanvas(w, who, name);
+        System.arraycopy(px, 0, a.pixels, 0, Math.min(px.length, a.pixels.length));
+        a.finished = true;
+        a.title = title;
+        store.markDirty(a);
+        store.flush();
+        store.saveIndex();
+        ItemStack it = mapItem(a, "&b📷 " + title, List.of("&7찍은 사람: &f" + name,
+                "&7" + new SimpleDateFormat("yyyy.MM.dd HH:mm").format(new Date(a.created)), "&7액자에 걸어 보세요!", "&8CH-ArtMap · 사진"), artKey);
+        return it;
+    }
+
     public ItemStack artItem(ArtStore.Art a) {
         return mapItem(a, "&e「" + a.title + "」", List.of("&7화가: &f" + a.artistName,
                 "&7" + new SimpleDateFormat("yyyy.MM.dd").format(new Date(a.created)), "&8CH-ArtMap"), artKey);

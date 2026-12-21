@@ -240,3 +240,10 @@ campfire:
   enabled: true
   # ItemsAdder 가구로 바꾸기: "ia:네임스페이스:아이디"  (비우면 바닐라 모닥불)
   model: ""
+
+# 포토존 (/포토존)
+photo:
+  # 다시 찍기까지 (초)
+  cooldown: 20
+  # 사진 인화비 (골드, 0 = 무료)
+  cost: 0

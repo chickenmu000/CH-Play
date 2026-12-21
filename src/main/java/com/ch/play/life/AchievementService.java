@@ -396,6 +396,7 @@ public final class AchievementService implements TabExecutor {
             {"marshmallow_50", "마시멜로 장인", "마시멜로를 50번 맛있게 구워요", "marshmallow", 50L, Material.COOKIE, "", 5000.0, 500L},
             {"note_1000", "꼬마 음악가", "악기로 음을 1000번 연주해요", "note", 1000L, Material.NOTE_BLOCK, "", 3000.0, 300L},
             {"ensemble_30", "우리는 합주단", "다른 사람과 함께 30분 합주해요", "ensemble", 30L, Material.JUKEBOX, "", 10000.0, 1000L},
+            {"photo_10", "찰칵찰칵 사진가", "포토존에서 사진을 10장 찍어요", "photo", 10L, Material.SPYGLASS, "", 3000.0, 300L},
             {"trade_10", "꼬마 상인", "다른 사람과 10번 거래해요", "trade", 10L, Material.EMERALD, "little_merchant", 3000.0, 300L},
         };
         for (Object[] r : add) {
@@ -424,7 +425,7 @@ public final class AchievementService implements TabExecutor {
         y.options().setHeader(List.of("업적. 바꾼 뒤 /업적관리 리로드",
                 "type (기록): capture 펠 포획 · cook 요리 · fish 낚시 · fishsell 물고기 판매 · pet 쓰다듬기 · walk 산책(칸)",
                 "              expedition 원정 · merchant 상인 구매 · stardust 별조각 · daily 의뢰 완료 · guestbook 방명록 · like 좋아요 · kill 처치",
-                "              craft 제작 · collect 생산품 받기 · mine 광석 · harvest 작물 수확 · enchant 인챈트 · trade 거래 · camp 친구와 모닥불(분) · marshmallow 마시멜로 굽기 · note 악기 음 · ensemble 합주(분)",
+                "              craft 제작 · collect 생산품 받기 · mine 광석 · harvest 작물 수확 · enchant 인챈트 · trade 거래 · camp 친구와 모닥불(분) · marshmallow 마시멜로 굽기 · note 악기 음 · ensemble 합주(분) · photo 사진",
                 "type (상태): level 개척 레벨 · dex 도감 · couple 커플 · couple_days 커플 일수 · married 결혼 · affinity 최고 친밀도",
                 "title.id / title.display: CH-RPGcore 칭호 (없으면 자동으로 만들어요)"));
         for (Ach a : list.values()) {
