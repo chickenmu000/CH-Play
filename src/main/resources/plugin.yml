@@ -1,11 +1,20 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.48.1'
+version: '2.49.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  파티:
+    description: 파티 (초대 · 수락 · 거절 · 나가기 · 추방 · 위임)
+    aliases: [party]
+  레이드:
+    description: 레이드 진행도 · /레이드 떠나기
+    aliases: [raid]
+  레이드관리:
+    description: 레이드 설정
+    permission: chplay.admin
   악기:
     description: 악기 · 악보 받기 (관리자)
     usage: /악기 <이름|전체|악보> [플레이어]

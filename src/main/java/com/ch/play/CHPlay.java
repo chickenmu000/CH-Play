@@ -123,6 +123,16 @@ public final class CHPlay extends JavaPlugin {
         getCommand("포탈관리").setTabCompleter(portal);
         getServer().getPluginManager().registerEvents(new com.ch.play.life.FarmRules(this), this);
         campfire = new com.ch.play.life.CampfireService(this);
+        party = new com.ch.play.raid.PartyService(this);
+        getServer().getPluginManager().registerEvents(party, this);
+        getCommand("파티").setExecutor(party);
+        getCommand("파티").setTabCompleter(party);
+        raids = new com.ch.play.raid.RaidService(this);
+        getServer().getPluginManager().registerEvents(raids, this);
+        for (String c : new String[]{"레이드", "레이드관리"}) {
+            getCommand(c).setExecutor(raids);
+            getCommand(c).setTabCompleter(raids);
+        }
         music = new com.ch.play.life.MusicService(this);
         getServer().getPluginManager().registerEvents(music, this);
         for (String c : new String[]{"악기", "악보연주", "악보정지", "연주차단", "지휘자"}) {
@@ -387,11 +397,16 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.life.CampfireService campfire;
     public com.ch.play.life.CampfireService campfire() { return campfire; }
     private com.ch.play.life.MusicService music;
+    private com.ch.play.raid.PartyService party;
+    private com.ch.play.raid.RaidService raids;
+    public com.ch.play.raid.PartyService party() { return party; }
+    public com.ch.play.raid.RaidService raids() { return raids; }
 
     @Override
     public void onDisable() {
         if (campfire != null) campfire.shutdown();
         if (music != null) music.shutdown();
+        if (raids != null) raids.shutdown();
         try { if (trades != null) trades.cancelAll(); } catch (Throwable ignored) {}
         try { if (portal != null) portal.saveLast(); } catch (Throwable ignored) {}
         try { if (customEnchants != null) customEnchants.restoreLava(); } catch (Throwable ignored) {}

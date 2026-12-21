@@ -1,0 +1,1006 @@
+package com.ch.play.raid;
+
+import com.ch.play.CHPlay;
+import com.ch.play.Net;
+import com.ch.play.Text;
+import org.bukkit.*;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.*;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.io.File;
+import java.io.IOException;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.*;
+
+/**
+ * 레이드
+ *  - 입장 포탈에 들어가면 입장 화면(클라 모드): 보스 · 기대 보상 · 권장 장비 레벨 · 파티원 · [입장하기]
+ *  - 파티 2~4명, 파티장이 입장. 15분 제한. 하루 5번 클리어 (실패는 안 셈)
+ *  - 화면 위: 여러 줄 보스 체력바 + 남은 시간 · 오른쪽: 파티원 목록
+ *  - 죽으면 살아 있는 파티원 관전, 모두 죽으면 실패
+ *  - 보상: 골드 + 장비(관리자가 확률로 등록)
+ *
+ *  클라 ← raid_open|ID|단계|보스|권장레벨|파티장?|오늘횟수|최대|파티원(이름~uuid~상태;..)|보상(아이템ID,..)|안내
+ *         raid_msg|글 · raid_close · raid_hud|단계|보스|체력|최대|줄|남은초|파티원(이름~체력%~직업~상태;..) · raid_end
+ *  클라 → raid_enter|ID · raid_close · raid_leave
+ */
+public final class RaidService implements Listener, TabExecutor {
+
+    static final class Reward {
+        final ItemStack item;
+        final double chance;
+
+        Reward(ItemStack item, double chance) {
+            this.item = item;
+            this.chance = chance;
+        }
+    }
+
+    static final class Def {
+        final String id;
+        int order;
+        String stage, mob, boss;
+        double hp = 100000;
+        int lines = 10, level = 0, time = 900;
+        double gold = 10000;
+        Location arena, bossAt;
+        String portalWorld;
+        int[] p1, p2;
+        final List<Reward> rewards = new ArrayList<>();
+
+        Def(String id) {
+            this.id = id;
+        }
+
+        boolean inPortal(Location l) {
+            if (portalWorld == null || p1 == null || p2 == null || !l.getWorld().getName().equals(portalWorld)) return false;
+            int x = l.getBlockX(), y = l.getBlockY(), z = l.getBlockZ();
+            return x >= Math.min(p1[0], p2[0]) && x <= Math.max(p1[0], p2[0])
+                    && y >= Math.min(p1[1], p2[1]) - 1 && y <= Math.max(p1[1], p2[1]) + 1
+                    && z >= Math.min(p1[2], p2[2]) && z <= Math.max(p1[2], p2[2]);
+        }
+    }
+
+    static final class Member {
+        final UUID id;
+        final String name;
+        Location back;
+        GameMode mode;
+        boolean dead, left;
+
+        Member(Player p) {
+            this.id = p.getUniqueId();
+            this.name = p.getName();
+            this.back = p.getLocation();
+            this.mode = p.getGameMode() == GameMode.SPECTATOR ? GameMode.SURVIVAL : p.getGameMode();
+        }
+    }
+
+    final class Run {
+        final Def def;
+        final LinkedHashMap<UUID, Member> members = new LinkedHashMap<>();
+        LivingEntity boss;
+        long startAt, endAt;
+        int phase; // 0 준비 · 1 전투 · 2 끝
+        boolean moving;
+
+        Run(Def def) {
+            this.def = def;
+        }
+
+        List<Player> online() {
+            List<Player> l = new ArrayList<>();
+            for (Member m : members.values()) {
+                if (m.left) continue;
+                Player p = Bukkit.getPlayer(m.id);
+                if (p != null) l.add(p);
+            }
+            return l;
+        }
+
+        Player aliveOther(UUID not) {
+            for (Member m : members.values()) {
+                if (m.dead || m.left || m.id.equals(not)) continue;
+                Player p = Bukkit.getPlayer(m.id);
+                if (p != null && !p.isDead()) return p;
+            }
+            return null;
+        }
+
+        boolean anyAlive() {
+            for (Member m : members.values()) if (!m.dead && !m.left && Bukkit.getPlayer(m.id) != null) return true;
+            return false;
+        }
+    }
+
+    private final CHPlay plugin;
+    private final File defFile, dataFile;
+    private final LinkedHashMap<String, Def> defs = new LinkedHashMap<>();
+    private final Map<String, Run> runs = new HashMap<>();
+    private final Map<UUID, Run> byPlayer = new HashMap<>();
+    /** 입장 화면을 보고 있는 사람 → 레이드 ID */
+    private final Map<UUID, String> viewing = new HashMap<>();
+    private final Map<UUID, Long> closedAt = new HashMap<>();
+    private final Set<UUID> insidePortal = new HashSet<>();
+    private YamlConfiguration data;
+    private final BukkitTask task;
+
+    public RaidService(CHPlay plugin) {
+        this.plugin = plugin;
+        this.defFile = new File(plugin.getDataFolder(), "raids.yml");
+        this.dataFile = new File(plugin.getDataFolder(), "raid_players.yml");
+        load();
+        data = YamlConfiguration.loadConfiguration(dataFile);
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 5L);
+    }
+
+    public void shutdown() {
+        task.cancel();
+        for (Run r : new ArrayList<>(runs.values())) finish(r, false, "서버가 꺼져요", true);
+        saveData();
+    }
+
+    // ------------------------------------------------------------------ 설정 값
+
+    private int dailyMax() {
+        return plugin.getConfig().getInt("raid.daily-clears", 5);
+    }
+
+    private int minParty() {
+        return plugin.getConfig().getInt("raid.min-party", 2);
+    }
+
+    private String today() {
+        String tz = plugin.getConfig().getString("raid.timezone", "Asia/Seoul");
+        try {
+            return LocalDate.now(ZoneId.of(tz)).toString();
+        } catch (Exception e) {
+            return LocalDate.now().toString();
+        }
+    }
+
+    // ------------------------------------------------------------------ 저장
+
+    private void load() {
+        defs.clear();
+        if (!defFile.exists()) {
+            defaults();
+            save();
+            return;
+        }
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(defFile);
+        ConfigurationSection root = y.getConfigurationSection("raids");
+        if (root == null) return;
+        for (String id : root.getKeys(false)) {
+            ConfigurationSection c = root.getConfigurationSection(id);
+            Def d = new Def(id);
+            d.order = c.getInt("order", defs.size() + 1);
+            d.stage = c.getString("stage", id);
+            d.mob = c.getString("mythic-mob", "");
+            d.boss = c.getString("boss-name", d.mob);
+            d.hp = c.getDouble("health", 100000);
+            d.lines = Math.max(1, c.getInt("hp-lines", 10));
+            d.level = c.getInt("recommended-level", 0);
+            d.time = Math.max(60, c.getInt("time-limit", 900));
+            d.gold = c.getDouble("gold", 10000);
+            d.arena = c.getLocation("arena");
+            d.bossAt = c.getLocation("boss-spawn");
+            d.portalWorld = c.getString("portal.world");
+            List<Integer> a = c.getIntegerList("portal.pos1"), b = c.getIntegerList("portal.pos2");
+            if (a.size() == 3) d.p1 = new int[]{a.get(0), a.get(1), a.get(2)};
+            if (b.size() == 3) d.p2 = new int[]{b.get(0), b.get(1), b.get(2)};
+            ConfigurationSection rw = c.getConfigurationSection("rewards");
+            if (rw != null) for (String k : rw.getKeys(false)) {
+                ItemStack it = rw.getItemStack(k + ".item");
+                if (it != null) d.rewards.add(new Reward(it, rw.getDouble(k + ".chance", 100)));
+            }
+            defs.put(id, d);
+        }
+        sort();
+    }
+
+    private void sort() {
+        List<Def> l = new ArrayList<>(defs.values());
+        l.sort(Comparator.comparingInt(d -> d.order));
+        defs.clear();
+        for (Def d : l) defs.put(d.id, d);
+    }
+
+    void save() {
+        YamlConfiguration y = new YamlConfiguration();
+        y.options().setHeader(List.of(
+                "레이드 (/레이드관리 로 고치는 걸 추천해요)",
+                "health 는 보스 실제 체력이에요. spigot.yml 의 attribute.maxHealth.max 를 이보다 크게 해 주세요.",
+                "hp-lines: 체력바 줄 수 · time-limit: 초 · gold: 클리어 골드(1인)"));
+        for (Def d : defs.values()) {
+            String b = "raids." + d.id + ".";
+            y.set(b + "order", d.order);
+            y.set(b + "stage", d.stage);
+            y.set(b + "mythic-mob", d.mob);
+            y.set(b + "boss-name", d.boss);
+            y.set(b + "health", d.hp);
+            y.set(b + "hp-lines", d.lines);
+            y.set(b + "recommended-level", d.level);
+            y.set(b + "time-limit", d.time);
+            y.set(b + "gold", d.gold);
+            y.set(b + "arena", d.arena);
+            y.set(b + "boss-spawn", d.bossAt);
+            if (d.portalWorld != null) y.set(b + "portal.world", d.portalWorld);
+            if (d.p1 != null) y.set(b + "portal.pos1", List.of(d.p1[0], d.p1[1], d.p1[2]));
+            if (d.p2 != null) y.set(b + "portal.pos2", List.of(d.p2[0], d.p2[1], d.p2[2]));
+            for (int i = 0; i < d.rewards.size(); i++) {
+                y.set(b + "rewards." + i + ".item", d.rewards.get(i).item);
+                y.set(b + "rewards." + i + ".chance", d.rewards.get(i).chance);
+            }
+        }
+        try {
+            y.save(defFile);
+        } catch (IOException e) {
+            plugin.getLogger().warning("raids.yml 저장 실패: " + e.getMessage());
+        }
+    }
+
+    private void saveData() {
+        try {
+            data.save(dataFile);
+        } catch (IOException e) {
+            plugin.getLogger().warning("raid_players.yml 저장 실패: " + e.getMessage());
+        }
+    }
+
+    private void defaults() {
+        Object[][] l = {
+                {"warden", "깊은 어둠", "mega_warden", "심층의 거신 메가 워든", 200000},
+                {"wither", "멸망의 탑", "toro_wither", "멸망의 위더", 300000},
+                {"ender_dragon", "종말의 둥지", "toro_enderdragon", "종말의 날개 엔더 드래곤", 450000},
+                {"skeleton", "망자의 묘역", "skeleton_boss", "망자의 장군", 600000},
+                {"arachne", "독거미 둥지", "Spider_Queen", "독거미 여왕 아라크네", 750000},
+                {"ember_claw", "불타는 협곡", "mf_ember_claw", "용암 발톱 엠버클로", 900000},
+                {"rock_dragon", "무너진 대지", "rock_dragon", "대지를 삼킨 암석룡", 1100000},
+                {"anubis", "심판의 사막", "lr_anubis", "사막의 심판자 아누비스", 1300000},
+                {"kragan", "피의 전장", "warlord_kragan_the_bloodfury", "피의 분노 전쟁군주 크라간", 1500000},
+                {"furacas", "심연의 문", "furacas", "심연의 군주 푸라카스", 1800000},
+                {"zeus", "천공의 신전", "MSO_Zeus", "천공의 뇌신 제우스", 2200000},
+        };
+        int i = 1;
+        for (Object[] r : l) {
+            Def d = new Def((String) r[0]);
+            d.order = i;
+            d.stage = (String) r[1];
+            d.mob = (String) r[2];
+            d.boss = (String) r[3];
+            d.hp = (Integer) r[4];
+            d.lines = Math.max(1, (int) (d.hp / 10000));
+            d.level = i * 10;
+            d.gold = 5000 + (i - 1) * 2500;
+            defs.put(d.id, d);
+            i++;
+        }
+    }
+
+    // 플레이어 기록 ----------------------------------------------------
+
+    private int todayCount(UUID id) {
+        String b = id.toString() + ".";
+        if (!today().equals(data.getString(b + "day"))) return 0;
+        return data.getInt(b + "count", 0);
+    }
+
+    private void addClear(UUID id, String raid) {
+        String b = id.toString() + ".";
+        int c = todayCount(id) + 1;
+        data.set(b + "day", today());
+        data.set(b + "count", c);
+        List<String> cl = new ArrayList<>(data.getStringList(b + "cleared"));
+        if (!cl.contains(raid)) cl.add(raid);
+        data.set(b + "cleared", cl);
+    }
+
+    private boolean cleared(UUID id, String raid) {
+        return data.getStringList(id.toString() + ".cleared").contains(raid);
+    }
+
+    /** 이 레이드 바로 앞 단계 (없으면 null) */
+    private Def previous(Def d) {
+        Def prev = null;
+        for (Def x : defs.values()) {
+            if (x == d) return prev;
+            prev = x;
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ 상태
+
+    public boolean inRaid(UUID id) {
+        Run r = byPlayer.get(id);
+        if (r == null) return false;
+        Member m = r.members.get(id);
+        return m != null && !m.left;
+    }
+
+    /** 파티가 바뀌면 입장 화면을 다시 보내요 */
+    public void partyChanged(PartyService.Party party) {
+        for (UUID u : new ArrayList<>(viewing.keySet())) {
+            Player p = Bukkit.getPlayer(u);
+            Def d = defs.get(viewing.get(u));
+            if (p != null && d != null) open(p, d);
+        }
+    }
+
+    public void leftParty(UUID id) {
+        // 레이드 중에 파티에서 나가는 경우는 없어요 (레이드 중엔 파티를 못 바꿔요)
+    }
+
+    // ------------------------------------------------------------------ 입장 화면
+
+    @EventHandler
+    public void onMove(PlayerMoveEvent e) {
+        if (e.getTo() == null || defs.isEmpty()) return;
+        if (e.getFrom().getBlockX() == e.getTo().getBlockX() && e.getFrom().getBlockY() == e.getTo().getBlockY()
+                && e.getFrom().getBlockZ() == e.getTo().getBlockZ()) return;
+        Player p = e.getPlayer();
+        Def in = null;
+        for (Def d : defs.values()) if (d.inPortal(e.getTo())) in = d;
+        if (in == null) {
+            insidePortal.remove(p.getUniqueId());
+            return;
+        }
+        if (!insidePortal.add(p.getUniqueId()) || inRaid(p.getUniqueId())) return;
+        Long c = closedAt.get(p.getUniqueId());
+        if (c != null && System.currentTimeMillis() - c < 2000) return;
+        if (!Net.modded(p)) {
+            plugin.msg(p, "&c레이드는 치킨월드 런처(클라 모드)로 접속해야 들어갈 수 있어요.");
+            return;
+        }
+        open(p, in);
+    }
+
+    private String status(UUID id, Def d) {
+        int n = todayCount(id);
+        if (n >= dailyMax()) return "&c오늘 횟수 끝 (" + n + "/" + dailyMax() + ")";
+        Def prev = previous(d);
+        if (prev != null && plugin.getConfig().getBoolean("raid.require-previous", true) && !cleared(id, prev.id))
+            return "&c'" + prev.stage + "' 클리어 필요";
+        if (byPlayer.containsKey(id) && inRaid(id)) return "&e레이드 중";
+        return "&7오늘 " + n + "/" + dailyMax();
+    }
+
+    void open(Player p, Def d) {
+        PartyService.Party party = plugin.party().of(p.getUniqueId());
+        List<UUID> mem = party == null ? List.of(p.getUniqueId()) : party.members();
+        boolean leader = party == null || party.leader().equals(p.getUniqueId());
+        StringJoiner ms = new StringJoiner(";");
+        for (UUID u : mem) {
+            String n = Bukkit.getOfflinePlayer(u).getName();
+            ms.add(clean(n == null ? "?" : n) + "~" + u + "~" + clean(status(u, d)));
+        }
+        StringJoiner rw = new StringJoiner(",");
+        rw.add("minecraft:gold_ingot");
+        for (Reward r : d.rewards) {
+            if (rw.length() > 400) break;
+            rw.add(r.item.getType().getKey().toString());
+        }
+        String note;
+        Run busy = runs.get(d.id);
+        if (busy != null) note = "다른 파티가 도전 중이에요 (" + (Math.max(0, busy.endAt - System.currentTimeMillis()) / 60000 + 1) + "분 이내)";
+        else if (d.arena == null || d.bossAt == null) note = "아직 준비 중인 레이드예요";
+        else if (mem.size() < minParty()) note = "파티원이 " + minParty() + "명 이상이어야 해요 · /파티 초대 <이름>";
+        else if (!leader) note = "파티장만 입장할 수 있어요";
+        else note = "";
+        Net.send(p, "raid_open|" + d.id + "|" + clean(d.stage) + "|" + clean(d.boss) + "|" + d.level + "|" + (leader ? 1 : 0)
+                + "|" + todayCount(p.getUniqueId()) + "|" + dailyMax() + "|" + ms + "|" + rw + "|" + clean(note) + "|" + d.time);
+        viewing.put(p.getUniqueId(), d.id);
+    }
+
+    private static String clean(String s) {
+        return s == null ? "" : s.replace("|", "/").replace(";", ",").replace("~", "-");
+    }
+
+    public void onMessage(Player p, String text) {
+        String[] a = text.split("\\|", -1);
+        switch (a[0]) {
+            case "raid_close" -> {
+                viewing.remove(p.getUniqueId());
+                closedAt.put(p.getUniqueId(), System.currentTimeMillis());
+            }
+            case "raid_leave" -> leave(p);
+            case "raid_enter" -> {
+                Def d = a.length > 1 ? defs.get(a[1]) : null;
+                if (d != null) tryEnter(p, d);
+            }
+            default -> {
+            }
+        }
+    }
+
+    private void deny(Player p, String msg) {
+        Net.send(p, "raid_msg|" + clean(msg));
+    }
+
+    private void tryEnter(Player p, Def d) {
+        if (inRaid(p.getUniqueId())) return;
+        if (runs.containsKey(d.id)) {
+            deny(p, "다른 파티가 도전 중이에요. 잠시 뒤에 다시 와 주세요.");
+            return;
+        }
+        if (d.arena == null || d.bossAt == null || d.arena.getWorld() == null) {
+            deny(p, "아직 준비 중인 레이드예요.");
+            return;
+        }
+        PartyService.Party party = plugin.party().of(p.getUniqueId());
+        if (party == null || party.members().size() < minParty()) {
+            deny(p, "파티원이 " + minParty() + "명 이상이어야 해요.");
+            return;
+        }
+        if (!party.leader().equals(p.getUniqueId())) {
+            deny(p, "파티장만 입장할 수 있어요.");
+            return;
+        }
+        List<Player> ps = new ArrayList<>();
+        for (UUID u : party.members()) {
+            Player m = Bukkit.getPlayer(u);
+            String n = Bukkit.getOfflinePlayer(u).getName();
+            if (m == null) {
+                deny(p, n + "님이 접속해 있지 않아요.");
+                return;
+            }
+            if (m.getWorld() != p.getWorld() || m.getLocation().distanceSquared(p.getLocation()) > 20 * 20) {
+                deny(p, m.getName() + "님이 포탈 근처에 없어요.");
+                return;
+            }
+            if (inRaid(u)) {
+                deny(p, m.getName() + "님은 이미 레이드 중이에요.");
+                return;
+            }
+            if (todayCount(u) >= dailyMax()) {
+                deny(p, m.getName() + "님은 오늘 클리어 횟수를 다 썼어요.");
+                return;
+            }
+            Def prev = previous(d);
+            if (prev != null && plugin.getConfig().getBoolean("raid.require-previous", true) && !cleared(u, prev.id)) {
+                deny(p, m.getName() + "님은 '" + prev.stage + "'를 먼저 클리어해야 해요.");
+                return;
+            }
+            if (m.isDead()) {
+                deny(p, m.getName() + "님이 쓰러져 있어요.");
+                return;
+            }
+            ps.add(m);
+        }
+        start(d, ps);
+    }
+
+    // ------------------------------------------------------------------ 진행
+
+    private void start(Def d, List<Player> ps) {
+        Run r = new Run(d);
+        runs.put(d.id, r);
+        r.moving = true;
+        int i = 0;
+        for (Player m : ps) {
+            r.members.put(m.getUniqueId(), new Member(m));
+            byPlayer.put(m.getUniqueId(), r);
+            viewing.remove(m.getUniqueId());
+            Net.send(m, "raid_close");
+            Location at = d.arena.clone().add((i % 2) * 1.5 - 0.75, 0, (i / 2) * 1.5 - 0.75);
+            m.teleport(at);
+            m.setHealth(Math.max(1, m.getAttribute(Attribute.MAX_HEALTH) == null ? 20 : m.getAttribute(Attribute.MAX_HEALTH).getValue()));
+            i++;
+        }
+        r.moving = false;
+        r.startAt = System.currentTimeMillis();
+        r.endAt = r.startAt + 5000 + d.time * 1000L;
+        int[] n = {5};
+        Bukkit.getScheduler().runTaskTimer(plugin, t -> {
+            if (r.phase != 0) {
+                t.cancel();
+                return;
+            }
+            for (Player m : r.online()) {
+                if (n[0] > 0) {
+                    m.showTitle(net.kyori.adventure.title.Title.title(Text.c("&6" + d.stage), Text.c("&f" + n[0] + "초 뒤 시작"),
+                            net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1100), java.time.Duration.ZERO)));
+                    m.playSound(m.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.2f, 1.2f);
+                } else {
+                    m.showTitle(net.kyori.adventure.title.Title.title(Text.c("&c&l전투 시작!"), Text.c("&7" + d.boss)));
+                    m.playSound(m.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.2f, 0.8f);
+                }
+            }
+            if (n[0]-- > 0) return;
+            t.cancel();
+            spawnBoss(r);
+        }, 0L, 20L);
+    }
+
+    private void spawnBoss(Run r) {
+        Def d = r.def;
+        Entity e = null;
+        try {
+            e = io.lumine.mythic.bukkit.MythicBukkit.inst().getAPIHelper().spawnMythicMob(d.mob, d.bossAt);
+        } catch (Throwable ex) {
+            plugin.getLogger().warning("[레이드] 보스 소환 실패 (" + d.mob + "): " + ex);
+        }
+        if (!(e instanceof LivingEntity le)) {
+            finish(r, false, "보스를 소환하지 못했어요 (관리자에게 알려 주세요)", false);
+            return;
+        }
+        AttributeInstance a = le.getAttribute(Attribute.MAX_HEALTH);
+        if (a != null) {
+            a.setBaseValue(d.hp);
+            le.setHealth(Math.min(d.hp, a.getValue()));
+        }
+        le.setRemoveWhenFarAway(false);
+        r.boss = le;
+        r.phase = 1;
+        r.endAt = System.currentTimeMillis() + d.time * 1000L;
+    }
+
+    private void tick() {
+        long now = System.currentTimeMillis();
+        for (Run r : new ArrayList<>(runs.values())) {
+            if (r.phase == 2) continue;
+            if (r.phase == 1) {
+                if (r.boss == null || !r.boss.isValid()) {
+                    if (r.boss != null && r.boss.isDead()) win(r);
+                    else finish(r, false, "보스가 사라졌어요", false);
+                    continue;
+                }
+                if (now >= r.endAt) {
+                    finish(r, false, "시간 초과", false);
+                    continue;
+                }
+            }
+            if (!r.anyAlive()) {
+                finish(r, false, "파티가 전멸했어요", false);
+                continue;
+            }
+            // 관전: 살아 있는 사람에게 붙기
+            for (Member m : r.members.values()) {
+                if (!m.dead || m.left) continue;
+                Player p = Bukkit.getPlayer(m.id);
+                if (p == null || p.isDead()) continue;
+                if (p.getGameMode() != GameMode.SPECTATOR) p.setGameMode(GameMode.SPECTATOR);
+                Entity tg = p.getSpectatorTarget();
+                if (!(tg instanceof Player tp) || !r.members.containsKey(tp.getUniqueId()) || r.members.get(tp.getUniqueId()).dead) {
+                    Player alive = r.aliveOther(m.id);
+                    if (alive != null) {
+                        if (p.getWorld() != alive.getWorld() || p.getLocation().distanceSquared(alive.getLocation()) > 64) p.teleport(alive.getLocation());
+                        p.setSpectatorTarget(alive);
+                    }
+                }
+            }
+            hud(r, now);
+        }
+    }
+
+    private String job(Player p) {
+        try {
+            com.ch.rpgcore.CHRPGCore c = com.ch.rpgcore.CHRPGCore.get();
+            if (c == null) return "";
+            ItemStack w = c.equipment().get(p.getUniqueId(), com.ch.rpgcore.equip.EquipSlot.WEAPON);
+            if (w == null) return "";
+            var t = com.ch.rpgcore.item.RpgItems.getWeaponType(w);
+            return t == null ? "" : t.name();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private void hud(Run r, long now) {
+        double hp = 0, max = r.def.hp;
+        if (r.boss != null && r.boss.isValid()) {
+            hp = r.boss.getHealth();
+            AttributeInstance a = r.boss.getAttribute(Attribute.MAX_HEALTH);
+            if (a != null) max = a.getValue();
+        } else if (r.phase == 0) hp = max;
+        long left = Math.max(0, (r.endAt - now) / 1000);
+        StringJoiner ms = new StringJoiner(";");
+        for (Member m : r.members.values()) {
+            Player p = Bukkit.getPlayer(m.id);
+            int pct = 0;
+            String jb = "";
+            if (p != null && !m.dead && !m.left) {
+                AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);
+                pct = (int) Math.round(p.getHealth() * 100 / (a == null ? 20 : a.getValue()));
+            }
+            if (p != null) jb = job(p);
+            ms.add(clean(m.name) + "~" + pct + "~" + jb + "~" + (m.left ? 2 : m.dead ? 1 : 0));
+        }
+        String msg = "raid_hud|" + clean(r.def.stage) + "|" + clean(r.def.boss) + "|" + (long) Math.ceil(hp) + "|" + (long) max
+                + "|" + r.def.lines + "|" + left + "|" + ms;
+        for (Player p : r.online()) Net.send(p, msg);
+    }
+
+    // ------------------------------------------------------------------ 죽음 · 관전
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDeath(PlayerDeathEvent e) {
+        Player p = e.getPlayer();
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r == null || r.phase == 2) return;
+        Member m = r.members.get(p.getUniqueId());
+        if (m == null || m.left) return;
+        e.setKeepInventory(true);
+        e.getDrops().clear();
+        e.setKeepLevel(true);
+        e.setDroppedExp(0);
+        e.deathMessage(null);
+        m.dead = true;
+        for (Player o : r.online()) plugin.msg(o, "&c☠ &f" + m.name + "&7님이 쓰러졌어요.");
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline() && p.isDead()) p.spigot().respawn();
+        }, 2L);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onRespawn(PlayerRespawnEvent e) {
+        Player p = e.getPlayer();
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r == null || r.phase == 2) return;
+        Member m = r.members.get(p.getUniqueId());
+        if (m == null || !m.dead || m.left) return;
+        Player alive = r.aliveOther(p.getUniqueId());
+        e.setRespawnLocation(alive != null ? alive.getLocation() : r.def.arena);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline() || r.phase == 2) return;
+            p.setGameMode(GameMode.SPECTATOR);
+            Player a = r.aliveOther(p.getUniqueId());
+            if (a != null) p.setSpectatorTarget(a);
+            p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&7관전 중"), Text.c("&8파티원이 이기면 보상을 같이 받아요")));
+        }, 2L);
+    }
+
+    /** 관전자가 관전 메뉴로 다른 곳에 가는 것 막기 */
+    @EventHandler(ignoreCancelled = true)
+    public void onSpectateTp(PlayerTeleportEvent e) {
+        if (e.getCause() != PlayerTeleportEvent.TeleportCause.SPECTATE) return;
+        Run r = byPlayer.get(e.getPlayer().getUniqueId());
+        if (r != null && r.phase != 2) e.setCancelled(true);
+    }
+
+    /** 레이드 중에 /스폰 같은 걸로 월드를 떠나면 포기 */
+    @EventHandler
+    public void onWorld(PlayerChangedWorldEvent e) {
+        Player p = e.getPlayer();
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r == null || r.moving || r.phase == 2) return;
+        Member m = r.members.get(p.getUniqueId());
+        if (m == null || m.left) return;
+        if (r.def.arena != null && p.getWorld() == r.def.arena.getWorld()) return;
+        m.left = true;
+        byPlayer.remove(p.getUniqueId());
+        if (p.getGameMode() == GameMode.SPECTATOR) p.setGameMode(m.mode);
+        Net.send(p, "raid_end");
+        for (Player o : r.online()) plugin.msg(o, "&7" + m.name + "님이 레이드를 떠났어요.");
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        Player p = e.getPlayer();
+        viewing.remove(p.getUniqueId());
+        insidePortal.remove(p.getUniqueId());
+        Run r = byPlayer.remove(p.getUniqueId());
+        if (r == null) return;
+        Member m = r.members.get(p.getUniqueId());
+        if (m == null || m.left) return;
+        m.left = true;
+        pending(p.getUniqueId(), m);
+        for (Player o : r.online()) plugin.msg(o, "&7" + m.name + "님이 접속을 끊어서 레이드에서 빠졌어요.");
+        plugin.party().leave(p.getUniqueId());
+    }
+
+    private void pending(UUID id, Member m) {
+        String b = id + ".pending.";
+        data.set(b + "back", m.back);
+        data.set(b + "mode", m.mode.name());
+        saveData();
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        String b = p.getUniqueId() + ".pending.";
+        Location back = data.getLocation(b + "back");
+        if (back == null) return;
+        String mode = data.getString(b + "mode", "SURVIVAL");
+        data.set(p.getUniqueId() + ".pending", null);
+        saveData();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline()) return;
+            try {
+                p.setGameMode(GameMode.valueOf(mode));
+            } catch (IllegalArgumentException ignored) {
+                p.setGameMode(GameMode.SURVIVAL);
+            }
+            if (back.getWorld() != null) p.teleport(back);
+            plugin.msg(p, "&7레이드 도중에 나가서 입장했던 곳으로 돌아왔어요.");
+        }, 10L);
+    }
+
+    @EventHandler
+    public void onBossDeath(EntityDeathEvent e) {
+        for (Run r : new ArrayList<>(runs.values()))
+            if (r.phase == 1 && r.boss != null && r.boss.getUniqueId().equals(e.getEntity().getUniqueId())) win(r);
+    }
+
+    private void leave(Player p) {
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r == null || r.phase == 2) return;
+        Member m = r.members.get(p.getUniqueId());
+        if (m == null || m.left) return;
+        m.left = true;
+        byPlayer.remove(p.getUniqueId());
+        restore(p, m);
+        plugin.msg(p, "&7레이드를 떠났어요.");
+        for (Player o : r.online()) plugin.msg(o, "&7" + m.name + "님이 레이드를 떠났어요.");
+    }
+
+    private void restore(Player p, Member m) {
+        r_moving(p, true);
+        p.setGameMode(m.mode);
+        p.setSpectatorTarget(null);
+        if (m.back != null && m.back.getWorld() != null) p.teleport(m.back);
+        AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);
+        if (a != null && !p.isDead()) p.setHealth(a.getValue());
+        r_moving(p, false);
+        Net.send(p, "raid_end");
+    }
+
+    private void r_moving(Player p, boolean v) {
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r != null) r.moving = v;
+    }
+
+    // ------------------------------------------------------------------ 끝
+
+    private void win(Run r) {
+        if (r.phase == 2) return;
+        r.phase = 2;
+        long took = (System.currentTimeMillis() - (r.endAt - r.def.time * 1000L)) / 1000;
+        String time = String.format("%d:%02d", took / 60, took % 60);
+        for (Member m : r.members.values()) {
+            if (m.left) continue;
+            Player p = Bukkit.getPlayer(m.id);
+            addClear(m.id, r.def.id);
+            if (p == null) continue;
+            p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&6&l클리어!"), Text.c("&f" + r.def.stage + " &7· " + time)));
+            p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.2f, 1f);
+            if (r.def.gold > 0 && plugin.economy() != null && plugin.economy().ok()) {
+                plugin.economy().deposit(p, r.def.gold);
+                plugin.msg(p, "&6[레이드] &e+" + (long) r.def.gold + "골드");
+            }
+            for (Reward rw : r.def.rewards) {
+                if (Math.random() * 100 >= rw.chance) continue;
+                ItemStack it = rw.item.clone();
+                p.getInventory().addItem(it).values().forEach(l -> p.getWorld().dropItemNaturally(p.getLocation(), l));
+                p.sendMessage(Text.c("&6[레이드] &f보상: ").append(it.effectiveName()).append(Text.c(" &7x" + it.getAmount())));
+            }
+            plugin.msg(p, "&7오늘 클리어 " + todayCount(m.id) + "/" + dailyMax() + " · 10초 뒤에 돌아가요.");
+            if (plugin.achievements() != null) plugin.achievements().add(p, "raid", 1);
+        }
+        saveData();
+        Bukkit.broadcast(Text.c("&6[레이드] &f" + String.join(", ", r.members.values().stream().filter(m -> !m.left).map(m -> m.name).toList())
+                + "&e 파티가 &6" + r.def.stage + "&e 를 클리어했어요! &7(" + time + ")"));
+        hud(r, System.currentTimeMillis());
+        Bukkit.getScheduler().runTaskLater(plugin, () -> close(r), 200L);
+    }
+
+    private void finish(Run r, boolean success, String reason, boolean now) {
+        if (r.phase == 2) return;
+        r.phase = 2;
+        for (Player p : r.online()) {
+            p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&c&l실패"), Text.c("&7" + reason)));
+            p.playSound(p.getLocation(), Sound.ENTITY_WITHER_DEATH, 0.2f, 0.6f);
+        }
+        if (now) close(r);
+        else Bukkit.getScheduler().runTaskLater(plugin, () -> close(r), 100L);
+    }
+
+    private void close(Run r) {
+        runs.remove(r.def.id);
+        for (Member m : r.members.values()) {
+            if (byPlayer.get(m.id) == r) byPlayer.remove(m.id);
+            if (m.left) continue;
+            Player p = Bukkit.getPlayer(m.id);
+            if (p != null) {
+                p.clearTitle();
+                restore(p, m);
+            }
+        }
+        cleanup(r);
+    }
+
+    private void cleanup(Run r) {
+        if (r.boss != null && r.boss.isValid()) r.boss.remove();
+        Location c = r.def.bossAt;
+        if (c == null || c.getWorld() == null) return;
+        try {
+            var mm = io.lumine.mythic.bukkit.MythicBukkit.inst().getMobManager();
+            for (Entity e : c.getWorld().getNearbyEntities(c, 100, 60, 100))
+                if (!(e instanceof Player) && mm.isMythicMob(e)) e.remove();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ------------------------------------------------------------------ 명령어
+
+    @Override
+    public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
+        if (cmd.getName().equals("레이드")) {
+            if (!(s instanceof Player p)) return true;
+            if (a.length > 0 && a[0].equals("떠나기")) {
+                if (inRaid(p.getUniqueId())) leave(p);
+                else plugin.msg(p, "&7레이드 중이 아니에요.");
+                return true;
+            }
+            plugin.msg(p, "&6[레이드] &7오늘 클리어 &f" + todayCount(p.getUniqueId()) + "/" + dailyMax());
+            for (Def d : defs.values())
+                plugin.msg(p, " &7" + d.order + ". " + (cleared(p.getUniqueId(), d.id) ? "&a✔ " : "&8· ") + "&f" + d.stage + " &7- " + d.boss);
+            plugin.msg(p, "&8레이드 중 나가기: /레이드 떠나기");
+            return true;
+        }
+        if (!s.hasPermission("chplay.admin")) {
+            plugin.msg(s, "&c권한이 없어요.");
+            return true;
+        }
+        if (a.length == 0) {
+            plugin.msg(s, "&6/레이드관리 &7명령어");
+            plugin.msg(s, "&e목록 · 생성 <ID> <MM몹> <단계이름> · 삭제 <ID>");
+            plugin.msg(s, "&e경기장 <ID> &7(내 위치 = 파티 시작 자리) · &e보스위치 <ID>");
+            plugin.msg(s, "&e포탈 <ID> 1 &7/ &e포탈 <ID> 2 &7(입장 포탈 두 모서리, 발밑 블록)");
+            plugin.msg(s, "&e체력 · 줄 · 레벨 · 골드 · 시간 · 순서 <ID> <숫자>");
+            plugin.msg(s, "&e이름 <ID> <보스이름> · 단계 <ID> <단계이름> · 몹 <ID> <MM몹>");
+            plugin.msg(s, "&e보상추가 <ID> <확률%> &7(손에 든 장비) · &e보상목록 <ID> · 보상삭제 <ID> <번호>");
+            plugin.msg(s, "&e종료 <ID> &7(강제 실패) · &e횟수초기화 <플레이어>");
+            return true;
+        }
+        Player p = s instanceof Player pp ? pp : null;
+        String sub = a[0];
+        if (sub.equals("목록")) {
+            for (Def d : defs.values()) {
+                String st = (d.arena == null ? "&c경기장X " : "") + (d.bossAt == null ? "&c보스위치X " : "") + (d.p1 == null || d.p2 == null ? "&c포탈X " : "");
+                plugin.msg(s, "&e" + d.order + ". " + d.id + " &f" + d.stage + " &7(" + d.mob + ", 체력 " + (long) d.hp + ", " + d.lines + "줄) "
+                        + (st.isEmpty() ? "&a준비 완료" : st) + (runs.containsKey(d.id) ? " &6[진행 중]" : ""));
+            }
+            return true;
+        }
+        if (sub.equals("횟수초기화") && a.length >= 2) {
+            OfflinePlayer op = Bukkit.getOfflinePlayer(a[1]);
+            data.set(op.getUniqueId() + ".count", 0);
+            saveData();
+            plugin.msg(s, "&a" + a[1] + "의 오늘 횟수를 초기화했어요.");
+            return true;
+        }
+        if (a.length < 2) {
+            plugin.msg(s, "&cID를 적어 주세요.");
+            return true;
+        }
+        String id = a[1];
+        String rest = a.length >= 3 ? String.join(" ", Arrays.copyOfRange(a, 2, a.length)) : "";
+        Def d = defs.get(id);
+        if (sub.equals("생성")) {
+            if (d != null || a.length < 4) {
+                plugin.msg(s, d != null ? "&c이미 있는 ID예요." : "&7/레이드관리 생성 <ID> <MM몹> <단계이름>");
+                return true;
+            }
+            d = new Def(id);
+            d.mob = a[2];
+            d.stage = String.join(" ", Arrays.copyOfRange(a, 3, a.length));
+            d.boss = d.mob;
+            d.order = defs.size() + 1;
+            defs.put(id, d);
+            save();
+            plugin.msg(s, "&a레이드 &f" + d.stage + " &a를 만들었어요. 경기장 · 보스위치 · 포탈을 정해 주세요.");
+            return true;
+        }
+        if (d == null) {
+            plugin.msg(s, "&c그런 레이드가 없어요: " + id);
+            return true;
+        }
+        try {
+            switch (sub) {
+                case "삭제" -> {
+                    defs.remove(id);
+                    plugin.msg(s, "&7레이드를 지웠어요.");
+                }
+                case "경기장" -> d.arena = p.getLocation();
+                case "보스위치" -> d.bossAt = p.getLocation();
+                case "포탈" -> {
+                    Location l = p.getLocation();
+                    int[] pos = {l.getBlockX(), l.getBlockY(), l.getBlockZ()};
+                    d.portalWorld = l.getWorld().getName();
+                    if (rest.trim().equals("2")) d.p2 = pos;
+                    else d.p1 = pos;
+                }
+                case "체력" -> d.hp = Math.max(1, Double.parseDouble(rest.trim()));
+                case "줄" -> d.lines = Math.max(1, Integer.parseInt(rest.trim()));
+                case "레벨" -> d.level = Integer.parseInt(rest.trim());
+                case "골드" -> d.gold = Double.parseDouble(rest.trim());
+                case "시간" -> d.time = Math.max(60, Integer.parseInt(rest.trim()));
+                case "순서" -> {
+                    d.order = Integer.parseInt(rest.trim());
+                    sort();
+                }
+                case "이름" -> d.boss = rest;
+                case "단계" -> d.stage = rest;
+                case "몹" -> d.mob = rest.trim();
+                case "보상추가" -> {
+                    ItemStack hand = p.getInventory().getItemInMainHand();
+                    if (hand.getType().isAir()) {
+                        plugin.msg(s, "&c보상으로 줄 아이템을 손에 들어 주세요.");
+                        return true;
+                    }
+                    double ch = rest.isBlank() ? 100 : Double.parseDouble(rest.trim().replace("%", ""));
+                    d.rewards.add(new Reward(hand.clone(), Math.max(0.01, Math.min(100, ch))));
+                }
+                case "보상목록" -> {
+                    if (d.rewards.isEmpty()) plugin.msg(s, "&7보상 아이템이 없어요. (골드만)");
+                    for (int i = 0; i < d.rewards.size(); i++)
+                        s.sendMessage(Text.c("&e" + (i + 1) + ". &f").append(d.rewards.get(i).item.effectiveName())
+                                .append(Text.c(" &7x" + d.rewards.get(i).item.getAmount() + " · " + d.rewards.get(i).chance + "%")));
+                    return true;
+                }
+                case "보상삭제" -> {
+                    int n = Integer.parseInt(rest.trim()) - 1;
+                    if (n < 0 || n >= d.rewards.size()) {
+                        plugin.msg(s, "&c번호가 없어요.");
+                        return true;
+                    }
+                    d.rewards.remove(n);
+                }
+                case "종료" -> {
+                    Run r = runs.get(id);
+                    if (r == null) plugin.msg(s, "&7진행 중이 아니에요.");
+                    else finish(r, false, "관리자가 종료했어요", false);
+                    return true;
+                }
+                default -> {
+                    plugin.msg(s, "&c모르는 명령이에요. /레이드관리");
+                    return true;
+                }
+            }
+        } catch (NumberFormatException ex) {
+            plugin.msg(s, "&c숫자를 적어 주세요.");
+            return true;
+        } catch (NullPointerException ex) {
+            plugin.msg(s, "&c게임 안에서 써 주세요.");
+            return true;
+        }
+        save();
+        plugin.msg(s, "&a저장했어요: &f" + d.stage + " &7(" + sub + ")");
+        return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
+        List<String> out = new ArrayList<>();
+        if (cmd.getName().equals("레이드")) {
+            if (a.length == 1) out.add("떠나기");
+            return out;
+        }
+        if (a.length == 1) out.addAll(List.of("목록", "생성", "삭제", "경기장", "보스위치", "포탈", "체력", "줄", "레벨", "골드", "시간", "순서",
+                "이름", "단계", "몹", "보상추가", "보상목록", "보상삭제", "종료", "횟수초기화"));
+        else if (a.length == 2 && a[0].equals("횟수초기화")) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+        else if (a.length == 2 && !a[0].equals("생성")) out.addAll(defs.keySet());
+        else if (a.length == 3 && a[0].equals("포탈")) out.addAll(List.of("1", "2"));
+        return out;
+    }
+}

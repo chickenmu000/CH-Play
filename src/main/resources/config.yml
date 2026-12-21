@@ -240,3 +240,14 @@ campfire:
   enabled: true
   # ItemsAdder 가구로 바꾸기: "ia:네임스페이스:아이디"  (비우면 바닐라 모닥불)
   model: ""
+
+# 레이드 (/레이드관리 · raids.yml)
+raid:
+  # 하루 클리어 가능 횟수 (실패는 안 셈)
+  daily-clears: 5
+  # 최소 파티 인원 (최대 4명)
+  min-party: 2
+  # 앞 단계를 클리어해야 다음 레이드 입장
+  require-previous: true
+  # 하루가 바뀌는 기준 시간대
+  timezone: Asia/Seoul
