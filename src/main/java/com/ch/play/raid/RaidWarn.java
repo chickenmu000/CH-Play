@@ -46,12 +46,36 @@ import java.util.Random;
  */
 public final class RaidWarn implements Listener {
 
+    private static CHPlay PLUGIN;
     private final CHPlay plugin;
+    private io.lumine.mythic.core.skills.CustomComponentRegistry registry;
 
     public RaidWarn(CHPlay plugin) {
         this.plugin = plugin;
+        PLUGIN = plugin;
+        // MythicMobs 가 다 켜진 다음 메카닉 등록 (5.12+ 방식)
+        Bukkit.getScheduler().runTask(plugin, this::register);
     }
 
+    public static CHPlay plugin() {
+        return PLUGIN;
+    }
+
+    private void register() {
+        try {
+            if (registry == null) registry = new io.lumine.mythic.core.skills.CustomComponentRegistry(plugin, new ArrayList<>());
+            registry.registerCustomComponent(io.lumine.mythic.core.skills.CustomComponentRegistry.MythicComponentType.MECHANIC, "com.ch.play.raid.mythic");
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[레이드] raidwarn 메카닉 등록 실패: " + t);
+        }
+    }
+
+    @EventHandler
+    public void onMythicReload(io.lumine.mythic.bukkit.events.MythicReloadedEvent e) {
+        Bukkit.getScheduler().runTask(plugin, this::register);
+    }
+
+    /** 예전 방식 (이벤트) 도 같이 */
     @EventHandler
     public void onLoad(MythicMechanicLoadEvent e) {
         if (e.getMechanicName().equalsIgnoreCase("raidwarn") || e.getMechanicName().equalsIgnoreCase("warn"))
@@ -60,13 +84,13 @@ public final class RaidWarn implements Listener {
 
     // ------------------------------------------------------------------ 메카닉
 
-    static final class Mech implements INoTargetSkill, ITargetedEntitySkill, ITargetedLocationSkill {
+    public static final class Mech implements INoTargetSkill, ITargetedEntitySkill, ITargetedLocationSkill {
         final CHPlay plugin;
         final String shape;
         final double r, inner, angle, w, spread, pct, flat, vr;
         final int time, count;
 
-        Mech(CHPlay plugin, MythicLineConfig c) {
+        public Mech(CHPlay plugin, MythicLineConfig c) {
             this.plugin = plugin;
             shape = c.getString(new String[]{"shape", "s"}, "circle").toLowerCase();
             r = c.getDouble(new String[]{"radius", "r", "length", "l"}, 5);
