@@ -127,6 +127,8 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(party, this);
         getCommand("파티").setExecutor(party);
         getCommand("파티").setTabCompleter(party);
+        if (getServer().getPluginManager().getPlugin("MythicMobs") != null)
+            getServer().getPluginManager().registerEvents(new com.ch.play.raid.RaidWarn(this), this);
         raids = new com.ch.play.raid.RaidService(this);
         getServer().getPluginManager().registerEvents(raids, this);
         for (String c : new String[]{"레이드", "레이드관리"}) {
