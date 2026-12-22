@@ -64,8 +64,6 @@ public final class RaidService implements Listener, TabExecutor {
         String portalWorld;
         int[] p1, p2;
         final List<Reward> rewards = new ArrayList<>();
-        /** "남은줄:기믹" 예) 14:silence */
-        final List<String> gimmicks = new ArrayList<>();
 
         Def(String id) {
             this.id = id;
@@ -102,9 +100,6 @@ public final class RaidService implements Listener, TabExecutor {
         long startAt, endAt;
         int phase; // 0 준비 · 1 전투 · 2 끝
         boolean moving;
-        final Set<Integer> fired = new HashSet<>();
-        RaidGimmicks.Gimmick gimmick;
-        long stunUntil;
 
         Run(Def def) {
             this.def = def;
@@ -127,17 +122,6 @@ public final class RaidService implements Listener, TabExecutor {
                 if (p != null && !p.isDead()) return p;
             }
             return null;
-        }
-
-        /** 살아서 싸우는 사람 */
-        List<Player> alive() {
-            List<Player> l = new ArrayList<>();
-            for (Member m : members.values()) {
-                if (m.dead || m.left) continue;
-                Player p = Bukkit.getPlayer(m.id);
-                if (p != null && !p.isDead() && p.getGameMode() != GameMode.SPECTATOR) l.add(p);
-            }
-            return l;
         }
 
         boolean anyAlive() {
@@ -222,7 +206,6 @@ public final class RaidService implements Listener, TabExecutor {
             List<Integer> a = c.getIntegerList("portal.pos1"), b = c.getIntegerList("portal.pos2");
             if (a.size() == 3) d.p1 = new int[]{a.get(0), a.get(1), a.get(2)};
             if (b.size() == 3) d.p2 = new int[]{b.get(0), b.get(1), b.get(2)};
-            d.gimmicks.addAll(c.getStringList("gimmicks"));
             ConfigurationSection rw = c.getConfigurationSection("rewards");
             if (rw != null) for (String k : rw.getKeys(false)) {
                 ItemStack it = rw.getItemStack(k + ".item");
@@ -231,11 +214,6 @@ public final class RaidService implements Listener, TabExecutor {
             defs.put(id, d);
         }
         sort();
-        Def w = defs.get("warden");
-        if (w != null && w.gimmicks.isEmpty() && !y.getBoolean("_gimmick-v1", false)) {
-            w.gimmicks.addAll(List.of("14:silence", "7:lantern"));
-            save();
-        }
     }
 
     private void sort() {
@@ -247,12 +225,10 @@ public final class RaidService implements Listener, TabExecutor {
 
     void save() {
         YamlConfiguration y = new YamlConfiguration();
-        y.set("_gimmick-v1", true);
         y.options().setHeader(List.of(
                 "레이드 (/레이드관리 로 고치는 걸 추천해요)",
                 "health 는 보스 실제 체력이에요. spigot.yml 의 attribute.maxHealth.max 를 이보다 크게 해 주세요.",
-                "hp-lines: 체력바 줄 수 · time-limit: 초 · gold: 클리어 골드(1인)",
-                "gimmicks: [\"남은줄:기믹\"] 예) \"14:silence\" (숨죽이기) · \"7:lantern\" (영혼 등불 지키기)"));
+                "hp-lines: 체력바 줄 수 · time-limit: 초 · gold: 클리어 골드(1인)"));
         for (Def d : defs.values()) {
             String b = "raids." + d.id + ".";
             y.set(b + "order", d.order);
@@ -266,7 +242,6 @@ public final class RaidService implements Listener, TabExecutor {
             y.set(b + "gold", d.gold);
             y.set(b + "arena", d.arena);
             y.set(b + "boss-spawn", d.bossAt);
-            y.set(b + "gimmicks", d.gimmicks);
             if (d.portalWorld != null) y.set(b + "portal.world", d.portalWorld);
             if (d.p1 != null) y.set(b + "portal.pos1", List.of(d.p1[0], d.p1[1], d.p1[2]));
             if (d.p2 != null) y.set(b + "portal.pos2", List.of(d.p2[0], d.p2[1], d.p2[2]));
@@ -315,7 +290,6 @@ public final class RaidService implements Listener, TabExecutor {
             d.lines = Math.max(1, (int) (d.hp / 10000));
             d.level = i * 10;
             d.gold = 5000 + (i - 1) * 2500;
-            if (d.id.equals("warden")) d.gimmicks.addAll(List.of("14:silence", "7:lantern"));
             defs.put(d.id, d);
             i++;
         }
@@ -593,7 +567,6 @@ public final class RaidService implements Listener, TabExecutor {
                     finish(r, false, "시간 초과", false);
                     continue;
                 }
-                gimmicks(r, now);
             }
             if (!r.anyAlive()) {
                 finish(r, false, "파티가 전멸했어요", false);
@@ -616,72 +589,6 @@ public final class RaidService implements Listener, TabExecutor {
             }
             hud(r, now);
         }
-    }
-
-    private void gimmicks(Run r, long now) {
-        LivingEntity b = r.boss;
-        if (r.gimmick != null) {
-            boolean go;
-            try {
-                go = r.gimmick.tick(r, now);
-            } catch (Throwable t) {
-                plugin.getLogger().warning("[레이드] 기믹 오류: " + t);
-                go = false;
-            }
-            if (!go) {
-                RaidGimmicks.Gimmick g = r.gimmick;
-                r.gimmick = null;
-                g.end(r, false);
-                b.setInvulnerable(false);
-                if (r.stunUntil <= now) b.setAI(true);
-            }
-            return;
-        }
-        if (r.stunUntil > now) {
-            b.setAI(false);
-            if (now % 1000 < 260) b.getWorld().spawnParticle(Particle.SCULK_SOUL, b.getLocation().add(0, b.getHeight() + 0.3, 0), 6, 0.5, 0.2, 0.5, 0.01);
-            return;
-        }
-        if (r.stunUntil != 0) {
-            r.stunUntil = 0;
-            b.setAI(true);
-        }
-        double per = maxHp(b) / Math.max(1, r.def.lines);
-        int rem = (int) Math.ceil(b.getHealth() / per);
-        for (int i = 0; i < r.def.gimmicks.size(); i++) {
-            if (r.fired.contains(i)) continue;
-            String[] s = r.def.gimmicks.get(i).split(":", 2);
-            if (s.length < 2) continue;
-            int at;
-            try {
-                at = Integer.parseInt(s[0].trim());
-            } catch (NumberFormatException e) {
-                continue;
-            }
-            if (rem > at) continue;
-            r.fired.add(i);
-            RaidGimmicks.Gimmick g = RaidGimmicks.create(plugin, s[1].trim(), r);
-            if (g == null) continue;
-            b.setInvulnerable(true);
-            b.setAI(false);
-            r.gimmick = g;
-            return;
-        }
-    }
-
-    private static double maxHp(LivingEntity e) {
-        AttributeInstance a = e.getAttribute(Attribute.MAX_HEALTH);
-        return a == null ? 20 : a.getValue();
-    }
-
-    /** 기믹 중 공격하면 (숨죽이기 등) */
-    @EventHandler(ignoreCancelled = true)
-    public void onHit(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
-        Player p = e.getDamager() instanceof Player pp ? pp
-                : e.getDamager() instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Player ps ? ps : null;
-        if (p == null) return;
-        Run r = byPlayer.get(p.getUniqueId());
-        if (r != null && r.gimmick != null) r.gimmick.onAttack(r, p, e.getEntity());
     }
 
     private String job(Player p) {
@@ -717,9 +624,8 @@ public final class RaidService implements Listener, TabExecutor {
             if (p != null) jb = job(p);
             ms.add(clean(m.name) + "~" + pct + "~" + jb + "~" + (m.left ? 2 : m.dead ? 1 : 0));
         }
-        String gl = r.gimmick != null ? r.gimmick.label() : r.stunUntil > now ? "무력화! 지금 공격하세요" : "";
         String msg = "raid_hud|" + clean(r.def.stage) + "|" + clean(r.def.boss) + "|" + (long) Math.ceil(hp) + "|" + (long) max
-                + "|" + r.def.lines + "|" + left + "|" + ms + "|" + clean(gl);
+                + "|" + r.def.lines + "|" + left + "|" + ms;
         for (Player p : r.online()) Net.send(p, msg);
     }
 
@@ -923,10 +829,6 @@ public final class RaidService implements Listener, TabExecutor {
     }
 
     private void cleanup(Run r) {
-        if (r.gimmick != null) {
-            r.gimmick.end(r, true);
-            r.gimmick = null;
-        }
         if (r.boss != null && r.boss.isValid()) r.boss.remove();
         Location c = r.def.bossAt;
         if (c == null || c.getWorld() == null) return;
