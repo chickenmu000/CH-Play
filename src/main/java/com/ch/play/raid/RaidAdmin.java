@@ -78,14 +78,13 @@ public final class RaidAdmin implements Listener {
         int i = 0;
         for (RaidService.Def d : raids.defs.values()) {
             if (i >= 36) break;
-            boolean ready = d.arena != null && d.bossAt != null && d.p1 != null && d.p2 != null;
+            boolean ready = d.arena != null && d.bossAt != null && raids.portalReady();
             List<String> lore = new ArrayList<>();
             lore.add("&7보스: &f" + d.boss);
             lore.add("&7체력 &f" + String.format("%,d", (long) d.hp) + " &8· &7" + d.lines + "줄 &8· &7권장 " + d.level);
             lore.add("&7골드 &f" + String.format("%,d", (long) d.gold) + " &8· &7제한 " + d.time / 60 + "분 &8· &7보상 " + d.rewards.size() + "개");
             lore.add("");
-            lore.add((d.arena != null ? "&a✔" : "&c✘") + " &7경기장  " + (d.bossAt != null ? "&a✔" : "&c✘") + " &7보스 위치  "
-                    + (d.p1 != null && d.p2 != null ? "&a✔" : "&c✘") + " &7입장 포탈");
+            lore.add((d.arena != null ? "&a✔" : "&c✘") + " &7경기장  " + (d.bossAt != null ? "&a✔" : "&c✘") + " &7보스 위치");
             if (raids.runs.containsKey(d.id)) lore.add("&6● 지금 진행 중");
             lore.add("");
             lore.add("&e클릭해서 설정");
@@ -100,6 +99,9 @@ public final class RaidAdmin implements Listener {
         boolean prev = c.getBoolean("raid.require-previous", true);
         h.inv.setItem(47, icon(prev ? Material.LIME_DYE : Material.GRAY_DYE, "&e앞 단계 클리어해야 다음 입장 " + (prev ? "&a켜짐" : "&7꺼짐"), List.of("&7클릭해서 바꾸기")));
         h.inv.setItem(49, icon(Material.BARRIER, "&c닫기", List.of()));
+        String gp = !raids.portalReady() ? "&c설정 안 됨" : "&f" + raids.portalWorld + " " + Arrays.toString(raids.portal1) + " ~ " + Arrays.toString(raids.portal2);
+        h.inv.setItem(51, icon(Material.END_PORTAL_FRAME, "&d통합 입장 포탈", List.of(gp, "", "&7클릭: 포탈 막대기 받기",
+                "&7막대기로 블록 좌클릭 = 모서리 1, 우클릭 = 모서리 2", "&8모든 레이드가 이 포탈 하나로 들어가요")));
         h.inv.setItem(53, icon(Material.WATER_BUCKET, "&b플레이어 오늘 횟수 초기화", List.of("&7클릭 → 채팅에 이름 입력")));
         p.openInventory(h.inv);
     }
@@ -117,10 +119,7 @@ public final class RaidAdmin implements Listener {
 
         h.inv.setItem(10, icon(Material.RED_BED, "&e경기장 위치", List.of(loc(d.arena), "", "&7좌클릭: 지금 내 위치로 저장", "&7우클릭: 거기로 이동")));
         h.inv.setItem(11, icon(Material.WITHER_ROSE, "&e보스 위치", List.of(loc(d.bossAt), "", "&7좌클릭: 지금 내 위치로 저장", "&7우클릭: 거기로 이동")));
-        String portal = d.p1 == null || d.p2 == null ? "&c설정 안 됨"
-                : "&f" + d.portalWorld + " " + Arrays.toString(d.p1) + " ~ " + Arrays.toString(d.p2);
-        h.inv.setItem(12, icon(Material.BLAZE_ROD, "&e입장 포탈", List.of(portal, "", "&7클릭: 포탈 막대기 받기",
-                "&7막대기로 블록 좌클릭 = 모서리 1, 우클릭 = 모서리 2")));
+        h.inv.setItem(12, icon(Material.END_PORTAL_FRAME, "&7입장 포탈", List.of("&7모든 레이드가 통합 포탈 하나를 써요", "&8첫 화면 '통합 입장 포탈' 에서 정해요")));
 
         h.inv.setItem(19, num(Material.RED_DYE, "체력", String.format("%,d", (long) d.hp), "50,000"));
         h.inv.setItem(20, num(Material.PAPER, "체력바 줄 수", d.lines + "줄", "5"));
@@ -207,6 +206,11 @@ public final class RaidAdmin implements Listener {
                     openMain(p);
                 }
                 case 49 -> p.closeInventory();
+                case 51 -> {
+                    p.getInventory().addItem(wand());
+                    p.closeInventory();
+                    plugin.msg(p, "&e통합 포탈 막대기를 받았어요. &7블록 좌클릭 = 모서리 1, 우클릭 = 모서리 2");
+                }
                 case 53 -> ask(p, "&b오늘 횟수를 초기화할 플레이어 이름을 채팅에 입력하세요. &7(취소: 취소)", text -> {
                     OfflinePlayer op = Bukkit.getOfflinePlayer(text.trim());
                     raids.data.set(op.getUniqueId() + ".count", 0);
@@ -258,11 +262,6 @@ public final class RaidAdmin implements Listener {
                 raids.save();
                 plugin.msg(p, "&a" + (slot == 10 ? "경기장" : "보스") + " 위치를 저장했어요.");
                 openRaid(p, d);
-            }
-            case 12 -> {
-                p.getInventory().addItem(wand(d));
-                p.closeInventory();
-                plugin.msg(p, "&e포탈 막대기를 받았어요. &7블록 좌클릭 = 모서리 1, 우클릭 = 모서리 2");
             }
             case 19 -> number(p, d, ct, "체력", v -> d.hp = Math.max(1000, v), () -> d.hp = Math.max(1000, d.hp + sign * 50000));
             case 20 -> number(p, d, ct, "줄 수", v -> d.lines = (int) Math.max(1, v), () -> d.lines = Math.max(1, d.lines + sign * 5));
@@ -344,10 +343,10 @@ public final class RaidAdmin implements Listener {
 
     // ------------------------------------------------------------------ 포탈 막대기
 
-    private ItemStack wand(RaidService.Def d) {
-        ItemStack it = Text.item(Material.BLAZE_ROD, "&6포탈 막대기 &7· " + d.stage, List.of("&7블록 좌클릭: 모서리 1", "&7블록 우클릭: 모서리 2", "&8다 쓰면 버리세요"));
+    private ItemStack wand() {
+        ItemStack it = Text.item(Material.BLAZE_ROD, "&6레이드 통합 포탈 막대기", List.of("&7블록 좌클릭: 모서리 1", "&7블록 우클릭: 모서리 2", "&8다 쓰면 버리세요"));
         ItemMeta m = it.getItemMeta();
-        m.getPersistentDataContainer().set(wandKey, PersistentDataType.STRING, d.id);
+        m.getPersistentDataContainer().set(wandKey, PersistentDataType.STRING, "*");
         m.setEnchantmentGlintOverride(true);
         it.setItemMeta(m);
         return it;
@@ -360,17 +359,16 @@ public final class RaidAdmin implements Listener {
         if (id == null) return;
         e.setCancelled(true);
         Player p = e.getPlayer();
-        RaidService.Def d = raids.defs.get(id);
         Block b = e.getClickedBlock();
-        if (d == null || b == null || !p.hasPermission("chplay.admin")) return;
+        if (b == null || !p.hasPermission("chplay.admin")) return;
         int[] pos = {b.getX(), b.getY(), b.getZ()};
-        d.portalWorld = b.getWorld().getName();
+        raids.portalWorld = b.getWorld().getName();
         boolean first = e.getAction() == Action.LEFT_CLICK_BLOCK;
-        if (first) d.p1 = pos;
-        else if (e.getAction() == Action.RIGHT_CLICK_BLOCK) d.p2 = pos;
+        if (first) raids.portal1 = pos;
+        else if (e.getAction() == Action.RIGHT_CLICK_BLOCK) raids.portal2 = pos;
         else return;
         raids.save();
-        p.sendActionBar(Text.c("&a" + d.stage + " 포탈 모서리 " + (first ? 1 : 2) + ": &f" + Arrays.toString(pos)));
+        p.sendActionBar(Text.c("&a통합 포탈 모서리 " + (first ? 1 : 2) + ": &f" + Arrays.toString(pos)));
         p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, b.getLocation().add(0.5, 1.1, 0.5), 10, 0.3, 0.2, 0.3, 0);
     }
 }

@@ -157,6 +157,21 @@ public final class RaidService implements Listener, TabExecutor {
     private final Map<UUID, Long> closedAt = new HashMap<>();
     private final Set<UUID> insidePortal = new HashSet<>();
     YamlConfiguration data;
+    /** 통합 입장 포탈 (하나) */
+    String portalWorld;
+    int[] portal1, portal2;
+
+    boolean inGlobalPortal(Location l) {
+        if (portalWorld == null || portal1 == null || portal2 == null || !l.getWorld().getName().equals(portalWorld)) return false;
+        int x = l.getBlockX(), y = l.getBlockY(), z = l.getBlockZ();
+        return x >= Math.min(portal1[0], portal2[0]) && x <= Math.max(portal1[0], portal2[0])
+                && y >= Math.min(portal1[1], portal2[1]) - 1 && y <= Math.max(portal1[1], portal2[1]) + 1
+                && z >= Math.min(portal1[2], portal2[2]) && z <= Math.max(portal1[2], portal2[2]);
+    }
+
+    boolean portalReady() {
+        return portalWorld != null && portal1 != null && portal2 != null;
+    }
     private final BukkitTask task;
 
     public RaidService(CHPlay plugin) {
@@ -203,6 +218,10 @@ public final class RaidService implements Listener, TabExecutor {
             return;
         }
         YamlConfiguration y = YamlConfiguration.loadConfiguration(defFile);
+        portalWorld = y.getString("portal.world");
+        List<Integer> g1 = y.getIntegerList("portal.pos1"), g2 = y.getIntegerList("portal.pos2");
+        portal1 = g1.size() == 3 ? new int[]{g1.get(0), g1.get(1), g1.get(2)} : null;
+        portal2 = g2.size() == 3 ? new int[]{g2.get(0), g2.get(1), g2.get(2)} : null;
         ConfigurationSection root = y.getConfigurationSection("raids");
         if (root == null) return;
         for (String id : root.getKeys(false)) {
@@ -254,6 +273,9 @@ public final class RaidService implements Listener, TabExecutor {
     void save() {
         YamlConfiguration y = new YamlConfiguration();
         y.set("_gimmick-v2", true);
+        if (portalWorld != null) y.set("portal.world", portalWorld);
+        if (portal1 != null) y.set("portal.pos1", List.of(portal1[0], portal1[1], portal1[2]));
+        if (portal2 != null) y.set("portal.pos2", List.of(portal2[0], portal2[1], portal2[2]));
         y.options().setHeader(List.of(
                 "레이드 (/레이드관리 로 고치는 걸 추천해요)",
                 "health 는 보스 실제 체력이에요. spigot.yml 의 attribute.maxHealth.max 를 이보다 크게 해 주세요.",
@@ -393,8 +415,7 @@ public final class RaidService implements Listener, TabExecutor {
         if (e.getFrom().getBlockX() == e.getTo().getBlockX() && e.getFrom().getBlockY() == e.getTo().getBlockY()
                 && e.getFrom().getBlockZ() == e.getTo().getBlockZ()) return;
         Player p = e.getPlayer();
-        Def in = null;
-        for (Def d : defs.values()) if (d.inPortal(e.getTo())) in = d;
+        Def in = inGlobalPortal(e.getTo()) ? firstPage(p) : null;
         if (in == null) {
             insidePortal.remove(p.getUniqueId());
             return;
@@ -407,6 +428,36 @@ public final class RaidService implements Listener, TabExecutor {
             return;
         }
         open(p, in);
+    }
+
+    /** 처음 열 페이지: 파티장(없으면 나)이 아직 안 깬 가장 앞 단계 */
+    Def firstPage(Player p) {
+        PartyService.Party party = plugin.party().of(p.getUniqueId());
+        UUID who = party == null ? p.getUniqueId() : party.leader();
+        Def last = null;
+        for (Def d : defs.values()) {
+            last = d;
+            if (!cleared(who, d.id)) return d;
+        }
+        return last;
+    }
+
+    /** 페이지 넘기기 (파티장이 넘기면 파티원 화면도 같이) */
+    private void page(Player p, String arg) {
+        String cur = viewing.get(p.getUniqueId());
+        List<Def> list = new ArrayList<>(defs.values());
+        if (list.isEmpty()) return;
+        int i = 0;
+        for (int k = 0; k < list.size(); k++) if (list.get(k).id.equals(cur)) i = k;
+        if (arg.equals("+1")) i = (i + 1) % list.size();
+        else if (arg.equals("-1")) i = (i - 1 + list.size()) % list.size();
+        else for (int k = 0; k < list.size(); k++) if (list.get(k).id.equals(arg)) i = k;
+        Def d = list.get(i);
+        PartyService.Party party = plugin.party().of(p.getUniqueId());
+        if (party != null && party.leader().equals(p.getUniqueId())) {
+            for (Player m : party.online())
+                if (m == p || viewing.containsKey(m.getUniqueId())) open(m, d);
+        } else open(p, d);
     }
 
     private String status(UUID id, Def d) {
@@ -441,15 +492,24 @@ public final class RaidService implements Listener, TabExecutor {
             if (rw.length() > 400) break;
             rw.add(r.item.getType().getKey().toString());
         }
+        // 잠김: 앞 단계를 (파티장이) 안 깼으면
+        UUID lead = party == null ? p.getUniqueId() : party.leader();
+        Def prev = previous(d);
+        boolean locked = prev != null && plugin.getConfig().getBoolean("raid.require-previous", true) && !cleared(lead, prev.id);
+        String lockText = locked ? "🔒 '" + prev.stage + "' 클리어 필요" : "";
+        List<Def> all = new ArrayList<>(defs.values());
+        int page = all.indexOf(d) + 1;
         String note;
         Run busy = runs.get(d.id);
-        if (busy != null) note = "다른 파티가 도전 중이에요 (" + (Math.max(0, busy.endAt - System.currentTimeMillis()) / 60000 + 1) + "분 이내)";
+        if (locked) note = "앞 단계 '" + prev.stage + "'를 먼저 클리어해야 해요";
+        else if (busy != null) note = "다른 파티가 도전 중이에요 (" + (Math.max(0, busy.endAt - System.currentTimeMillis()) / 60000 + 1) + "분 이내)";
         else if (d.arena == null || d.bossAt == null) note = "아직 준비 중인 레이드예요";
         else if (mem.size() < minParty()) note = "파티원이 " + minParty() + "명 이상이어야 해요 · /파티 초대 <이름>";
         else if (!leader) note = "파티장만 입장할 수 있어요";
         else note = "";
         Net.send(p, "raid_open|" + d.id + "|" + clean(d.stage) + "|" + clean(d.boss) + "|" + d.level + "|" + (leader ? 1 : 0)
-                + "|" + todayCount(p.getUniqueId()) + "|" + dailyMax() + "|" + ms + "|" + rw + "|" + clean(note) + "|" + d.time);
+                + "|" + todayCount(p.getUniqueId()) + "|" + dailyMax() + "|" + ms + "|" + rw + "|" + clean(note) + "|" + d.time
+                + "|" + page + "|" + all.size() + "|" + (locked ? 1 : 0) + "|" + clean(lockText));
         viewing.put(p.getUniqueId(), d.id);
     }
 
@@ -465,6 +525,9 @@ public final class RaidService implements Listener, TabExecutor {
                 closedAt.put(p.getUniqueId(), System.currentTimeMillis());
             }
             case "raid_leave" -> leave(p);
+            case "raid_page" -> {
+                if (a.length > 1 && viewing.containsKey(p.getUniqueId())) page(p, a[1]);
+            }
             case "raid_enter" -> {
                 Def d = a.length > 1 ? defs.get(a[1]) : null;
                 if (d != null) tryEnter(p, d);
@@ -1018,7 +1081,7 @@ public final class RaidService implements Listener, TabExecutor {
         String sub = a[0];
         if (sub.equals("목록")) {
             for (Def d : defs.values()) {
-                String st = (d.arena == null ? "&c경기장X " : "") + (d.bossAt == null ? "&c보스위치X " : "") + (d.p1 == null || d.p2 == null ? "&c포탈X " : "");
+                String st = (d.arena == null ? "&c경기장X " : "") + (d.bossAt == null ? "&c보스위치X " : "") + (!portalReady() ? "&c통합포탈X " : "");
                 plugin.msg(s, "&e" + d.order + ". " + d.id + " &f" + d.stage + " &7(" + d.mob + ", 체력 " + (long) d.hp + ", " + d.lines + "줄) "
                         + (st.isEmpty() ? "&a준비 완료" : st) + (runs.containsKey(d.id) ? " &6[진행 중]" : ""));
             }
@@ -1068,9 +1131,10 @@ public final class RaidService implements Listener, TabExecutor {
                 case "포탈" -> {
                     Location l = p.getLocation();
                     int[] pos = {l.getBlockX(), l.getBlockY(), l.getBlockZ()};
-                    d.portalWorld = l.getWorld().getName();
-                    if (rest.trim().equals("2")) d.p2 = pos;
-                    else d.p1 = pos;
+                    portalWorld = l.getWorld().getName();
+                    if (rest.trim().equals("2")) portal2 = pos;
+                    else portal1 = pos;
+                    plugin.msg(s, "&7(입장 포탈은 모든 레이드가 같이 써요)");
                 }
                 case "체력" -> d.hp = Math.max(1, Double.parseDouble(rest.trim()));
                 case "줄" -> d.lines = Math.max(1, Integer.parseInt(rest.trim()));
