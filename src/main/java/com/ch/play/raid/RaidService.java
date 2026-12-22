@@ -655,6 +655,8 @@ public final class RaidService implements Listener, TabExecutor {
             return;
         }
         applyHp(le, d);
+        le.setMaximumNoDamageTicks(0);
+        le.setNoDamageTicks(0);
         // MythicMobs 가 소환 직후 체력을 다시 덮어쓸 수 있어서 몇 번 더 맞춰요
         for (long t : new long[]{1, 5, 20, 40}) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -691,6 +693,9 @@ public final class RaidService implements Listener, TabExecutor {
             r.boss.setHealth(Math.max(1, Math.min(keep, a.getValue())));
         }
         r.lastHp = r.boss.getHealth();
+        // 여러 명이 동시에 때려도 피해가 씹히지 않게 무적 시간을 항상 0으로
+        if (r.boss.getMaximumNoDamageTicks() != 0) r.boss.setMaximumNoDamageTicks(0);
+        r.boss.setNoDamageTicks(0);
     }
 
     private void tick() {
@@ -786,6 +791,18 @@ public final class RaidService implements Listener, TabExecutor {
     private static double maxHp(LivingEntity e) {
         AttributeInstance a = e.getAttribute(Attribute.MAX_HEALTH);
         return a == null ? 20 : a.getValue();
+    }
+
+    /** 보스가 맞은 직후 무적 시간을 바로 풀어서 다음 사람의 공격도 다 들어가게 */
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBossHurt(org.bukkit.event.entity.EntityDamageEvent e) {
+        for (Run r : runs.values()) {
+            if (r.boss == null || r.boss != e.getEntity()) continue;
+            LivingEntity b = r.boss;
+            b.setMaximumNoDamageTicks(0);
+            Bukkit.getScheduler().runTask(plugin, () -> { if (b.isValid()) b.setNoDamageTicks(0); });
+            return;
+        }
     }
 
     /** 기믹 중 공격하면 (숨죽이기 등) */
