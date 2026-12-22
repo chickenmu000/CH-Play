@@ -22,7 +22,7 @@ import java.util.*;
  *  실패하면 그 사람만 즉사해요.
  *
  *  silence — 숨죽이기: 어둠 속 10초, 걷기 · 뛰기 · 점프 · 공격하면 즉사 (웅크려 천천히는 OK)
- *  sonic   — 음파 피하기: 표식 대상 뒤(워든 반대쪽)에 숨어야 살아요. 대상을 바꿔 3번
+ *  sonic   — 음파 피하기: 표식 대상 뒤(워든 반대쪽)에 숨어야 살아요. 대상을 계속 바꿔 10번
  *  sensor  — 스컬크 센서 부수기: 내 이름이 적힌 센서를 20초 안에 좌클릭으로 부수기
  *  lantern — 영혼 등불 지키기: 내 등불(❤3)을 도깨비불로부터 25초 지키기. 끝나면 워든 8초 쓰러짐
  */
@@ -318,12 +318,13 @@ final class RaidGimmicks {
 
     static final class Sonic implements Gimmick {
         private final CHPlay plugin;
-        private static final int ROUNDS = 3;
+        private static final int ROUNDS = 10;
         private static final long CHARGE = 4000, GAP = 2500;
         private int round;
         private long roundAt;
         private Player target;
         private final Set<UUID> used = new HashSet<>();
+        private UUID lastTarget;
         private final Random rnd = new Random();
 
         Sonic(CHPlay plugin, RaidService.Run r) {
@@ -337,12 +338,18 @@ final class RaidGimmicks {
             round++;
             roundAt = System.currentTimeMillis();
             List<Player> a = r.alive();
+            // 모두 한 번씩 찍힐 때까지 안 겹치고, 바로 전 사람은 다시 안 걸려요
             List<Player> fresh = new ArrayList<>();
             for (Player p : a) if (!used.contains(p.getUniqueId())) fresh.add(p);
-            List<Player> pick = fresh.isEmpty() ? a : fresh;
-            target = pick.isEmpty() ? null : pick.get(rnd.nextInt(pick.size()));
+            if (fresh.isEmpty()) {
+                used.clear();
+                for (Player p : a) if (!p.getUniqueId().equals(lastTarget)) fresh.add(p);
+                if (fresh.isEmpty()) fresh.addAll(a);
+            }
+            target = fresh.isEmpty() ? null : fresh.get(rnd.nextInt(fresh.size()));
             if (target == null) return;
             used.add(target.getUniqueId());
+            lastTarget = target.getUniqueId();
             target.setGlowing(true);
             for (Player p : r.online())
                 p.showTitle(net.kyori.adventure.title.Title.title(Text.c(p == target ? "&c표식: 나!" : "&e" + target.getName() + " &f뒤로!"),
