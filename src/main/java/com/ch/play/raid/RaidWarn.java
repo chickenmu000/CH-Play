@@ -41,6 +41,7 @@ import java.util.Random;
  *  - raidwarn{shape=cone;r=7;angle=100;time=20} @target                부채꼴 (나 → 대상 방향)
  *  - raidwarn{shape=line;r=24;w=3;time=30} @target                     직선 (나 → 대상 방향)
  *  - raidwarn{shape=cross;r=14;w=3;time=35} @self                      십자
+ *  - raidwarn{shape=cone;r=4;angle=120;time=0} @target                 time=0 이면 장판 없이 바로 맞는 평타
  *  - raidwarn{shape=multi;count=5;r=3.5;spread=12;time=40} @self       여러 개 원 (무작위 위치)
  *  대상 없이 @self 로 쓰면 보스가 보는 방향을 써요.
  */
@@ -99,7 +100,8 @@ public final class RaidWarn implements Listener {
             w = c.getDouble(new String[]{"width", "w"}, 3);
             spread = c.getDouble(new String[]{"spread", "sp"}, 10);
             count = c.getInteger(new String[]{"count", "c", "amount"}, 4);
-            time = Math.max(5, c.getInteger(new String[]{"time", "t", "ticks"}, 30));
+            int tt = c.getInteger(new String[]{"time", "t", "ticks"}, 30);
+            time = tt <= 0 ? 0 : Math.max(5, tt); // 0 = 장판 없이 바로 때리는 평타
             pct = c.getDouble(new String[]{"pct", "percent", "p"}, 0.15);
             flat = c.getDouble(new String[]{"flat", "f"}, 100);
             vr = c.getDouble(new String[]{"vradius", "vr"}, 3);
@@ -292,6 +294,10 @@ public final class RaidWarn implements Listener {
         }
 
         void start() {
+            if (time <= 0) {
+                hit();
+                return;
+            }
             BlockData back = Material.RED_STAINED_GLASS.createBlockData();
             BlockData fill = Material.RED_CONCRETE.createBlockData();
             for (double[] rc : rects()) {
@@ -317,7 +323,8 @@ public final class RaidWarn implements Listener {
         void hit() {
             for (BlockDisplay b : fills) if (b.isValid()) b.setBlock(Material.WHITE_CONCRETE.createBlockData());
             World wd = c.getWorld();
-            wd.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.2f, 1.3f);
+            if (time <= 0) wd.playSound(c, Sound.ENTITY_WARDEN_ATTACK_IMPACT, 0.2f, 1f);
+            else wd.playSound(c, Sound.ENTITY_GENERIC_EXPLODE, 0.2f, 1.3f);
             for (double[] rc : rects()) {
                 Vector3f m = local(rc[0] + rc[2] / 2, rc[1] + rc[3] / 2);
                 if (Math.random() < 0.5) wd.spawnParticle(Particle.CRIT, c.clone().add(m.x, 0.2, m.z), 2, rc[2] / 4, 0.05, rc[3] / 4, 0.02);
