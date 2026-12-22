@@ -102,6 +102,7 @@ public final class RaidService implements Listener, TabExecutor {
         long startAt, endAt;
         int phase; // 0 준비 · 1 전투 · 2 끝
         boolean moving;
+        double lastHp = -1, maxSet = -1;
         final Set<Integer> fired = new HashSet<>();
         RaidGimmicks.Gimmick gimmick;
         boolean test;
@@ -677,6 +678,21 @@ public final class RaidService implements Listener, TabExecutor {
         le.setHealth(Math.min(d.hp, a.getValue()));
     }
 
+    /** 싸우는 도중에 MythicMobs(리로드 등)가 최대 체력을 바꾸면 원래대로 돌리고, 깎인 체력도 유지 */
+    private void guardHp(Run r) {
+        if (r.phase != 1 || r.boss == null || !r.boss.isValid()) return;
+        AttributeInstance a = r.boss.getAttribute(Attribute.MAX_HEALTH);
+        if (a == null) return;
+        if (r.maxSet < 0) r.maxSet = a.getValue();
+        if (Math.abs(a.getValue() - r.maxSet) > 0.5 || !a.getModifiers().isEmpty()) {
+            for (var m : new ArrayList<>(a.getModifiers())) a.removeModifier(m);
+            a.setBaseValue(r.def.hp);
+            double keep = r.lastHp > 0 ? r.lastHp : a.getValue();
+            r.boss.setHealth(Math.max(1, Math.min(keep, a.getValue())));
+        }
+        r.lastHp = r.boss.getHealth();
+    }
+
     private void tick() {
         long now = System.currentTimeMillis();
         for (Run r : new ArrayList<>(runs.values())) {
@@ -805,6 +821,7 @@ public final class RaidService implements Listener, TabExecutor {
     }
 
     private void hud(Run r, long now) {
+        guardHp(r);
         double hp = 0, max = r.def.hp;
         if (r.boss != null && r.boss.isValid()) {
             hp = r.boss.getHealth();
@@ -955,14 +972,45 @@ public final class RaidService implements Listener, TabExecutor {
     }
 
     private void restore(Player p, Member m) {
-        r_moving(p, true);
-        p.setGameMode(m.mode);
         p.setSpectatorTarget(null);
-        if (m.back != null && m.back.getWorld() != null) p.teleport(m.back);
+        p.setGameMode(m.mode);
         AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);
         if (a != null && !p.isDead()) p.setHealth(a.getValue());
-        r_moving(p, false);
         Net.send(p, "raid_end");
+        Location to = exitFor(m);
+        if (to == null) return;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline()) return;
+            p.teleportAsync(to).thenAccept(ok -> {
+                if (!ok) Bukkit.getScheduler().runTaskLater(plugin, () -> { if (p.isOnline()) p.teleport(to); }, 5L);
+            });
+        }, 2L);
+    }
+
+    /** 돌아갈 곳: 통합 포탈 바로 앞 (포탈 안이면 밖으로 밀어내요) */
+    private Location exitFor(Member m) {
+        Location b = m.back == null ? null : m.back.clone();
+        if (portalReady()) {
+            World w = Bukkit.getWorld(portalWorld);
+            if (w != null && (b == null || b.getWorld() != w)) {
+                double cx = (portal1[0] + portal2[0]) / 2.0 + 0.5, cz = (portal1[2] + portal2[2]) / 2.0 + 0.5;
+                int y = Math.min(portal1[1], portal2[1]);
+                boolean alongX = Math.abs(portal1[0] - portal2[0]) >= Math.abs(portal1[2] - portal2[2]);
+                b = alongX ? new Location(w, cx, y, Math.max(portal1[2], portal2[2]) + 2.5, 0, 0)
+                           : new Location(w, Math.max(portal1[0], portal2[0]) + 2.5, y, cz, -90, 0);
+            }
+            if (b != null && inGlobalPortal(b)) {
+                org.bukkit.util.Vector back = b.getDirection().setY(0);
+                if (back.lengthSquared() < 1e-4) back = new org.bukkit.util.Vector(0, 0, 1);
+                back.normalize().multiply(-0.5);
+                for (int i = 0; i < 24 && inGlobalPortal(b); i++) b.add(back);
+                b.add(back.clone().multiply(2));
+                b.setYaw(b.getYaw() + 180);
+            }
+        }
+        if (b == null || b.getWorld() == null) return null;
+        b.setPitch(0);
+        return b;
     }
 
     private void r_moving(Player p, boolean v) {
