@@ -18,13 +18,13 @@ import java.util.*;
 
 /**
  * 레이드 기믹 (보스 체력 줄이 정해진 수가 되면 발동)
- *  raids.yml: gimmicks: ["14:silence", "7:lantern"]
+ *  raids.yml: gimmicks: ["64:silence", "48:sonic", "32:sensor", "16:lantern"]
+ *  실패하면 그 사람만 즉사해요.
  *
- *  silence  — 숨죽이기: 어둠 속에서 워든이 진동을 들어요. 10초 동안 걷거나 뛰거나 때리면(웅크려 걷기는 OK)
- *             그 사람에게 음파 폭발 (최대 체력의 55%)
- *  lantern  — 영혼 등불 지키기: 경기장에 등불(살아 있는 파티원 수만큼, 최소 2)이 생기고
- *             워든이 영혼 도깨비불을 날려 보내요. 도깨비불을 때려 없애 등불을 지키세요.
- *             등불 하나라도 꺼지면 전원 큰 피해 · 워든 1줄 회복. 버티면 워든이 8초 동안 쓰러져요.
+ *  silence — 숨죽이기: 어둠 속 10초, 걷기 · 뛰기 · 점프 · 공격하면 즉사 (웅크려 천천히는 OK)
+ *  sonic   — 음파 피하기: 표식 대상 뒤(워든 반대쪽)에 숨어야 살아요. 대상을 바꿔 3번
+ *  sensor  — 스컬크 센서 부수기: 내 이름이 적힌 센서를 20초 안에 좌클릭으로 부수기
+ *  lantern — 영혼 등불 지키기: 내 등불(❤3)을 도깨비불로부터 25초 지키기. 끝나면 워든 8초 쓰러짐
  */
 final class RaidGimmicks {
 
@@ -37,6 +37,8 @@ final class RaidGimmicks {
         void end(RaidService.Run r, boolean cleanup);
 
         default void onAttack(RaidService.Run r, Player p, Entity target) {}
+
+        default boolean onClickBlock(RaidService.Run r, Player p, org.bukkit.block.Block b) { return false; }
     }
 
     private RaidGimmicks() {}
@@ -45,6 +47,8 @@ final class RaidGimmicks {
         return switch (type.toLowerCase(Locale.ROOT)) {
             case "silence" -> new Silence(plugin, r);
             case "lantern" -> new Lantern(plugin, r);
+            case "sonic" -> new Sonic(plugin, r);
+            case "sensor" -> new Sensor(plugin, r);
             default -> null;
         };
     }
@@ -61,6 +65,21 @@ final class RaidGimmicks {
     static double maxHp(LivingEntity e) {
         AttributeInstance a = e.getAttribute(Attribute.MAX_HEALTH);
         return a == null ? 20 : a.getValue();
+    }
+
+    static void kill(CHPlay plugin, Player p, String why) {
+        if (p.isDead() || p.getGameMode() == GameMode.SPECTATOR) return;
+        plugin.msg(p, "&c☠ " + why);
+        p.getWorld().spawnParticle(Particle.SCULK_SOUL, p.getLocation().add(0, 1, 0), 20, 0.4, 0.6, 0.4, 0.03);
+        p.setHealth(0);
+    }
+
+    static Location ground(Location c, double x, double z) {
+        Location l = c.clone().add(x, 0, z);
+        World w = l.getWorld();
+        int top = w.getHighestBlockYAt(l.getBlockX(), l.getBlockZ());
+        l.setY(top + 1 > c.getY() + 6 ? c.getBlockY() : top + 1);
+        return l;
     }
 
     static void hurt(Player p, double ratio) {
@@ -126,9 +145,7 @@ final class RaidGimmicks {
             for (double i = 0; i < len; i += 0.7)
                 p.getWorld().spawnParticle(Particle.SONIC_BOOM, from.clone().add(d.clone().multiply(i)), 1, 0, 0, 0, 0);
             p.getWorld().playSound(p.getLocation(), Sound.ENTITY_WARDEN_SONIC_BOOM, 0.2f, 1f);
-            hurt(p, 0.55);
-            p.setVelocity(d.clone().multiply(1.2).setY(0.5));
-            plugin.msg(p, "&3진동을 들켰어요! &7(웅크리고 천천히 움직이면 괜찮아요)");
+            kill(plugin, p, "진동을 들켰어요! (웅크리고 천천히 움직이면 괜찮아요)");
         }
 
         @Override
@@ -153,6 +170,8 @@ final class RaidGimmicks {
         private final List<BlockDisplay> lamps = new ArrayList<>();
         private final List<TextDisplay> labels = new ArrayList<>();
         private final Map<Vex, Integer> wisps = new HashMap<>();
+        private final List<UUID> owner = new ArrayList<>();
+        private final List<String> ownerName = new ArrayList<>();
         private long nextWisp;
         private boolean failed;
         private final Random rnd = new Random();
@@ -161,10 +180,13 @@ final class RaidGimmicks {
             this.plugin = plugin;
             this.start = System.currentTimeMillis();
             this.nextWisp = start + PREP;
-            int n = Math.max(2, r.alive().size());
+            List<Player> who = r.alive();
+            int n = who.size();
             Location c = r.def.bossAt.clone();
             World w = c.getWorld();
             for (int i = 0; i < n; i++) {
+                owner.add(who.get(i).getUniqueId());
+                ownerName.add(who.get(i).getName());
                 double a = Math.PI * 2 * i / n + Math.PI / 4;
                 Location l = c.clone().add(Math.cos(a) * 9, 0, Math.sin(a) * 9);
                 Block top = w.getHighestBlockAt(l.getBlockX(), l.getBlockZ());
@@ -189,7 +211,7 @@ final class RaidGimmicks {
                 labels.add(td);
             }
             refresh();
-            title(r, "&b영혼 등불 지키기", "&7도깨비불을 때려서 등불을 지키세요!");
+            title(r, "&b영혼 등불 지키기", "&7도깨비불을 때려서 &f내 이름&7이 적힌 등불을 지키세요!");
             sound(r, Sound.ENTITY_WARDEN_EMERGE, 1f);
             if (r.boss != null) r.boss.setAI(false);
         }
@@ -197,7 +219,7 @@ final class RaidGimmicks {
         private void refresh() {
             for (int i = 0; i < labels.size(); i++) {
                 int lf = life.get(i);
-                labels.get(i).text(Text.c(lf <= 0 ? "&8꺼진 등불" : "&b" + "❤".repeat(lf) + "&8" + "❤".repeat(3 - lf)));
+                labels.get(i).text(Text.c("&f" + ownerName.get(i) + "의 등불\n" + (lf <= 0 ? "&8꺼짐" : "&b" + "❤".repeat(lf) + "&8" + "❤".repeat(3 - lf))));
             }
         }
 
@@ -250,11 +272,11 @@ final class RaidGimmicks {
                     goal.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, goal, 20, 0.4, 0.4, 0.4, 0.03);
                     goal.getWorld().playSound(goal, Sound.BLOCK_SCULK_SHRIEKER_SHRIEK, 0.2f, 1.4f);
                     refresh();
-                    if (life.get(i) <= 0) {
-                        failed = true;
+                    if (life.get(i) == 0) {
                         lamps.get(i).setBlock(Material.LANTERN.createBlockData());
                         lamps.get(i).setGlowing(false);
-                        return false;
+                        Player o = Bukkit.getPlayer(owner.get(i));
+                        if (o != null) kill(plugin, o, "내 등불이 꺼졌어요...");
                     }
                     continue;
                 }
@@ -263,6 +285,12 @@ final class RaidGimmicks {
                 nl.setDirection(d);
                 v.teleport(nl);
                 v.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, nl, 1, 0.05, 0.05, 0.05, 0);
+            }
+            boolean anyLit = false;
+            for (int lf : life) if (lf > 0) anyLit = true;
+            if (!anyLit) {
+                failed = true;
+                return false;
             }
             if (t >= PREP + LAST && wisps.isEmpty()) return false;
             if (t >= PREP + LAST + 4000) return false;
@@ -277,19 +305,201 @@ final class RaidGimmicks {
             for (TextDisplay t : labels) t.remove();
             if (cleanup) return;
             if (failed) {
-                title(r, "&c등불이 꺼졌어요", "&7워든의 음파가 경기장을 휩쓸어요");
-                sound(r, Sound.ENTITY_WARDEN_SONIC_BOOM, 0.7f);
-                for (Player p : r.alive()) hurt(p, 0.7);
-                if (r.boss != null && r.boss.isValid()) {
-                    double line = maxHp(r.boss) / Math.max(1, r.def.lines);
-                    r.boss.setHealth(Math.min(maxHp(r.boss), r.boss.getHealth() + line));
-                    r.boss.setAI(true);
-                }
+                title(r, "&c등불이 모두 꺼졌어요", "");
             } else {
                 title(r, "&a등불을 지켰어요!", "&e워든이 쓰러졌어요 · 지금 공격하세요!");
                 sound(r, Sound.ENTITY_WARDEN_DEATH, 1.4f);
                 r.stunUntil = System.currentTimeMillis() + 8000;
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ 음파 피하기
+
+    static final class Sonic implements Gimmick {
+        private final CHPlay plugin;
+        private static final int ROUNDS = 3;
+        private static final long CHARGE = 4000, GAP = 2500;
+        private int round;
+        private long roundAt;
+        private Player target;
+        private final Set<UUID> used = new HashSet<>();
+        private final Random rnd = new Random();
+
+        Sonic(CHPlay plugin, RaidService.Run r) {
+            this.plugin = plugin;
+            title(r, "&3음파 피하기", "&7표식이 찍힌 사람 &f뒤에&7 숨으세요!");
+            sound(r, Sound.ENTITY_WARDEN_ANGRY, 0.8f);
+            next(r);
+        }
+
+        private void next(RaidService.Run r) {
+            round++;
+            roundAt = System.currentTimeMillis();
+            List<Player> a = r.alive();
+            List<Player> fresh = new ArrayList<>();
+            for (Player p : a) if (!used.contains(p.getUniqueId())) fresh.add(p);
+            List<Player> pick = fresh.isEmpty() ? a : fresh;
+            target = pick.isEmpty() ? null : pick.get(rnd.nextInt(pick.size()));
+            if (target == null) return;
+            used.add(target.getUniqueId());
+            target.setGlowing(true);
+            for (Player p : r.online())
+                p.showTitle(net.kyori.adventure.title.Title.title(Text.c(p == target ? "&c표식: 나!" : "&e" + target.getName() + " &f뒤로!"),
+                        Text.c(p == target ? "&7동료들이 내 뒤에 숨을 수 있게 버티세요" : "&7워든 반대쪽, 바로 뒤에 붙으세요"),
+                        net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(2500), java.time.Duration.ofMillis(300))));
+            sound(r, Sound.ENTITY_WARDEN_SONIC_CHARGE, 1f);
+        }
+
+        @Override
+        public String label() {
+            long t = System.currentTimeMillis() - roundAt;
+            return "음파 피하기 " + round + "/" + ROUNDS + (t < CHARGE ? " · " + ((CHARGE - t) / 1000 + 1) : "");
+        }
+
+        @Override
+        public boolean tick(RaidService.Run r, long now) {
+            if (r.boss == null || !r.boss.isValid()) return false;
+            long t = now - roundAt;
+            Location from = r.boss.getLocation().add(0, 1.2, 0);
+            if (target != null && t < CHARGE) {
+                // 표식 · 모으는 빛
+                target.getWorld().spawnParticle(Particle.SCULK_CHARGE_POP, target.getLocation().add(0, 2.4, 0), 4, 0.3, 0.1, 0.3, 0);
+                from.getWorld().spawnParticle(Particle.SCULK_SOUL, from, 3, 0.4, 0.4, 0.4, 0.01);
+                if (target.isDead() || !target.isOnline() || target.getGameMode() == GameMode.SPECTATOR) {
+                    target.setGlowing(false);
+                    next(r);
+                }
+                return true;
+            }
+            if (target != null && t >= CHARGE) fire(r, from);
+            if (t >= CHARGE + GAP) {
+                if (round >= ROUNDS || r.alive().isEmpty()) return false;
+                next(r);
+            }
+            return true;
+        }
+
+        private void fire(RaidService.Run r, Location from) {
+            Player tg = target;
+            target = null;
+            tg.setGlowing(false);
+            Vector dir = tg.getLocation().toVector().subtract(from.toVector()).setY(0);
+            if (dir.lengthSquared() < 0.01) dir = new Vector(0, 0, 1);
+            dir.normalize();
+            double dist = tg.getLocation().toVector().subtract(from.toVector()).setY(0).length();
+            for (double i = 0; i < dist; i += 0.8)
+                from.getWorld().spawnParticle(Particle.SONIC_BOOM, from.clone().add(dir.clone().multiply(i)), 1, 0, 0, 0, 0);
+            sound(r, Sound.ENTITY_WARDEN_SONIC_BOOM, 1f);
+            for (Player p : r.alive()) {
+                if (p == tg) continue;
+                Vector rel = p.getLocation().toVector().subtract(tg.getLocation().toVector()).setY(0);
+                double along = rel.dot(dir);
+                double side = rel.clone().subtract(dir.clone().multiply(along)).length();
+                boolean safe = along > 0.2 && along < 6 && side < 1.3;
+                if (!safe) kill(plugin, p, "음파에 맞았어요! (표식 대상 바로 뒤에 숨어야 해요)");
+            }
+            tg.setVelocity(dir.clone().multiply(0.6).setY(0.3));
+        }
+
+        @Override
+        public void end(RaidService.Run r, boolean cleanup) {
+            if (target != null) target.setGlowing(false);
+            if (!cleanup) title(r, "&a음파를 버텼어요!", "");
+        }
+    }
+
+    // ------------------------------------------------------------------ 스컬크 센서 부수기
+
+    static final class Sensor implements Gimmick {
+        private final CHPlay plugin;
+        private final long start;
+        private static final long LAST = 20000;
+        private final Map<Location, UUID> owner = new LinkedHashMap<>();
+        private final Map<Location, org.bukkit.block.data.BlockData> before = new HashMap<>();
+        private final Map<Location, TextDisplay> labels = new HashMap<>();
+        private final Set<Location> broken = new HashSet<>();
+        private final Random rnd = new Random();
+
+        Sensor(CHPlay plugin, RaidService.Run r) {
+            this.plugin = plugin;
+            this.start = System.currentTimeMillis();
+            List<Player> who = r.alive();
+            Location c = r.def.bossAt;
+            int n = who.size();
+            double base = rnd.nextDouble() * Math.PI * 2;
+            for (int i = 0; i < n; i++) {
+                double a = base + Math.PI * 2 * i / n;
+                double rad = 7 + rnd.nextDouble() * 5;
+                Location l = ground(c, Math.cos(a) * rad, Math.sin(a) * rad).getBlock().getLocation();
+                Block b = l.getBlock();
+                before.put(l, b.getBlockData());
+                b.setType(Material.SCULK_SENSOR, false);
+                owner.put(l, who.get(i).getUniqueId());
+                String nm = who.get(i).getName();
+                labels.put(l, l.getWorld().spawn(l.clone().add(0.5, 1.6, 0.5), TextDisplay.class, e -> {
+                    e.setBillboard(Display.Billboard.CENTER);
+                    e.setPersistent(false);
+                    e.setBackgroundColor(Color.fromARGB(110, 0, 0, 0));
+                    e.text(Text.c("&b" + nm + "&f의 센서\n&7좌클릭으로 부수기"));
+                }));
+            }
+            title(r, "&3스컬크 센서 부수기", "&7내 이름이 적힌 센서를 20초 안에 부수세요!");
+            sound(r, Sound.BLOCK_SCULK_SENSOR_CLICKING, 0.8f);
+        }
+
+        @Override
+        public String label() {
+            long left = Math.max(0, (LAST - (System.currentTimeMillis() - start)) / 1000 + 1);
+            return "스컬크 센서 부수기 " + broken.size() + "/" + owner.size() + " · " + left + "초";
+        }
+
+        @Override
+        public boolean onClickBlock(RaidService.Run r, Player p, Block b) {
+            Location l = b.getLocation();
+            UUID o = owner.get(l);
+            if (o == null) return false;
+            if (broken.contains(l)) return true;
+            if (!o.equals(p.getUniqueId())) {
+                p.sendActionBar(Text.c("&c다른 사람의 센서예요!"));
+                return true;
+            }
+            broken.add(l);
+            restore(l);
+            l.getWorld().spawnParticle(Particle.SCULK_CHARGE_POP, l.clone().add(0.5, 0.5, 0.5), 20, 0.3, 0.3, 0.3, 0.05);
+            l.getWorld().playSound(l, Sound.BLOCK_SCULK_SENSOR_BREAK, 0.2f, 1f);
+            p.sendActionBar(Text.c("&a센서를 부쉈어요!"));
+            return true;
+        }
+
+        private void restore(Location l) {
+            org.bukkit.block.data.BlockData d = before.get(l);
+            if (d != null) l.getBlock().setBlockData(d, false);
+            TextDisplay t = labels.remove(l);
+            if (t != null) t.remove();
+        }
+
+        @Override
+        public boolean tick(RaidService.Run r, long now) {
+            if (broken.size() >= owner.size()) return false;
+            if (now - start >= LAST) {
+                for (Map.Entry<Location, UUID> e : owner.entrySet()) {
+                    if (broken.contains(e.getKey())) continue;
+                    Player p = Bukkit.getPlayer(e.getValue());
+                    if (p != null) kill(plugin, p, "센서가 울렸어요! (내 센서를 시간 안에 부숴야 해요)");
+                }
+                return false;
+            }
+            if (now % 1000 < 260)
+                for (Location l : owner.keySet())
+                    if (!broken.contains(l)) l.getWorld().spawnParticle(Particle.SCULK_SOUL, l.clone().add(0.5, 1, 0.5), 2, 0.2, 0.3, 0.2, 0);
+            return true;
+        }
+
+        @Override
+        public void end(RaidService.Run r, boolean cleanup) {
+            for (Location l : new ArrayList<>(owner.keySet())) restore(l);
+            if (!cleanup) title(r, "&a센서 정리 끝!", "");
         }
     }
 }

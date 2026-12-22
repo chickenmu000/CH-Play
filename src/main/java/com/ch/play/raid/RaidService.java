@@ -232,8 +232,13 @@ public final class RaidService implements Listener, TabExecutor {
         }
         sort();
         Def w = defs.get("warden");
-        if (w != null && w.gimmicks.isEmpty() && !y.getBoolean("_gimmick-v1", false)) {
-            w.gimmicks.addAll(List.of("14:silence", "7:lantern"));
+        if (w != null && !y.getBoolean("_gimmick-v2", false)) {
+            w.gimmicks.clear();
+            w.gimmicks.addAll(List.of("64:silence", "48:sonic", "32:sensor", "16:lantern"));
+            if (w.hp == 200000) {
+                w.hp = 771534;
+                w.lines = 80;
+            }
             save();
         }
     }
@@ -247,12 +252,12 @@ public final class RaidService implements Listener, TabExecutor {
 
     void save() {
         YamlConfiguration y = new YamlConfiguration();
-        y.set("_gimmick-v1", true);
+        y.set("_gimmick-v2", true);
         y.options().setHeader(List.of(
                 "레이드 (/레이드관리 로 고치는 걸 추천해요)",
                 "health 는 보스 실제 체력이에요. spigot.yml 의 attribute.maxHealth.max 를 이보다 크게 해 주세요.",
                 "hp-lines: 체력바 줄 수 · time-limit: 초 · gold: 클리어 골드(1인)",
-                "gimmicks: [\"남은줄:기믹\"] 예) \"14:silence\" (숨죽이기) · \"7:lantern\" (영혼 등불 지키기)"));
+                "gimmicks: [\"남은줄:기믹\"] silence 숨죽이기 · sonic 음파 피하기 · sensor 스컬크 센서 부수기 · lantern 영혼 등불 지키기"));
         for (Def d : defs.values()) {
             String b = "raids." + d.id + ".";
             y.set(b + "order", d.order);
@@ -315,7 +320,11 @@ public final class RaidService implements Listener, TabExecutor {
             d.lines = Math.max(1, (int) (d.hp / 10000));
             d.level = i * 10;
             d.gold = 5000 + (i - 1) * 2500;
-            if (d.id.equals("warden")) d.gimmicks.addAll(List.of("14:silence", "7:lantern"));
+            if (d.id.equals("warden")) {
+                d.hp = 771534;
+                d.lines = 80;
+                d.gimmicks.addAll(List.of("64:silence", "48:sonic", "32:sensor", "16:lantern"));
+            }
             defs.put(d.id, d);
             i++;
         }
@@ -682,6 +691,15 @@ public final class RaidService implements Listener, TabExecutor {
         if (p == null) return;
         Run r = byPlayer.get(p.getUniqueId());
         if (r != null && r.gimmick != null) r.gimmick.onAttack(r, p, e.getEntity());
+    }
+
+    /** 기믹 블록 좌클릭 (스컬크 센서 등) */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onClickBlock(PlayerInteractEvent e) {
+        if (e.getAction() != org.bukkit.event.block.Action.LEFT_CLICK_BLOCK || e.getClickedBlock() == null) return;
+        Run r = byPlayer.get(e.getPlayer().getUniqueId());
+        if (r == null || r.gimmick == null) return;
+        if (r.gimmick.onClickBlock(r, e.getPlayer(), e.getClickedBlock())) e.setCancelled(true);
     }
 
     private String job(Player p) {
