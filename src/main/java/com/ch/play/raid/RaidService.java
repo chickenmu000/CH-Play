@@ -653,15 +653,28 @@ public final class RaidService implements Listener, TabExecutor {
             finish(r, false, "보스를 소환하지 못했어요 (관리자에게 알려 주세요)", false);
             return;
         }
-        AttributeInstance a = le.getAttribute(Attribute.MAX_HEALTH);
-        if (a != null) {
-            a.setBaseValue(d.hp);
-            le.setHealth(Math.min(d.hp, a.getValue()));
+        applyHp(le, d);
+        // MythicMobs 가 소환 직후 체력을 다시 덮어쓸 수 있어서 몇 번 더 맞춰요
+        for (long t : new long[]{1, 5, 20, 40}) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (le.isValid() && r.phase == 1 && le.getHealth() >= maxHp(le) * 0.99) applyHp(le, d);
+            }, t);
         }
         le.setRemoveWhenFarAway(false);
         r.boss = le;
         r.phase = 1;
         r.endAt = System.currentTimeMillis() + d.time * 1000L;
+    }
+
+    private void applyHp(LivingEntity le, Def d) {
+        AttributeInstance a = le.getAttribute(Attribute.MAX_HEALTH);
+        if (a == null) return;
+        for (var m : new ArrayList<>(a.getModifiers())) a.removeModifier(m);
+        a.setBaseValue(d.hp);
+        if (a.getValue() < d.hp - 1)
+            plugin.getLogger().warning("[레이드] 보스 체력이 " + (long) a.getValue() + " 에서 막혀요. spigot.yml 의 attribute.maxHealth.max 를 "
+                    + (long) d.hp + " 이상으로 올리고 재시작해 주세요.");
+        le.setHealth(Math.min(d.hp, a.getValue()));
     }
 
     private void tick() {
