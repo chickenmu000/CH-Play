@@ -409,6 +409,13 @@ public final class RaidService implements Listener, TabExecutor {
     }
 
     private String status(UUID id, Def d) {
+        Player op = Bukkit.getPlayer(id);
+        long pw = op == null ? -1 : com.ch.play.life.PlayerMenuService.power(op);
+        String s = statusText(id, d);
+        return pw >= 0 ? "&6전투력 " + String.format("%,d", pw) + " &8· " + s : s;
+    }
+
+    private String statusText(UUID id, Def d) {
         int n = todayCount(id);
         if (n >= dailyMax()) return "&c오늘 횟수 끝 (" + n + "/" + dailyMax() + ")";
         Def prev = previous(d);

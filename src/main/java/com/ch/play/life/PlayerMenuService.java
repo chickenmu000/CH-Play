@@ -26,7 +26,7 @@ import java.util.*;
 /**
  * 플레이어 메뉴: 상대를 마우스 휠 클릭 (모드) · /거래 <플레이어>
  *  - 정보 보기 · 돈 보내기 · 아이템 보내기
- *  서버 → 클라: pm|uuid|이름|별명|칭호|레벨|체력|최대체력|마을|커플|내돈|돈됨 · pm_msg|글|ok/fail
+ *  서버 → 클라: pm|uuid|이름|별명|칭호|레벨|체력|최대체력|마을|커플|내돈|돈됨|전투력 · pm_msg|글|ok/fail
  *  클라 → 서버: pm_open|uuid · pm_money|uuid|금액 · pm_items|uuid
  *  /송금 <플레이어> <금액>
  */
@@ -126,7 +126,8 @@ public final class PlayerMenuService implements Listener, TabExecutor {
                     clean(call("titleOf", t.getUniqueId())), String.valueOf(t.getLevel()),
                     String.valueOf(Math.round(t.getHealth())), String.valueOf(Math.round(a == null ? 20 : a.getValue())),
                     clean(village(t)), clean(partner(t)),
-                    eco ? String.valueOf((long) Math.floor(plugin.economy().balance(p))) : "0", eco ? "1" : "0"));
+                    eco ? String.valueOf((long) Math.floor(plugin.economy().balance(p))) : "0", eco ? "1" : "0",
+                    String.valueOf(power(t))));
             return;
         }
         p.openInventory(new Menu(p, t).inv);
@@ -397,5 +398,15 @@ public final class PlayerMenuService implements Listener, TabExecutor {
             }
         }
         return out;
+    }
+
+    /** 전투력 (CH-RPGcore, 레이드 기준). 없으면 -1 */
+    public static long power(Player p) {
+        try {
+            com.ch.rpgcore.CHRPGCore c = com.ch.rpgcore.CHRPGCore.get();
+            return c == null ? -1 : c.stats().power(p);
+        } catch (Throwable t) {
+            return -1;
+        }
     }
 }
