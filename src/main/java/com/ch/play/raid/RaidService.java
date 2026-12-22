@@ -972,7 +972,7 @@ public final class RaidService implements Listener, TabExecutor {
     }
 
     private void restore(Player p, Member m) {
-        p.setSpectatorTarget(null);
+        if (p.getGameMode() == GameMode.SPECTATOR) p.setSpectatorTarget(null);
         p.setGameMode(m.mode);
         AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);
         if (a != null && !p.isDead()) p.setHealth(a.getValue());

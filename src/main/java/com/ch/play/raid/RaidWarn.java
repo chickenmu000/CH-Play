@@ -139,6 +139,11 @@ public final class RaidWarn implements Listener {
         }
 
         private void go(Entity c, Location center, Vector dir) {
+            // MythicMobs 타이머 스킬은 비동기로 돌아서, 엔티티 소환은 메인 스레드로 넘겨요
+            if (!org.bukkit.Bukkit.isPrimaryThread()) {
+                org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> go(c, center, dir));
+                return;
+            }
             Vector d = dir.clone().setY(0);
             if (d.lengthSquared() < 1e-4) d = new Vector(0, 0, 1);
             d.normalize();
