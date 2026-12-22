@@ -131,6 +131,8 @@ public final class CHPlay extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new com.ch.play.raid.RaidWarn(this), this);
         raids = new com.ch.play.raid.RaidService(this);
         getServer().getPluginManager().registerEvents(raids, this);
+        raidAdmin = new com.ch.play.raid.RaidAdmin(this, raids);
+        getServer().getPluginManager().registerEvents(raidAdmin, this);
         for (String c : new String[]{"레이드", "레이드관리"}) {
             getCommand(c).setExecutor(raids);
             getCommand(c).setTabCompleter(raids);
@@ -403,6 +405,8 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.raid.RaidService raids;
     public com.ch.play.raid.PartyService party() { return party; }
     public com.ch.play.raid.RaidService raids() { return raids; }
+    private com.ch.play.raid.RaidAdmin raidAdmin;
+    public com.ch.play.raid.RaidAdmin raidAdmin() { return raidAdmin; }
 
     @Override
     public void onDisable() {

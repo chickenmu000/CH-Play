@@ -104,6 +104,7 @@ public final class RaidService implements Listener, TabExecutor {
         boolean moving;
         final Set<Integer> fired = new HashSet<>();
         RaidGimmicks.Gimmick gimmick;
+        boolean test;
         long stunUntil;
 
         Run(Def def) {
@@ -148,14 +149,14 @@ public final class RaidService implements Listener, TabExecutor {
 
     private final CHPlay plugin;
     private final File defFile, dataFile;
-    private final LinkedHashMap<String, Def> defs = new LinkedHashMap<>();
-    private final Map<String, Run> runs = new HashMap<>();
+    final LinkedHashMap<String, Def> defs = new LinkedHashMap<>();
+    final Map<String, Run> runs = new HashMap<>();
     private final Map<UUID, Run> byPlayer = new HashMap<>();
     /** 입장 화면을 보고 있는 사람 → 레이드 ID */
     private final Map<UUID, String> viewing = new HashMap<>();
     private final Map<UUID, Long> closedAt = new HashMap<>();
     private final Set<UUID> insidePortal = new HashSet<>();
-    private YamlConfiguration data;
+    YamlConfiguration data;
     private final BukkitTask task;
 
     public RaidService(CHPlay plugin) {
@@ -175,11 +176,11 @@ public final class RaidService implements Listener, TabExecutor {
 
     // ------------------------------------------------------------------ 설정 값
 
-    private int dailyMax() {
+    int dailyMax() {
         return plugin.getConfig().getInt("raid.daily-clears", 5);
     }
 
-    private int minParty() {
+    int minParty() {
         return plugin.getConfig().getInt("raid.min-party", 2);
     }
 
@@ -287,7 +288,7 @@ public final class RaidService implements Listener, TabExecutor {
         }
     }
 
-    private void saveData() {
+    void saveData() {
         try {
             data.save(dataFile);
         } catch (IOException e) {
@@ -332,7 +333,7 @@ public final class RaidService implements Listener, TabExecutor {
 
     // 플레이어 기록 ----------------------------------------------------
 
-    private int todayCount(UUID id) {
+    int todayCount(UUID id) {
         String b = id.toString() + ".";
         if (!today().equals(data.getString(b + "day"))) return 0;
         return data.getInt(b + "count", 0);
@@ -532,8 +533,13 @@ public final class RaidService implements Listener, TabExecutor {
 
     // ------------------------------------------------------------------ 진행
 
-    private void start(Def d, List<Player> ps) {
+    void start(Def d, List<Player> ps) {
+        start(d, ps, false);
+    }
+
+    void start(Def d, List<Player> ps, boolean test) {
         Run r = new Run(d);
+        r.test = test;
         runs.put(d.id, r);
         r.moving = true;
         int i = 0;
@@ -895,6 +901,15 @@ public final class RaidService implements Listener, TabExecutor {
         r.phase = 2;
         long took = (System.currentTimeMillis() - (r.endAt - r.def.time * 1000L)) / 1000;
         String time = String.format("%d:%02d", took / 60, took % 60);
+        if (r.test) {
+            for (Player p : r.online()) {
+                p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&6&l테스트 클리어!"), Text.c("&f" + r.def.stage + " &7· " + time)));
+                plugin.msg(p, "&7테스트라서 횟수 · 보상은 없어요. 10초 뒤에 돌아가요.");
+            }
+            hud(r, System.currentTimeMillis());
+            Bukkit.getScheduler().runTaskLater(plugin, () -> close(r), 200L);
+            return;
+        }
         for (Member m : r.members.values()) {
             if (m.left) continue;
             Player p = Bukkit.getPlayer(m.id);
@@ -922,7 +937,7 @@ public final class RaidService implements Listener, TabExecutor {
         Bukkit.getScheduler().runTaskLater(plugin, () -> close(r), 200L);
     }
 
-    private void finish(Run r, boolean success, String reason, boolean now) {
+    void finish(Run r, boolean success, String reason, boolean now) {
         if (r.phase == 2) return;
         r.phase = 2;
         for (Player p : r.online()) {
@@ -982,6 +997,10 @@ public final class RaidService implements Listener, TabExecutor {
         }
         if (!s.hasPermission("chplay.admin")) {
             plugin.msg(s, "&c권한이 없어요.");
+            return true;
+        }
+        if (a.length == 0 && s instanceof Player gp) {
+            plugin.raidAdmin().openMain(gp);
             return true;
         }
         if (a.length == 0) {
