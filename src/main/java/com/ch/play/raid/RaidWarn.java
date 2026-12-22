@@ -198,7 +198,7 @@ public final class RaidWarn implements Listener {
             this.plugin = plugin;
             this.caster = caster;
             this.shape = shape;
-            this.c = c;
+            this.c = c.clone(); this.c.setYaw(0); this.c.setPitch(0); // 엔티티 각도가 장판을 기울이지 않게
             this.fwd = fwd;
             this.right = new Vector(fwd.getZ(), 0, -fwd.getX());
             this.r = r;
