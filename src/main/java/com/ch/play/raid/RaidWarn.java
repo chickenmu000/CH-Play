@@ -341,6 +341,12 @@ public final class RaidWarn implements Listener {
                 AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);
                 double max = a == null ? 20 : a.getValue();
                 double dmg = max * pct + flat / k;
+                // 무적 · 보호막 스킬(마나 배리어, 정화의 종 등)이 막을 수 있게 피해 이벤트를 먼저 보내요 (막히면 안 맞아요, 양은 그대로)
+                @SuppressWarnings({"deprecation", "removal"})
+                org.bukkit.event.entity.EntityDamageEvent ev = new org.bukkit.event.entity.EntityDamageEvent(p,
+                        org.bukkit.event.entity.EntityDamageEvent.DamageCause.CUSTOM, dmg);
+                Bukkit.getPluginManager().callEvent(ev);
+                if (ev.isCancelled()) continue;
                 p.playHurtAnimation(0);
                 p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 0.2f, 1f);
                 if (p.getHealth() - dmg <= 0) p.setHealth(0);
