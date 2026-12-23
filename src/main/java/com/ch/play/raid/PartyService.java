@@ -58,6 +58,17 @@ public final class PartyService implements Listener, TabExecutor {
 
     private void changed(Party p) {
         if (plugin.raids() != null) plugin.raids().partyChanged(p);
+        sync(p);
+    }
+
+    /** 클라 모드에 파티원 목록 (스킬 이펙트 설정 "파티원은 항상 보이기"용): party|uuid,uuid */
+    private void sync(Party p) {
+        StringJoiner j = new StringJoiner(",");
+        for (UUID u : p.members) j.add(u.toString());
+        for (UUID u : p.members) {
+            Player pl = Bukkit.getPlayer(u);
+            if (pl != null) com.ch.play.Net.send(pl, "party|" + j);
+        }
     }
 
     private void tell(Party party, String msg) {
@@ -211,12 +222,17 @@ public final class PartyService implements Listener, TabExecutor {
         Party party = byPlayer.remove(id);
         if (party == null) return;
         party.members.remove(id);
+        Player gone = Bukkit.getPlayer(id);
+        if (gone != null) com.ch.play.Net.send(gone, "party|");
         if (plugin.raids() != null) plugin.raids().leftParty(id);
         if (party.members.size() <= 1) {
             for (UUID u : party.members) {
                 byPlayer.remove(u);
                 Player p = Bukkit.getPlayer(u);
-                if (p != null) plugin.msg(p, "&7파티원이 없어서 파티가 해산됐어요.");
+                if (p != null) {
+                    plugin.msg(p, "&7파티원이 없어서 파티가 해산됐어요.");
+                    com.ch.play.Net.send(p, "party|");
+                }
             }
             party.members.clear();
             changed(party);
