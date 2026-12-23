@@ -657,6 +657,9 @@ public final class RaidService implements Listener, TabExecutor {
         applyHp(le, d);
         le.setMaximumNoDamageTicks(0);
         le.setNoDamageTicks(0);
+        le.addScoreboardTag("ch_raidboss"); // 직업 스킬이 보스는 얼리지 않게 (MythicMobs hastag)
+        le.setFireTicks(0);
+        le.setVisualFire(false);
         // MythicMobs 가 소환 직후 체력을 다시 덮어쓸 수 있어서 몇 번 더 맞춰요
         for (long t : new long[]{1, 5, 20, 40}) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -791,6 +794,12 @@ public final class RaidService implements Listener, TabExecutor {
     private static double maxHp(LivingEntity e) {
         AttributeInstance a = e.getAttribute(Attribute.MAX_HEALTH);
         return a == null ? 20 : a.getValue();
+    }
+
+    /** 레이드 보스에는 불이 안 붙어요 */
+    @EventHandler(ignoreCancelled = true)
+    public void onBossCombust(org.bukkit.event.entity.EntityCombustEvent e) {
+        if (e.getEntity().getScoreboardTags().contains("ch_raidboss")) e.setCancelled(true);
     }
 
     /** 보스가 맞은 직후 무적 시간을 바로 풀어서 다음 사람의 공격도 다 들어가게 */
