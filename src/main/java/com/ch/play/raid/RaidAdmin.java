@@ -126,6 +126,9 @@ public final class RaidAdmin implements Listener {
         h.inv.setItem(21, num(Material.EXPERIENCE_BOTTLE, "권장 장비 레벨", String.valueOf(d.level), "10"));
         h.inv.setItem(22, num(Material.GOLD_INGOT, "클리어 골드 (1인)", String.format("%,d", (long) d.gold), "1,000"));
         h.inv.setItem(23, num(Material.CLOCK, "제한 시간", d.time / 60 + "분 " + d.time % 60 + "초", "60초"));
+        h.inv.setItem(24, num(Material.AMETHYST_SHARD, "장신구 목걸이 확률 (1인)", fmtPct(d.neckChance), "5%"));
+        h.inv.setItem(25, num(Material.GOLD_NUGGET, "장신구 반지 확률 (1인)", fmtPct(d.ringChance), "5%"));
+        h.inv.setItem(26, icon(Material.EMERALD, "&d장신구 미리 받기", List.of("&7이 레이드 장신구 (목걸이 + 반지) 를", "&7랜덤 옵션으로 하나씩 받아요 (확인용)")));
 
         h.inv.setItem(15, icon(Material.TARGET, "&a테스트 입장", List.of("&7혼자 바로 들어가요", "&7(인원 · 하루 횟수 · 앞 단계 무시)", "&8클리어해도 횟수 · 보상 없음")));
         boolean running = raids.runs.containsKey(d.id);
@@ -154,6 +157,10 @@ public final class RaidAdmin implements Listener {
 
     private static String trim(double v) {
         return v == Math.floor(v) ? String.valueOf((long) v) : String.format("%.1f", v);
+    }
+
+    private static String fmtPct(double v) {
+        return (v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v)) + "%";
     }
 
     private static ItemStack num(Material m, String name, String value, String step) {
@@ -268,6 +275,16 @@ public final class RaidAdmin implements Listener {
             case 21 -> number(p, d, ct, "권장 장비 레벨", v -> d.level = (int) Math.max(0, v), () -> d.level = Math.max(0, d.level + sign * 10));
             case 22 -> number(p, d, ct, "골드", v -> d.gold = Math.max(0, v), () -> d.gold = Math.max(0, d.gold + sign * 1000));
             case 23 -> number(p, d, ct, "제한 시간(초)", v -> d.time = (int) Math.max(60, v), () -> d.time = Math.max(60, d.time + sign * 60));
+            case 26 -> {
+                if (raids.accessories == null) {
+                    plugin.msg(p, "&cCH-RPGcore 가 없어서 장신구를 만들 수 없어요.");
+                    return;
+                }
+                p.getInventory().addItem(raids.accessories.make(d, true), raids.accessories.make(d, false));
+                plugin.msg(p, "&a" + d.stage + " 장신구를 받았어요.");
+            }
+            case 24 -> number(p, d, ct, "목걸이 확률(%)", v -> d.neckChance = Math.max(0, Math.min(100, v)), () -> d.neckChance = Math.max(0, Math.min(100, d.neckChance + sign * 5)));
+            case 25 -> number(p, d, ct, "반지 확률(%)", v -> d.ringChance = Math.max(0, Math.min(100, v)), () -> d.ringChance = Math.max(0, Math.min(100, d.ringChance + sign * 5)));
             case 15 -> {
                 if (raids.runs.containsKey(d.id)) {
                     plugin.msg(p, "&c지금 다른 파티가 진행 중이에요.");

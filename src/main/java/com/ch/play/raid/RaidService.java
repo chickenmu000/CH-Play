@@ -53,6 +53,9 @@ public final class RaidService implements Listener, TabExecutor {
         }
     }
 
+    /** 레이드 장신구 (CH-RPGcore 가 있을 때만) */
+    AccessoryDrops accessories;
+
     static final class Def {
         final String id;
         int order;
@@ -60,6 +63,8 @@ public final class RaidService implements Listener, TabExecutor {
         double hp = 100000;
         int lines = 10, level = 0, time = 900;
         double gold = 10000;
+        /** 장신구 드랍 확률 % (파티원마다 따로) */
+        double neckChance = 15, ringChance = 25;
         Location arena, bossAt;
         String portalWorld;
         int[] p1, p2;
@@ -180,6 +185,13 @@ public final class RaidService implements Listener, TabExecutor {
         this.defFile = new File(plugin.getDataFolder(), "raids.yml");
         this.dataFile = new File(plugin.getDataFolder(), "raid_players.yml");
         load();
+        if (Bukkit.getPluginManager().isPluginEnabled("CH-RPGcore")) {
+            try {
+                accessories = new AccessoryDrops(plugin);
+            } catch (Throwable t) {
+                plugin.getLogger().warning("레이드 장신구 드랍을 켜지 못했어요: " + t);
+            }
+        }
         data = YamlConfiguration.loadConfiguration(dataFile);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 5L);
     }
@@ -237,6 +249,8 @@ public final class RaidService implements Listener, TabExecutor {
             d.level = c.getInt("recommended-level", 0);
             d.time = Math.max(60, c.getInt("time-limit", 900));
             d.gold = c.getDouble("gold", 10000);
+            d.neckChance = c.getDouble("accessory.necklace-chance", 15);
+            d.ringChance = c.getDouble("accessory.ring-chance", 25);
             d.arena = c.getLocation("arena");
             d.bossAt = c.getLocation("boss-spawn");
             d.portalWorld = c.getString("portal.world");
@@ -296,6 +310,8 @@ public final class RaidService implements Listener, TabExecutor {
             y.set(b + "arena", d.arena);
             y.set(b + "boss-spawn", d.bossAt);
             y.set(b + "gimmicks", d.gimmicks);
+            y.set(b + "accessory.necklace-chance", d.neckChance);
+            y.set(b + "accessory.ring-chance", d.ringChance);
             if (d.portalWorld != null) y.set(b + "portal.world", d.portalWorld);
             if (d.p1 != null) y.set(b + "portal.pos1", List.of(d.p1[0], d.p1[1], d.p1[2]));
             if (d.p2 != null) y.set(b + "portal.pos2", List.of(d.p2[0], d.p2[1], d.p2[2]));
@@ -1077,6 +1093,7 @@ public final class RaidService implements Listener, TabExecutor {
                 p.getInventory().addItem(it).values().forEach(l -> p.getWorld().dropItemNaturally(p.getLocation(), l));
                 p.sendMessage(Text.c("&6[레이드] &f보상: ").append(it.effectiveName()).append(Text.c(" &7x" + it.getAmount())));
             }
+            if (accessories != null) accessories.roll(p, r.def);
             plugin.msg(p, "&7오늘 클리어 " + todayCount(m.id) + "/" + dailyMax() + " · 10초 뒤에 돌아가요.");
             if (plugin.achievements() != null) plugin.achievements().add(p, "raid", 1);
         }
