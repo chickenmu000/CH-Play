@@ -303,6 +303,10 @@ public final class RaidService implements Listener, TabExecutor {
             defs.put(id, d);
         }
         sort();
+        if (!y.getBoolean("_gear-v1", false)) {
+            for (Def d : defs.values()) if (d.gear <= 0) d.gear = defaultGear(d);
+            save();
+        }
         Def w = defs.get("warden");
         if (w != null && !y.getBoolean("_gimmick-v2", false)) {
             w.gimmicks.clear();
@@ -315,6 +319,27 @@ public final class RaidService implements Listener, TabExecutor {
         }
     }
 
+    /** 기본 권장 장비 (점수 = 등급 × 20 + 강화) */
+    private static final Map<String, Integer> GEAR = Map.ofEntries(
+            Map.entry("warden", 5),        // 도전자 +5
+            Map.entry("wither", 10),       // 도전자 +10
+            Map.entry("ender_dragon", 15), // 도전자 +15
+            Map.entry("skeleton", 20),     // 숙련자 +0
+            Map.entry("arachne", 28),      // 숙련자 +8
+            Map.entry("ember_claw", 35),   // 숙련자 +15
+            Map.entry("rock_dragon", 40),  // 장인 +0
+            Map.entry("anubis", 50),       // 장인 +10
+            Map.entry("kragan", 60),       // 초월자 +0
+            Map.entry("furacas", 70),      // 초월자 +10
+            Map.entry("zeus", 80));        // 초월자 +20
+
+    private static int defaultGear(Def d) {
+        Integer g = GEAR.get(d.id);
+        if (g != null) return g;
+        int[] byOrder = {5, 10, 15, 20, 28, 35, 40, 50, 60, 70, 80};
+        return byOrder[Math.max(0, Math.min(byOrder.length - 1, d.order - 1))];
+    }
+
     private void sort() {
         List<Def> l = new ArrayList<>(defs.values());
         l.sort(Comparator.comparingInt(d -> d.order));
@@ -325,6 +350,7 @@ public final class RaidService implements Listener, TabExecutor {
     void save() {
         YamlConfiguration y = new YamlConfiguration();
         y.set("_gimmick-v2", true);
+        y.set("_gear-v1", true);
         if (portalWorld != null) y.set("portal.world", portalWorld);
         if (portal1 != null) y.set("portal.pos1", List.of(portal1[0], portal1[1], portal1[2]));
         if (portal2 != null) y.set("portal.pos2", List.of(portal2[0], portal2[1], portal2[2]));
@@ -391,6 +417,7 @@ public final class RaidService implements Listener, TabExecutor {
         for (Object[] r : l) {
             Def d = new Def((String) r[0]);
             d.order = i;
+            d.gear = GEAR.getOrDefault(d.id, 0);
             d.stage = (String) r[1];
             d.mob = (String) r[2];
             d.boss = (String) r[3];
