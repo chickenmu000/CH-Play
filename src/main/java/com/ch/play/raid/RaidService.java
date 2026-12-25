@@ -65,6 +65,8 @@ public final class RaidService implements Listener, TabExecutor {
         double gold = 10000;
         /** 장신구 드랍 확률 % (파티원마다 따로) */
         double neckChance = 15, ringChance = 25;
+        /** 권장 장비 점수 (0 = 없음). 예) 숙련자 +10 = 30 */
+        int gear = 0;
         Location arena, bossAt;
         String portalWorld;
         int[] p1, p2;
@@ -91,6 +93,8 @@ public final class RaidService implements Listener, TabExecutor {
         Location back;
         GameMode mode;
         boolean dead, left;
+        /** 권장 장비 미달 배율 (피해량 · 치유량) */
+        double mul = 1;
 
         Member(Player p) {
             this.id = p.getUniqueId();
@@ -191,13 +195,45 @@ public final class RaidService implements Listener, TabExecutor {
             } catch (Throwable t) {
                 plugin.getLogger().warning("레이드 장신구 드랍을 켜지 못했어요: " + t);
             }
+            try {
+                gearCheck = new GearCheck(plugin);
+                com.ch.rpgcore.api.HealHook.multiplier = (c, t) -> mulOf(c) * mulOf(t);
+            } catch (Throwable t) {
+                plugin.getLogger().warning("레이드 권장 장비 치유 감소를 켜지 못했어요 (CH-RPGcore 1.26.0 이상 필요): " + t);
+            }
         }
         data = YamlConfiguration.loadConfiguration(dataFile);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 5L);
     }
 
+    GearCheck gearCheck;
+
+    /** 레이드 중 권장 장비 미달이면 1 보다 작아요 */
+    double mulOf(Player p) {
+        if (p == null) return 1;
+        Run r = byPlayer.get(p.getUniqueId());
+        Member m = r == null ? null : r.members.get(p.getUniqueId());
+        return m == null ? 1 : m.mul;
+    }
+
+    /** 권장 장비 미달이면 피해량 감소 (다른 플러그인이 피해를 다 정한 뒤) */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onGearDamage(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (e.getEntity() instanceof Player) return;
+        Player p = e.getDamager() instanceof Player pp ? pp
+                : e.getDamager() instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Player ps ? ps : null;
+        double mul = mulOf(p);
+        if (mul < 1) e.setDamage(e.getDamage() * mul);
+    }
+
     public void shutdown() {
         task.cancel();
+        if (gearCheck != null) {
+            try {
+                com.ch.rpgcore.api.HealHook.multiplier = null;
+            } catch (Throwable ignored) {
+            }
+        }
         for (Run r : new ArrayList<>(runs.values())) finish(r, false, "서버가 꺼져요", true);
         saveData();
     }
@@ -251,6 +287,7 @@ public final class RaidService implements Listener, TabExecutor {
             d.gold = c.getDouble("gold", 10000);
             d.neckChance = c.getDouble("accessory.necklace-chance", 15);
             d.ringChance = c.getDouble("accessory.ring-chance", 25);
+            d.gear = Math.max(0, c.getInt("recommended-gear", 0));
             d.arena = c.getLocation("arena");
             d.bossAt = c.getLocation("boss-spawn");
             d.portalWorld = c.getString("portal.world");
@@ -312,6 +349,7 @@ public final class RaidService implements Listener, TabExecutor {
             y.set(b + "gimmicks", d.gimmicks);
             y.set(b + "accessory.necklace-chance", d.neckChance);
             y.set(b + "accessory.ring-chance", d.ringChance);
+            y.set(b + "recommended-gear", d.gear);
             if (d.portalWorld != null) y.set(b + "portal.world", d.portalWorld);
             if (d.p1 != null) y.set(b + "portal.pos1", List.of(d.p1[0], d.p1[1], d.p1[2]));
             if (d.p2 != null) y.set(b + "portal.pos2", List.of(d.p2[0], d.p2[1], d.p2[2]));
@@ -535,8 +573,18 @@ public final class RaidService implements Listener, TabExecutor {
         else note = "";
         Net.send(p, "raid_open|" + d.id + "|" + clean(d.stage) + "|" + clean(d.boss) + "|" + d.level + "|" + (leader ? 1 : 0)
                 + "|" + todayCount(p.getUniqueId()) + "|" + dailyMax() + "|" + ms + "|" + rw + "|" + clean(note) + "|" + d.time
-                + "|" + page + "|" + all.size() + "|" + (locked ? 1 : 0) + "|" + clean(lockText));
+                + "|" + page + "|" + all.size() + "|" + (locked ? 1 : 0) + "|" + clean(lockText) + gearFields(p, d));
         viewing.put(p.getUniqueId(), d.id);
+    }
+
+    private String gearFields(Player p, Def d) {
+        if (gearCheck == null || d.gear <= 0) return "";
+        try {
+            double mine = gearCheck.score(p);
+            return "|" + clean(gearCheck.text(d.gear)) + "|" + clean(gearCheck.text(mine)) + "|" + Math.round(gearCheck.penalty(mine, d.gear));
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     private static String clean(String s) {
@@ -633,7 +681,18 @@ public final class RaidService implements Listener, TabExecutor {
         r.moving = true;
         int i = 0;
         for (Player m : ps) {
-            r.members.put(m.getUniqueId(), new Member(m));
+            Member mem = new Member(m);
+            r.members.put(m.getUniqueId(), mem);
+            if (gearCheck != null && d.gear > 0) {
+                try {
+                    double mine = gearCheck.score(m);
+                    double pen = gearCheck.penalty(mine, d.gear);
+                    mem.mul = 1 - pen / 100.0;
+                    if (pen > 0) plugin.msg(m, "&c⚠ 장비가 권장보다 낮아요 &7(내 장비 &f" + gearCheck.text(mine) + " &7/ 권장 &f"
+                            + gearCheck.text(d.gear) + "&7) &c→ 피해량 · 치유량 -" + Math.round(pen) + "%");
+                } catch (Throwable ignored) {
+                }
+            }
             byPlayer.put(m.getUniqueId(), r);
             viewing.remove(m.getUniqueId());
             Net.send(m, "raid_close");

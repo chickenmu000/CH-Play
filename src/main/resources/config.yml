@@ -243,6 +243,11 @@ campfire:
 
 # 레이드 (/레이드관리 · raids.yml)
 raid:
+  # 권장 장비 (보스마다 /레이드관리 에서 정해요). 장비 5개 평균 점수 = 등급 순서 × 20 + 강화
+  gear-tiers: [도전자, 숙련자, 장인, 초월자]
+  # 권장보다 1점 낮을 때마다 피해량 · 치유량 감소 % / 최대 %
+  gear-penalty-per-point: 3
+  gear-penalty-max: 90
   # 하루 클리어 가능 횟수 (실패는 안 셈)
   daily-clears: 5
   # 최소 파티 인원 (최대 4명)

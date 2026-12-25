@@ -81,7 +81,7 @@ public final class RaidAdmin implements Listener {
             boolean ready = d.arena != null && d.bossAt != null && raids.portalReady();
             List<String> lore = new ArrayList<>();
             lore.add("&7보스: &f" + d.boss);
-            lore.add("&7체력 &f" + String.format("%,d", (long) d.hp) + " &8· &7" + d.lines + "줄 &8· &7권장 " + d.level);
+            lore.add("&7체력 &f" + String.format("%,d", (long) d.hp) + " &8· &7" + d.lines + "줄 &8· &7권장 " + gearText(d));
             lore.add("&7골드 &f" + String.format("%,d", (long) d.gold) + " &8· &7제한 " + d.time / 60 + "분 &8· &7보상 " + d.rewards.size() + "개");
             lore.add("");
             lore.add((d.arena != null ? "&a✔" : "&c✘") + " &7경기장  " + (d.bossAt != null ? "&a✔" : "&c✘") + " &7보스 위치");
@@ -123,7 +123,10 @@ public final class RaidAdmin implements Listener {
 
         h.inv.setItem(19, num(Material.RED_DYE, "체력", String.format("%,d", (long) d.hp), "50,000"));
         h.inv.setItem(20, num(Material.PAPER, "체력바 줄 수", d.lines + "줄", "5"));
-        h.inv.setItem(21, num(Material.EXPERIENCE_BOTTLE, "권장 장비 레벨", String.valueOf(d.level), "10"));
+        h.inv.setItem(21, icon(Material.NETHERITE_CHESTPLATE, "&e권장 장비 &f" + gearText(d), List.of(
+                "&7장비 5개(무기 + 방어구 4) 평균이 이보다 낮으면", "&7피해량 · 치유량이 줄어요 (1점당 3%, 최대 90%)",
+                "&8점수: 등급 × 20 + 강화 (숙련자 +10 = 30)", "", "&7좌클릭 +1 · 우클릭 -1",
+                "&7쉬프트 클릭: 채팅에 입력 (예: 숙련자 10, 0 = 끄기)")));
         h.inv.setItem(22, num(Material.GOLD_INGOT, "클리어 골드 (1인)", String.format("%,d", (long) d.gold), "1,000"));
         h.inv.setItem(23, num(Material.CLOCK, "제한 시간", d.time / 60 + "분 " + d.time % 60 + "초", "60초"));
         h.inv.setItem(24, num(Material.AMETHYST_SHARD, "장신구 목걸이 확률 (1인)", fmtPct(d.neckChance), "5%"));
@@ -272,7 +275,24 @@ public final class RaidAdmin implements Listener {
             }
             case 19 -> number(p, d, ct, "체력", v -> d.hp = Math.max(1000, v), () -> d.hp = Math.max(1000, d.hp + sign * 50000));
             case 20 -> number(p, d, ct, "줄 수", v -> d.lines = (int) Math.max(1, v), () -> d.lines = Math.max(1, d.lines + sign * 5));
-            case 21 -> number(p, d, ct, "권장 장비 레벨", v -> d.level = (int) Math.max(0, v), () -> d.level = Math.max(0, d.level + sign * 10));
+            case 21 -> {
+                if (ct.isShiftClick()) {
+                    ask(p, "&b" + d.stage + " · 권장 장비 &7를 채팅에 입력하세요. 예) &f숙련자 10 &7/ 끄기: &f0 &7(취소: 취소)", text -> {
+                        int v = raids.gearCheck == null ? -1 : raids.gearCheck.parse(text);
+                        if (v < 0) plugin.msg(p, "&c못 읽었어요. 예) 숙련자 10");
+                        else {
+                            d.gear = v;
+                            raids.save();
+                            plugin.msg(p, "&a저장했어요: " + gearText(d));
+                        }
+                        openRaid(p, d);
+                    });
+                    return;
+                }
+                d.gear = Math.max(0, d.gear + sign);
+                raids.save();
+                openRaid(p, d);
+            }
             case 22 -> number(p, d, ct, "골드", v -> d.gold = Math.max(0, v), () -> d.gold = Math.max(0, d.gold + sign * 1000));
             case 23 -> number(p, d, ct, "제한 시간(초)", v -> d.time = (int) Math.max(60, v), () -> d.time = Math.max(60, d.time + sign * 60));
             case 26 -> {
@@ -387,5 +407,10 @@ public final class RaidAdmin implements Listener {
         raids.save();
         p.sendActionBar(Text.c("&a통합 포탈 모서리 " + (first ? 1 : 2) + ": &f" + Arrays.toString(pos)));
         p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, b.getLocation().add(0.5, 1.1, 0.5), 10, 0.3, 0.2, 0.3, 0);
+    }
+
+    private String gearText(RaidService.Def d) {
+        if (d.gear <= 0) return "&7없음";
+        return raids.gearCheck == null ? String.valueOf(d.gear) : raids.gearCheck.text(d.gear);
     }
 }
