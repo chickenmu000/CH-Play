@@ -130,6 +130,19 @@ public final class StationRegistry {
             ranchDefaults();
             save();
         }
+        // 2.61.0: 채광 → 정제된 돌, 상급 벌목 → 고대 목재 (한 번만)
+        if (!y.getBoolean("_mat-v2", false)) {
+            double[] stone = {0, 10, 15, 20};
+            for (int tier = 1; tier <= 3; tier++) {
+                StationType m = types.get(WorkType.MINING.korean + "_" + StationType.tierName(tier));
+                if (m != null && m.products.stream().noneMatch(pr -> "refined_stone".equals(Materials.idOf(pr.item))))
+                    m.products.add(new StationType.Product(Materials.refinedStone(1), stone[tier]));
+            }
+            StationType lum = types.get(WorkType.LUMBER.korean + "_" + StationType.tierName(3));
+            if (lum != null && lum.products.stream().noneMatch(pr -> "ancient_wood".equals(Materials.idOf(pr.item))))
+                lum.products.add(new StationType.Product(Materials.ancientWood(1), 10));
+            save();
+        }
         // 2.60.0: 모든 작업장 펠 5칸 (한 번만)
         if (!y.getBoolean("_slots-5", false)) {
             for (StationType t : types.values()) t.slots = 5;
@@ -141,6 +154,7 @@ public final class StationRegistry {
         YamlConfiguration y = new YamlConfiguration();
         y.set("_craft-added", true);
         y.set("_slots-5", true);
+        y.set("_mat-v2", true);
         y.set("_ranch-added", true);
         if (feedV1) y.set("_feed-v1", true);
         if (feedV2) y.set("_feed-v2", true);

@@ -364,8 +364,21 @@ public final class StationService {
         return null;
     }
 
+    /** 펠 결정: 일하는 펠마다 희귀도별 확률 (일반 0.5% ~ 전설 3%) */
+    private void palCrystal(Station st) {
+        if (!plugin.getConfig().getBoolean("station.pal-crystal.enabled", true)) return;
+        double per = plugin.getConfig().getDouble("station.pal-crystal.per-rarity", 0.5);
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        for (Station.Worker w : st.workers) {
+            PalType pt = plugin.pals().type(w.type());
+            int rar = pt == null ? 1 : Math.max(1, Math.min(6, pt.rarity));
+            if (r.nextDouble() * 100 < per * rar) add(st.storage, Materials.palCrystal(1));
+        }
+    }
+
     private void produce(Station st, StationType t) {
         if (st.active) fx.done(st, t, st.bukkitWorld());
+        palCrystal(st);
         if (t.work == com.ch.play.pal.WorkType.CRAFT) {
             CraftRecipe cr = plugin.recipes().get(st.recipe);
             if (cr != null && hasIngredients(st.input, cr)) {

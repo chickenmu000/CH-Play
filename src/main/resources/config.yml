@@ -113,6 +113,10 @@ station:
   # 낚시터: 내가 등록한 물고기(fish_db.yml)를 잡아요 · 보관함 칸 수
   fish-custom: true
   fish-storage: 15
+  # 펠 결정: 생산할 때마다 일하는 펠 1마리당 (희귀도 × per-rarity)% (일반 0.5% ~ 전설 3%)
+  pal-crystal:
+    enabled: true
+    per-rarity: 0.5
 
 # 개척 레벨 (마인크래프트 레벨과 따로)
 pioneer:
@@ -258,6 +262,8 @@ raid:
   # 권장보다 1점 낮을 때마다 피해량 · 치유량 감소 % / 최대 %
   gear-penalty-per-point: 3
   gear-penalty-max: 90
+  # 클리어하면 1인 이 확률(%)로 심연 조각 (1~3단계 1개 · 4~7단계 2개 · 8단계~ 3개)
+  abyss-shard-chance: 50
   # 하루 클리어 가능 횟수 (실패는 안 셈)
   daily-clears: 5
   # 최소 파티 인원 (최대 4명)

@@ -32,6 +32,47 @@ public final class Materials {
     }
 
     /** 황금 밀: 농장에서 나와요. 펠은 이것만 먹어요 */
+    // ── 2.61.0 재료 ──
+    public static ItemStack charcoalLump(int n) {
+        return make(Material.CHARCOAL, "charcoal_lump", "&f숯 덩어리", List.of("&7원목을 구워 만든 단단한 숯.", "&7강철을 만들 때 연료로 써요.", "&8재료 · 하급"), n);
+    }
+
+    public static ItemStack refinedStone(int n) {
+        return make(Material.BRICK, "refined_stone", "&f정제된 돌", List.of("&7반듯하게 깎아 다듬은 돌.", "&8재료 · 하급"), n);
+    }
+
+    public static ItemStack cloth(int n) {
+        return make(Material.PAPER, "cloth", "&f천", List.of("&7섬유를 촘촘하게 짠 천.", "&8재료 · 하급"), n);
+    }
+
+    public static ItemStack metalPlate(int n) {
+        return make(Material.NETHERITE_SCRAP, "metal_plate", "&b금속판", List.of("&7강철을 두드려 편 판.", "&8재료 · 중급"), n);
+    }
+
+    public static ItemStack cutGem(int n) {
+        return make(Material.PRISMARINE_CRYSTALS, "cut_gem", "&b가공한 보석", List.of("&7반짝이게 깎은 보석.", "&8재료 · 중급"), n);
+    }
+
+    public static ItemStack sturdyRope(int n) {
+        return make(Material.RABBIT_HIDE, "sturdy_rope", "&b튼튼한 밧줄", List.of("&7천과 가죽을 엮은 밧줄.", "&8재료 · 중급"), n);
+    }
+
+    public static ItemStack palCrystal(int n) {
+        return make(Material.AMETHYST_SHARD, "pal_crystal", "&d펠 결정", List.of("&7펠이 열심히 일하면 가끔 생기는 결정.", "&7희귀한 펠일수록 잘 나와요.", "&8재료 · 중급"), n);
+    }
+
+    public static ItemStack manaIngot(int n) {
+        return make(Material.COPPER_INGOT, "mana_ingot", "&5마력 주괴", List.of("&7펠 결정의 힘을 머금은 금속.", "&8재료 · 상급"), n);
+    }
+
+    public static ItemStack ancientWood(int n) {
+        return make(Material.PHANTOM_MEMBRANE, "ancient_wood", "&5고대 목재", List.of("&7오래된 나무에서만 나오는 목재.", "&7상급 벌목 작업장에서 가끔 나와요.", "&8재료 · 상급"), n);
+    }
+
+    public static ItemStack abyssShard(int n) {
+        return make(Material.ECHO_SHARD, "abyss_shard", "&5심연 조각", List.of("&7레이드 보스에게서 얻은 어두운 조각.", "&8재료 · 상급 · 레이드"), n);
+    }
+
     public static ItemStack goldenWheat(int n) {
         return make(Material.WHEAT, "golden_wheat", "&6황금 밀", List.of(
                 "&7금빛으로 반짝이는 특별한 밀.",
@@ -99,6 +140,16 @@ public final class Materials {
             case "steel", "강철" -> steel(n);
             case "golden_wheat", "황금밀", "황금_밀" -> goldenWheat(n);
             case "hard_plank", "단단한판자", "단단한_판자" -> hardPlank(n);
+            case "charcoal_lump", "숯덩어리", "숯_덩어리" -> charcoalLump(n);
+            case "refined_stone", "정제된돌", "정제된_돌" -> refinedStone(n);
+            case "cloth", "천" -> cloth(n);
+            case "metal_plate", "금속판" -> metalPlate(n);
+            case "cut_gem", "가공한보석", "가공한_보석" -> cutGem(n);
+            case "sturdy_rope", "튼튼한밧줄", "튼튼한_밧줄" -> sturdyRope(n);
+            case "pal_crystal", "펠결정", "펠_결정" -> palCrystal(n);
+            case "mana_ingot", "마력주괴", "마력_주괴" -> manaIngot(n);
+            case "ancient_wood", "고대목재", "고대_목재" -> ancientWood(n);
+            case "abyss_shard", "심연조각", "심연_조각" -> abyssShard(n);
             default -> null;
         };
     }

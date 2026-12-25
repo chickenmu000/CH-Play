@@ -236,6 +236,19 @@ public final class TechRegistry {
             matAdded = true;
             save();
         }
+        matV2 = y.getBoolean("_mat-v2", false);
+        if (!matV2) {
+            // 2.61.0 새 재료 연구 (개척 레벨, 연구 포인트)
+            Object[][] l = {{"숯덩어리", 1, 1}, {"정제된돌", 2, 1}, {"천", 3, 1},
+                    {"금속판", 12, 2}, {"가공한보석", 15, 2}, {"튼튼한밧줄", 15, 2},
+                    {"마력주괴", 30, 3}};
+            for (Object[] o : l) {
+                String ref = "recipe:" + o[0];
+                if (entries.values().stream().noneMatch(x -> x.ref.equals(ref))) def(ref, (Integer) o[1], (Integer) o[2]);
+            }
+            matV2 = true;
+            save();
+        }
         expeditionAdded = y.getBoolean("_expedition-added", false);
         if (!expeditionAdded) {
             if (entries.values().stream().noneMatch(x -> x.ref.equals("expedition"))) def("expedition", 5, 2, Material.OAK_PLANKS, 16, Material.MAP, 1, Material.COMPASS, 1);
@@ -249,6 +262,7 @@ public final class TechRegistry {
     private boolean order2;
 
     private boolean matAdded;
+    private boolean matV2;
 
     private boolean fishrodAdded;
 
@@ -261,6 +275,7 @@ public final class TechRegistry {
         if (expeditionAdded) y.set("_expedition-added", true);
         if (order2) y.set("_order-v2", true);
         if (matAdded) y.set("_mat-v1", true);
+        if (matV2) y.set("_mat-v2", true);
         if (benchAdded) y.set("_bench-v1", true);
         if (bench2) y.set("_bench-v2", true);
         if (bench3) y.set("_bench-v3", true);
@@ -670,6 +685,14 @@ public final class TechRegistry {
         matAdded = true;
         def("recipe:강철", 1, 1);
         def("recipe:단단한판자", 1, 1);
+        def("recipe:숯덩어리", 1, 1);
+        def("recipe:정제된돌", 2, 1);
+        def("recipe:천", 3, 1);
+        def("recipe:금속판", 12, 2);
+        def("recipe:가공한보석", 15, 2);
+        def("recipe:튼튼한밧줄", 15, 2);
+        def("recipe:마력주괴", 30, 3);
+        matV2 = true;
         def("foodbox", 1, 1, Material.OAK_PLANKS, 16);
         def("guestbook", 2, 1, Material.OAK_PLANKS, 8, Material.BOOK, 1);
         guestbookAdded = true;

@@ -63,6 +63,10 @@ public final class RecipeRegistry {
                             ? Materials.goldenWheat(it.getAmount()) : it);
             save();
         }
+        if (!y.getBoolean("_mat-v2", false) || !f.exists()) {
+            addMaterialsV2();
+            save();
+        }
         if (!matV1) {
             // 하급 제작대 레시피 정리: 기존 하급 레시피는 빼고 강철 · 단단한 판자
             recipes.values().removeIf(r -> r.tier <= 1);
@@ -112,11 +116,41 @@ public final class RecipeRegistry {
         recipes.put(hp.id, hp);
     }
 
+    /** 2.61.0: 새 재료 레시피 (없을 때만) + 강철 = 철 8 + 숯 덩어리 1 */
+    private void addMaterialsV2() {
+        Object[][] l = {
+                {"숯덩어리", Materials.charcoalLump(2), 1, 20, new ItemStack[]{new ItemStack(Material.OAK_LOG, 8)}},
+                {"정제된돌", Materials.refinedStone(1), 1, 20, new ItemStack[]{new ItemStack(Material.COBBLESTONE, 16)}},
+                {"천", Materials.cloth(1), 1, 30, new ItemStack[]{Materials.fiber(4)}},
+                {"금속판", Materials.metalPlate(1), 2, 45, new ItemStack[]{Materials.steel(2), Materials.charcoalLump(1)}},
+                {"가공한보석", Materials.cutGem(1), 2, 60, new ItemStack[]{new ItemStack(Material.DIAMOND, 1), new ItemStack(Material.EMERALD, 2)}},
+                {"튼튼한밧줄", Materials.sturdyRope(1), 2, 40, new ItemStack[]{Materials.cloth(2), Materials.toughLeather(1)}},
+                {"마력주괴", Materials.manaIngot(1), 3, 90, new ItemStack[]{Materials.metalPlate(2), Materials.palCrystal(1)}},
+        };
+        for (Object[] f : l) {
+            String id = (String) f[0];
+            if (recipes.containsKey(id)) continue;
+            CraftRecipe r = new CraftRecipe(id, (ItemStack) f[1]);
+            r.tier = (Integer) f[2];
+            r.seconds = (Integer) f[3];
+            for (ItemStack it : (ItemStack[]) f[4]) r.ingredients.add(it);
+            recipes.put(id, r);
+        }
+        CraftRecipe st = recipes.get("강철");
+        if (st != null && st.ingredients.size() == 1 && st.ingredients.get(0).getType() == Material.IRON_INGOT
+                && Materials.idOf(st.ingredients.get(0)) == null && st.ingredients.get(0).getAmount() == 10) {
+            st.ingredients.clear();
+            st.ingredients.add(new ItemStack(Material.IRON_INGOT, 8));
+            st.ingredients.add(Materials.charcoalLump(1));
+        }
+    }
+
     public void save() {
         YamlConfiguration y = new YamlConfiguration();
         if (matV1) y.set("_mat-v1", true);
         if (feedV1) y.set("_feed-v1", true);
         y.set("_golden-v1", true);
+        y.set("_mat-v2", true);
         for (CraftRecipe r : recipes.values()) {
             y.set(r.id + ".result", r.result);
             y.set(r.id + ".seconds", r.seconds);

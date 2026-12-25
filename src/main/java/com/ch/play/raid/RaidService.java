@@ -240,6 +240,15 @@ public final class RaidService implements Listener, TabExecutor {
 
     // ------------------------------------------------------------------ 설정 값
 
+    /** 심연 조각 (재료): 1인 확률 · 1~3단계 1개 / 4~7단계 2개 / 8단계~ 3개 */
+    double shardChance() {
+        return plugin.getConfig().getDouble("raid.abyss-shard-chance", 50);
+    }
+
+    int shardCount(Def d) {
+        return d.order <= 3 ? 1 : d.order <= 7 ? 2 : 3;
+    }
+
     int dailyMax() {
         return plugin.getConfig().getInt("raid.daily-clears", 5);
     }
@@ -577,6 +586,10 @@ public final class RaidService implements Listener, TabExecutor {
                 double ch = neck ? d.neckChance : d.ringChance;
                 if (ch > 0) rw.add(spec(look) + "~" + clean(accessories.name(d, neck)) + " (장신구 · 랜덤 옵션)~" + pct(ch));
             }
+        }
+        if (shardChance() > 0) {
+            int n = shardCount(d);
+            rw.add(spec(com.ch.play.station.Materials.abyssShard(n)) + "~심연 조각 x" + n + "~" + pct(shardChance()));
         }
         for (Reward r : d.rewards) {
             if (rw.length() > 1500) break;
@@ -1195,6 +1208,11 @@ public final class RaidService implements Listener, TabExecutor {
                 p.sendMessage(Text.c("&6[레이드] &f보상: ").append(it.effectiveName()).append(Text.c(" &7x" + it.getAmount())));
             }
             if (accessories != null) accessories.roll(p, r.def);
+            if (Math.random() * 100 < shardChance()) {
+                ItemStack sh = com.ch.play.station.Materials.abyssShard(shardCount(r.def));
+                p.getInventory().addItem(sh).values().forEach(l -> p.getWorld().dropItemNaturally(p.getLocation(), l));
+                plugin.msg(p, "&6[레이드] &f보상: &5심연 조각 &7x" + sh.getAmount());
+            }
             plugin.msg(p, "&7오늘 클리어 " + todayCount(m.id) + "/" + dailyMax() + " · 10초 뒤에 돌아가요.");
             if (plugin.achievements() != null) plugin.achievements().add(p, "raid", 1);
         }
