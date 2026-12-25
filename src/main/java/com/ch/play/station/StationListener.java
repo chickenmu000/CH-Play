@@ -46,11 +46,23 @@ public final class StationListener implements Listener {
             p.sendActionBar(Text.c("&c작업장은 내 땅 안에만 설치할 수 있어요."));
             return;
         }
-        int max = plugin.getConfig().getInt("stations-per-plot", 8);
+        int max = stationLimit(plot);
         if (max > 0 && svc().countIn(plot) >= max) {
             e.setCancelled(true);
-            plugin.msg(p, "&c땅 하나에 작업장은 " + max + "개까지예요.");
+            plugin.msg(p, "&c이 땅에는 작업장을 " + max + "개까지 설치할 수 있어요. &7(땅 주인 개척 레벨 "
+                    + plugin.getConfig().getInt("station-limit.every-levels", 5) + "마다 +"
+                    + plugin.getConfig().getInt("station-limit.add", 2) + "개)");
         }
+    }
+
+    /** 땅(마을)마다 작업장 최대 수 = 기본 + (주인 개척 레벨 / N) × 추가 */
+    private int stationLimit(Plot plot) {
+        int base = plugin.getConfig().getInt("station-limit.base", 5);
+        if (base <= 0) return 0;
+        int every = Math.max(1, plugin.getConfig().getInt("station-limit.every-levels", 5));
+        int add = plugin.getConfig().getInt("station-limit.add", 2);
+        int lv = plot.owner == null ? 1 : Math.max(1, plugin.tech().data(plot.owner).level);
+        return base + (lv / every) * add;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

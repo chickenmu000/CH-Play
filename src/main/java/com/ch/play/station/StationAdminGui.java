@@ -199,10 +199,10 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
             save();
         });
 
-        ItemStack slots = Text.item(Material.ARMOR_STAND, "&e펠 칸 &f" + t.slots, List.of("", "&e좌클릭: +1  &e우클릭: -1 &8(1~3)"));
+        ItemStack slots = Text.item(Material.ARMOR_STAND, "&e펠 칸 &f" + t.slots, List.of("", "&e좌클릭: +1  &e우클릭: -1 &8(1~5)"));
         slots.setAmount(t.slots);
         set(14, slots, (p, c) -> {
-            t.slots = Math.max(1, Math.min(3, t.slots + (c.isRightClick() ? -1 : 1)));
+            t.slots = Math.max(1, Math.min(5, t.slots + (c.isRightClick() ? -1 : 1)));
             save();
         });
 

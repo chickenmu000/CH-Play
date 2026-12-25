@@ -78,7 +78,7 @@ public final class StationRegistry {
             t.tier = Math.max(1, Math.min(3, s.getInt("tier", 1)));
             Material m = Material.matchMaterial(s.getString("block", "OAK_PLANKS"));
             if (m != null && m.isBlock()) t.block = m;
-            t.slots = Math.max(1, Math.min(3, s.getInt("slots", 1)));
+            t.slots = Math.max(1, Math.min(5, s.getInt("slots", 1)));
             t.level = Math.max(1, Math.min(10, s.getInt("level", 1)));
             t.seconds = Math.max(1, s.getInt("seconds", 60));
             t.model = s.getString("model", "");
@@ -130,11 +130,17 @@ public final class StationRegistry {
             ranchDefaults();
             save();
         }
+        // 2.60.0: 모든 작업장 펠 5칸 (한 번만)
+        if (!y.getBoolean("_slots-5", false)) {
+            for (StationType t : types.values()) t.slots = 5;
+            save();
+        }
     }
 
     public void save() {
         YamlConfiguration y = new YamlConfiguration();
         y.set("_craft-added", true);
+        y.set("_slots-5", true);
         y.set("_ranch-added", true);
         if (feedV1) y.set("_feed-v1", true);
         if (feedV2) y.set("_feed-v2", true);
@@ -167,7 +173,7 @@ public final class StationRegistry {
     // ------------------------------------------------------------------ 기본 작업장 (5작업 × 하급 · 중급 · 상급)
 
     private static final Material[] TIER_BLOCK = {Material.OAK_PLANKS, Material.OAK_PLANKS, Material.SPRUCE_PLANKS, Material.DARK_OAK_PLANKS};
-    private static final int[] TIER_SLOTS = {1, 1, 2, 3};
+    private static final int[] TIER_SLOTS = {5, 5, 5, 5};
     private static final int[] TIER_LEVEL = {1, 1, 4, 7};
     private static final int[] TIER_SECONDS = {60, 60, 50, 40};
 
@@ -233,7 +239,7 @@ public final class StationRegistry {
     }
 
     private void ranchDefaults() {
-        int[] slots = {0, 2, 3, 3};
+        int[] slots = {0, 5, 5, 5};
         int[] secs = {0, 120, 90, 60};
         for (int tier = 1; tier <= 3; tier++) {
             String id = WorkType.RANCH.korean + "_" + StationType.tierName(tier);

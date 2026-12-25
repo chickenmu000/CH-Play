@@ -28,7 +28,7 @@ public final class StationGui implements InventoryHolder, StationMenu {
     public enum Page { MAIN, PICK, RECIPE }
 
     private static final int INFO = 4;
-    private static final int[] PAL_SLOTS = {11, 13, 15};
+    private static final int[] PAL_SLOTS = {11, 12, 13, 14, 15};
     // 일반 작업장 (27칸)
     private static final int STORE_LABEL = 18;
     private static final int[] STORE_SLOTS = {20, 21, 22, 23, 24};
@@ -208,7 +208,7 @@ public final class StationGui implements InventoryHolder, StationMenu {
                 set(slot, Text.item(Material.LIME_STAINED_GLASS_PANE, "&a빈 칸", List.of(
                         "&7" + t.work.korean + " " + t.level + "레벨 이상 펠", "", "&e클릭: 펠 배치")), (p, c) -> go(p, Page.PICK));
             } else {
-                inventory.setItem(slot, Text.item(Material.GRAY_STAINED_GLASS_PANE, "&7잠긴 칸", List.of("&8중급은 2칸, 상급은 3칸이에요.")));
+                inventory.setItem(slot, Text.item(Material.GRAY_STAINED_GLASS_PANE, "&7잠긴 칸", List.of("&8이 작업장은 " + t.slots + "칸이에요.")));
             }
         }
 

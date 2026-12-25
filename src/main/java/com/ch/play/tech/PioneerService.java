@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 
 /**
  * 개척 레벨: 마인크래프트 레벨과 따로. 레벨업마다 연구 포인트 (tech-points-per-level, 기본 3)
- *   필요 경험치(레벨 n → n+1) = pioneer.base × n^1.5  (기본 100, 최대 pioneer.max-level 50)
+ *   필요 경험치(레벨 n → n+1) = pioneer.base × n^exponent (기본 100 × n², , 최대 pioneer.max-level 50)
  *   5레벨마다 펠 보관함 +1칸
  *
  * 경험치 (config pioneer.exp.*)
@@ -65,7 +65,8 @@ public final class PioneerService implements Listener {
     /** 레벨 n 에서 n+1 로 가는 데 필요한 경험치 */
     public long need(int level) {
         double base = plugin.getConfig().getDouble("pioneer.base", 100);
-        return Math.max(1, Math.round(base * Math.pow(Math.max(1, level), 1.5)));
+        double exp = plugin.getConfig().getDouble("pioneer.exponent", 2);
+        return Math.max(1, Math.round(base * Math.pow(Math.max(1, level), exp)));
     }
 
     private int cfg(String key, int def) {
