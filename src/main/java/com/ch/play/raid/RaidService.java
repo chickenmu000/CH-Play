@@ -833,10 +833,23 @@ public final class RaidService implements Listener, TabExecutor {
             spawnBoss(r, false);
             return;
         }
-        r.boss.setAI(true);
         r.boss.setInvulnerable(false);
+        freeze(r.boss, false);
         r.phase = 1;
         r.endAt = System.currentTimeMillis() + r.def.time * 1000L;
+    }
+
+    private static final org.bukkit.NamespacedKey INTRO_FREEZE = new org.bukkit.NamespacedKey("ch-play", "raid_intro");
+
+    /** 컷씬 동안 보스 이동 속도 0 */
+    private static void freeze(LivingEntity le, boolean on) {
+        for (Attribute at : new Attribute[]{Attribute.MOVEMENT_SPEED, Attribute.FLYING_SPEED}) {
+            AttributeInstance a = le.getAttribute(at);
+            if (a == null) continue;
+            a.removeModifier(INTRO_FREEZE);
+            if (on) a.addModifier(new org.bukkit.attribute.AttributeModifier(INTRO_FREEZE, -1,
+                    org.bukkit.attribute.AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+        }
     }
 
     /** 컷씬 동안 파티원은 제자리 (고개는 돌릴 수 있어요) */
@@ -895,8 +908,9 @@ public final class RaidService implements Listener, TabExecutor {
         le.setRemoveWhenFarAway(false);
         r.boss = le;
         if (intro) {
-            le.setAI(false);
+            // AI 는 켜 둬요 (워든 땅에서 나오기 같은 등장 동작이 컷씬 동안 나와요). 움직임만 막아요
             le.setInvulnerable(true);
+            freeze(le, true);
             return;
         }
         r.phase = 1;
