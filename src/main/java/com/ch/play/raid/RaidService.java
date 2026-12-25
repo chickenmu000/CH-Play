@@ -764,8 +764,6 @@ public final class RaidService implements Listener, TabExecutor {
         Location ba = r.boss == null ? d.bossAt : r.boss.getLocation();
         for (Player m : r.online()) {
             Net.send(m, "raid_cut|" + ba.getX() + "|" + ba.getY() + "|" + ba.getZ() + "|" + h + "|5000");
-            m.showTitle(net.kyori.adventure.title.Title.title(Text.c("&6" + d.stage), Text.c("&7" + d.boss),
-                    net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(600), java.time.Duration.ofMillis(3000), java.time.Duration.ofMillis(600))));
             m.playSound(m.getLocation(), Sound.AMBIENT_CAVE, 0.6f, 0.6f);
             m.playSound(m.getLocation(), Sound.BLOCK_BELL_RESONATE, 0.5f, 0.5f);
         }
@@ -788,7 +786,6 @@ public final class RaidService implements Listener, TabExecutor {
                 }
                 if (k == 80) m.playSound(at, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.8f, 0.6f);
                 if (k >= 100) {
-                    m.showTitle(net.kyori.adventure.title.Title.title(Text.c("&c&l전투 시작!"), Text.c("&7" + d.boss)));
                     m.playSound(at, Sound.ENTITY_ENDER_DRAGON_GROWL, 0.4f, 0.8f);
                     m.playSound(at, Sound.EVENT_RAID_HORN, 0.6f, 1f);
                 }
