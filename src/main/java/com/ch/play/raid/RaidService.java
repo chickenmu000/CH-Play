@@ -37,7 +37,7 @@ import java.util.*;
  *  - 죽으면 살아 있는 파티원 관전, 모두 죽으면 실패
  *  - 보상: 골드 + 장비(관리자가 확률로 등록)
  *
- *  클라 ← raid_open|ID|단계|보스|권장레벨|파티장?|오늘횟수|최대|파티원(이름~uuid~상태;..)|보상(아이템ID,..)|안내
+ *  클라 ← raid_open|ID|단계|보스|권장레벨|파티장?|오늘횟수|최대|파티원(이름~uuid~상태;..)|보상(모양~이름~확률¦..)|안내
  *         raid_msg|글 · raid_close · raid_hud|단계|보스|체력|최대|줄|남은초|파티원(이름~체력%~직업~상태;..) · raid_end
  *  클라 → raid_enter|ID · raid_close · raid_leave
  */
@@ -503,11 +503,20 @@ public final class RaidService implements Listener, TabExecutor {
             String n = Bukkit.getOfflinePlayer(u).getName();
             ms.add(clean(n == null ? "?" : n) + "~" + u + "~" + clean(status(u, d)));
         }
-        StringJoiner rw = new StringJoiner(",");
-        rw.add("minecraft:gold_ingot");
+        // 보상 칸: 아이템모양~이름~확률 (¦ 로 구분). 모양 = 아이템ID#아이템모델#커스텀모델숫자#커스텀모델문자
+        StringJoiner rw = new StringJoiner("¦");
+        rw.add("minecraft:gold_ingot####~골드 " + String.format("%,d", (long) d.gold) + "~100");
+        if (accessories != null) {
+            for (boolean neck : new boolean[]{true, false}) {
+                ItemStack look = accessories.look(d, neck);
+                double ch = neck ? d.neckChance : d.ringChance;
+                if (ch > 0) rw.add(spec(look) + "~" + clean(accessories.name(d, neck)) + " (장신구 · 랜덤 옵션)~" + pct(ch));
+            }
+        }
         for (Reward r : d.rewards) {
-            if (rw.length() > 400) break;
-            rw.add(r.item.getType().getKey().toString());
+            if (rw.length() > 1500) break;
+            rw.add(spec(r.item) + "~" + clean(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                    .serialize(r.item.effectiveName())) + (r.item.getAmount() > 1 ? " x" + r.item.getAmount() : "") + "~" + pct(r.chance));
         }
         // 잠김: 앞 단계를 (파티장이) 안 깼으면
         UUID lead = party == null ? p.getUniqueId() : party.leader();
@@ -1102,6 +1111,35 @@ public final class RaidService implements Listener, TabExecutor {
                 + "&e 파티가 &6" + r.def.stage + "&e 를 클리어했어요! &7(" + time + ")"));
         hud(r, System.currentTimeMillis());
         Bukkit.getScheduler().runTaskLater(plugin, () -> close(r), 200L);
+    }
+
+    private static String pct(double v) {
+        return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(Math.round(v * 100) / 100.0);
+    }
+
+    /** 클라가 아이템 모양을 똑같이 그리게 (ItemsAdder 모델 포함) */
+    static String spec(ItemStack it) {
+        String id = it.getType().getKey().toString(), model = "", floats = "", strings = "";
+        if (it.hasItemMeta()) {
+            var meta = it.getItemMeta();
+            try {
+                if (meta.hasItemModel() && meta.getItemModel() != null) model = meta.getItemModel().toString();
+            } catch (Throwable ignored) {
+            }
+            try {
+                if (meta.hasCustomModelData()) {
+                    var cmd = meta.getCustomModelDataComponent();
+                    StringJoiner f = new StringJoiner(",");
+                    for (Float x : cmd.getFloats()) f.add(String.valueOf(x));
+                    floats = f.toString();
+                    StringJoiner st = new StringJoiner(",");
+                    for (String x : cmd.getStrings()) st.add(x.replaceAll("[#,|~¦]", ""));
+                    strings = st.toString();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return id + "#" + model + "#" + floats + "#" + strings;
     }
 
     void finish(Run r, boolean success, String reason, boolean now) {

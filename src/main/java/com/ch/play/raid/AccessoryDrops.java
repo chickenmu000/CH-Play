@@ -62,6 +62,18 @@ final class AccessoryDrops {
         this.plugin = plugin;
     }
 
+    /** 입장 화면 보상 칸에 보여 줄 모양 (옵션 없음) */
+    ItemStack look(RaidService.Def d, boolean necklace) {
+        String[] look = LOOK.getOrDefault(d.id, new String[]{"trinketsvol1:amulet_5", "trinketsvol1:ring_1", d.stage});
+        ItemStack it = IA.stack(necklace ? look[0] : look[1]);
+        return it != null ? it : new ItemStack(necklace ? Material.AMETHYST_SHARD : Material.GOLD_NUGGET);
+    }
+
+    String name(RaidService.Def d, boolean necklace) {
+        String[] look = LOOK.getOrDefault(d.id, new String[]{"", "", d.stage});
+        return look[2] + "의 " + (necklace ? "목걸이" : "반지");
+    }
+
     /** 클리어 보상: 목걸이 · 반지 각각 확률 */
     void roll(Player p, RaidService.Def d) {
         ThreadLocalRandom r = ThreadLocalRandom.current();
