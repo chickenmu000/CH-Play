@@ -18,7 +18,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * 레이드 장신구 드랍 (목걸이 · 반지).
  *  - 클리어하면 파티원마다 따로 확률 (레이드 관리에서 레이드별로 조절)
- *  - 떨어질 때 랜덤 옵션이 정해지고 바뀌지 않아요 · 무조건 거래 불가
+ *  - 떨어질 때 랜덤 옵션이 정해지고 바뀌지 않아요 · 장착하면 거래 불가
  *  - 레이드 순서(1~11)가 뒤일수록 기본 스탯 · 등급 · 옵션 범위가 올라가요
  *
  * 기본 스탯: 목걸이 = 공격력 · 마력 (같은 값), 반지 = 체력
@@ -88,7 +88,7 @@ final class AccessoryDrops {
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.2f, 1.6f);
     }
 
-    /** 장신구 하나 만들기 (랜덤 옵션 고정 · 거래 불가) */
+    /** 장신구 하나 만들기 (랜덤 옵션 고정 · 장착하면 거래 불가) */
     ItemStack make(RaidService.Def d, boolean necklace) {
         int t = Math.max(1, Math.min(11, d.order));
         Band b = band(t);
@@ -124,7 +124,7 @@ final class AccessoryDrops {
             RpgItems.setStat(it, s, Math.round((lo + (hi - lo) * k) * 10) / 10.0);
         }
         int stars = 1 + (int) Math.round(q / Math.max(1, n) * 4);
-        RpgItems.setUntradeable(it, true);
+        RpgItems.setBindOnEquip(it, true); // 장비창에 장착하면 거래 불가
         RpgItems.rename(it, look[2] + "의 " + (necklace ? "목걸이" : "반지"));
         RpgItems.setDescription(it, List.of(
                 "&7" + d.stage + " 레이드에서 얻은 장신구",
