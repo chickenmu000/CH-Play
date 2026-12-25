@@ -111,6 +111,8 @@ public final class RaidService implements Listener, TabExecutor {
         long startAt, endAt;
         int phase; // 0 준비 · 1 전투 · 2 끝
         boolean moving;
+        /** 입장 컷씬 끝나는 시각 (그 전엔 제자리) */
+        long introUntil;
         double lastHp = -1, maxSet = -1;
         final Set<Integer> fired = new HashSet<>();
         RaidGimmicks.Gimmick gimmick;
@@ -754,29 +756,122 @@ public final class RaidService implements Listener, TabExecutor {
         r.moving = false;
         r.startAt = System.currentTimeMillis();
         r.endAt = r.startAt + 5000 + d.time * 1000L;
-        int[] n = {5};
+        // ── 입장 컷씬 (5초): 보스를 미리 (멈춘 채) 소환 → 모드는 카메라가 보스를 비춰요 ──
+        spawnBoss(r, true);
+        if (r.phase == 2) return;
+        r.introUntil = System.currentTimeMillis() + 5000;
+        double h = r.boss == null ? 3 : Math.max(2, r.boss.getHeight());
+        Location ba = r.boss == null ? d.bossAt : r.boss.getLocation();
+        for (Player m : r.online()) {
+            Net.send(m, "raid_cut|" + ba.getX() + "|" + ba.getY() + "|" + ba.getZ() + "|" + h + "|5000");
+            m.showTitle(net.kyori.adventure.title.Title.title(Text.c("&6" + d.stage), Text.c("&7" + d.boss),
+                    net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(600), java.time.Duration.ofMillis(3000), java.time.Duration.ofMillis(600))));
+            m.playSound(m.getLocation(), Sound.AMBIENT_CAVE, 0.6f, 0.6f);
+            m.playSound(m.getLocation(), Sound.BLOCK_BELL_RESONATE, 0.5f, 0.5f);
+        }
+        int[] tick = {0};
         Bukkit.getScheduler().runTaskTimer(plugin, t -> {
             if (r.phase != 0) {
                 t.cancel();
                 return;
             }
+            tick[0] += 5;
+            int k = tick[0];
             for (Player m : r.online()) {
-                if (n[0] > 0) {
-                    m.showTitle(net.kyori.adventure.title.Title.title(Text.c("&6" + d.stage), Text.c("&f" + n[0] + "초 뒤 시작"),
-                            net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1100), java.time.Duration.ZERO)));
-                    m.playSound(m.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.2f, 1.2f);
-                } else {
+                Location at = m.getLocation();
+                if (k == 15 || k == 35) m.playSound(at, Sound.ENTITY_WARDEN_HEARTBEAT, 0.8f, 0.8f);
+                if (k == 20 || k == 40) m.playSound(at, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.8f, 0.5f);
+                if (k == 50) {
+                    // 보스 포효 + 화면 흔들림
+                    for (Object[] snd : roar(d)) m.playSound(at, (Sound) snd[0], (Float) snd[1], (Float) snd[2]);
+                    Net.send(m, "raid_shake|1400|1.3");
+                }
+                if (k == 80) m.playSound(at, Sound.BLOCK_NOTE_BLOCK_BASEDRUM, 0.8f, 0.6f);
+                if (k >= 100) {
                     m.showTitle(net.kyori.adventure.title.Title.title(Text.c("&c&l전투 시작!"), Text.c("&7" + d.boss)));
-                    m.playSound(m.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.2f, 0.8f);
+                    m.playSound(at, Sound.ENTITY_ENDER_DRAGON_GROWL, 0.4f, 0.8f);
+                    m.playSound(at, Sound.EVENT_RAID_HORN, 0.6f, 1f);
                 }
             }
-            if (n[0]-- > 0) return;
+            if (k < 100) return;
             t.cancel();
-            spawnBoss(r);
-        }, 0L, 20L);
+            beginFight(r);
+        }, 5L, 5L);
+    }
+
+    /** 보스마다 포효 소리 [소리, 볼륨, 높낮이] */
+    private static List<Object[]> roar(Def d) {
+        String id = d.id == null ? "" : d.id;
+        List<Object[]> l = new ArrayList<>();
+        switch (id) {
+            case "warden" -> l.add(new Object[]{Sound.ENTITY_WARDEN_ROAR, 1f, 0.9f});
+            case "wither" -> l.add(new Object[]{Sound.ENTITY_WITHER_SPAWN, 0.7f, 1f});
+            case "ender_dragon", "furacas" -> l.add(new Object[]{Sound.ENTITY_ENDER_DRAGON_GROWL, 1f, 0.7f});
+            case "skeleton" -> {
+                l.add(new Object[]{Sound.ENTITY_WITHER_SKELETON_AMBIENT, 1f, 0.5f});
+                l.add(new Object[]{Sound.ENTITY_SKELETON_HORSE_DEATH, 0.8f, 0.6f});
+            }
+            case "arachne" -> {
+                l.add(new Object[]{Sound.ENTITY_SPIDER_AMBIENT, 1f, 0.4f});
+                l.add(new Object[]{Sound.ENTITY_RAVAGER_ROAR, 0.6f, 1.3f});
+            }
+            case "ember_claw" -> {
+                l.add(new Object[]{Sound.ENTITY_RAVAGER_ROAR, 1f, 0.8f});
+                l.add(new Object[]{Sound.ENTITY_BLAZE_SHOOT, 0.8f, 0.6f});
+            }
+            case "anubis" -> l.add(new Object[]{Sound.ENTITY_ELDER_GUARDIAN_CURSE, 1f, 0.7f});
+            case "zeus" -> {
+                l.add(new Object[]{Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.8f, 0.8f});
+                l.add(new Object[]{Sound.ENTITY_RAVAGER_ROAR, 0.7f, 0.6f});
+            }
+            default -> l.add(new Object[]{Sound.ENTITY_RAVAGER_ROAR, 1f, 0.6f});
+        }
+        return l;
+    }
+
+    /** 컷씬이 끝나면 보스가 움직이기 시작해요 */
+    private void beginFight(Run r) {
+        r.introUntil = 0;
+        if (r.boss == null || !r.boss.isValid()) {
+            spawnBoss(r, false);
+            return;
+        }
+        r.boss.setAI(true);
+        r.boss.setInvulnerable(false);
+        r.phase = 1;
+        r.endAt = System.currentTimeMillis() + r.def.time * 1000L;
+    }
+
+    /** 컷씬 동안 파티원은 제자리 (고개는 돌릴 수 있어요) */
+    @EventHandler(ignoreCancelled = true)
+    public void onIntroMove(org.bukkit.event.player.PlayerMoveEvent e) {
+        Run r = byPlayer.get(e.getPlayer().getUniqueId());
+        if (r == null || r.introUntil <= System.currentTimeMillis()) return;
+        Location f = e.getFrom(), to = e.getTo();
+        if (f.getX() != to.getX() || f.getY() != to.getY() || f.getZ() != to.getZ()) {
+            Location keep = f.clone();
+            keep.setYaw(to.getYaw());
+            keep.setPitch(to.getPitch());
+            e.setTo(keep);
+        }
+    }
+
+    /** 컷씬 동안 파티원은 다치지도 공격하지도 않아요 */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onIntroDamage(org.bukkit.event.entity.EntityDamageEvent e) {
+        Player p = e.getEntity() instanceof Player pp ? pp
+                : e instanceof org.bukkit.event.entity.EntityDamageByEntityEvent be && be.getDamager() instanceof Player dp ? dp : null;
+        if (p == null) return;
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r != null && r.introUntil > System.currentTimeMillis()) e.setCancelled(true);
     }
 
     private void spawnBoss(Run r) {
+        spawnBoss(r, false);
+    }
+
+    /** intro: 컷씬용으로 멈춘 채 (무적 · AI 끔) 소환, 전투는 beginFight 에서 */
+    private void spawnBoss(Run r, boolean intro) {
         Def d = r.def;
         Entity e = null;
         try {
@@ -797,11 +892,16 @@ public final class RaidService implements Listener, TabExecutor {
         // MythicMobs 가 소환 직후 체력을 다시 덮어쓸 수 있어서 몇 번 더 맞춰요
         for (long t : new long[]{1, 5, 20, 40}) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (le.isValid() && r.phase == 1 && le.getHealth() >= maxHp(le) * 0.99) applyHp(le, d);
+                if (le.isValid() && r.phase != 2 && le.getHealth() >= maxHp(le) * 0.99) applyHp(le, d);
             }, t);
         }
         le.setRemoveWhenFarAway(false);
         r.boss = le;
+        if (intro) {
+            le.setAI(false);
+            le.setInvulnerable(true);
+            return;
+        }
         r.phase = 1;
         r.endAt = System.currentTimeMillis() + d.time * 1000L;
     }
