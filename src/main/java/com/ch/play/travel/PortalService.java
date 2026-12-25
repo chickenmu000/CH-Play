@@ -31,8 +31,9 @@ import java.util.concurrent.ThreadLocalRandom;
  *  - 야생: 랜덤 이동 (스폰에서 min~max 칸) · 마지막 위치
  *  - 마을: 내 마을 집
  *  관리: /포탈관리 위치1 · 위치2 · 확인 · 삭제 · 리로드   (설정: portal.yml)
- *  모드 화면: portal|열기|마지막있음|마지막설명|마을이름|랜덤쿨초|야생월드
- *  클라: portal_random · portal_last · portal_town · portal_close
+ *  모드 화면: portal|열기|마지막있음|마지막설명|마을이름|랜덤쿨초|야생월드|같이갈파티원수
+ *  클라: portal_random · portal_last (뒤에 |party 면 파티원과 함께) · portal_town · portal_close
+ *  파티장이 "파티원과 함께" 로 야생에 가면 파티원에게 [수락]/[거절] (30초, 레이드 중 제외) → 수락하면 파티장 도착 자리로
  */
 public final class PortalService implements Listener, CommandExecutor, TabCompleter {
 
@@ -48,6 +49,10 @@ public final class PortalService implements Listener, CommandExecutor, TabComple
     private final Set<UUID> busy = new HashSet<>();
     private final Map<UUID, Location> pos1 = new HashMap<>(), pos2 = new HashMap<>();
     private boolean lastDirty;
+    /** 함께 가기 초대받은 파티원 → (파티장 도착 자리, 파티장, 시각) */
+    private final Map<UUID, Location> follow = new HashMap<>();
+    private final Map<UUID, UUID> followLeader = new HashMap<>();
+    private final Map<UUID, Long> followAt = new HashMap<>();
 
     public PortalService(CHPlay plugin) {
         this.plugin = plugin;
@@ -152,6 +157,9 @@ public final class PortalService implements Listener, CommandExecutor, TabComple
         remember(e.getPlayer(), e.getPlayer().getLocation());
         inside.remove(e.getPlayer().getUniqueId());
         busy.remove(e.getPlayer().getUniqueId());
+        follow.remove(e.getPlayer().getUniqueId());
+        followLeader.remove(e.getPlayer().getUniqueId());
+        followAt.remove(e.getPlayer().getUniqueId());
     }
 
     // ------------------------------------------------------------------ 영역 들어가기
@@ -195,10 +203,11 @@ public final class PortalService implements Listener, CommandExecutor, TabComple
                     l == null ? "" : clean(where(l)),
                     v == null ? "" : clean(v.name),
                     String.valueOf(cdLeft),
-                    clean(cfg.getString("random.world", "adventure"))));
+                    clean(cfg.getString("random.world", "adventure")),
+                    String.valueOf(mates(p).size())));
             return;
         }
-        p.openInventory(new Gui(p, l, v, cdLeft).inv);
+        p.openInventory(new Gui(p, l, v, cdLeft, mates(p).size()).inv);
     }
 
     private static String clean(String s) {
@@ -218,17 +227,19 @@ public final class PortalService implements Listener, CommandExecutor, TabComple
 
     private final class Gui implements InventoryHolder {
         final Inventory inv;
-        Gui(Player p, Location l, Plot v, long cd) {
+        Gui(Player p, Location l, Plot v, long cd, int mates) {
             inv = Bukkit.createInventory(this, 27, Text.c("&5✦ 차원 포탈 ✦"));
             ItemStack glass = Text.item(Material.PURPLE_STAINED_GLASS_PANE, " ", List.of());
             for (int i = 0; i < 27; i++) inv.setItem(i, glass);
             inv.setItem(10, Text.item(Material.GRASS_BLOCK, "&a야생 · 랜덤 이동", List.of(
                     "&7야생 아무 곳으로 떠나요",
                     "&8스폰에서 " + cfg.getInt("random.min", 500) + "~" + cfg.getInt("random.max", 3000) + "칸",
-                    cd > 0 ? "&c" + cd + "초 뒤에 다시 쓸 수 있어요" : "&e클릭해서 이동")));
+                    cd > 0 ? "&c" + cd + "초 뒤에 다시 쓸 수 있어요" : "&e클릭해서 이동",
+                    mates > 0 ? "&d쉬프트 클릭: 파티원과 함께 (" + mates + "명)" : "")));
             inv.setItem(12, l == null
                     ? Text.item(Material.GRAY_DYE, "&7야생 · 마지막 위치", List.of("&8아직 기록이 없어요"))
-                    : Text.item(Material.RECOVERY_COMPASS, "&b야생 · 마지막 위치", List.of("&7" + where(l), "&e클릭해서 이동")));
+                    : Text.item(Material.RECOVERY_COMPASS, "&b야생 · 마지막 위치", List.of("&7" + where(l), "&e클릭해서 이동",
+                            mates > 0 ? "&d쉬프트 클릭: 파티원과 함께 (" + mates + "명)" : "")));
             inv.setItem(16, v == null
                     ? Text.item(Material.GRAY_DYE, "&7마을 이동", List.of("&8마을이 없어요", "&7/마을 생성 <이름>"))
                     : Text.item(Material.BELL, "&6마을 이동", List.of("&7" + v.name, "&e클릭해서 이동")));
@@ -242,8 +253,8 @@ public final class PortalService implements Listener, CommandExecutor, TabComple
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p)) return;
         switch (e.getRawSlot()) {
-            case 10 -> act(p, "portal_random");
-            case 12 -> act(p, "portal_last");
+            case 10 -> act(p, e.isShiftClick() ? "portal_random|party" : "portal_random");
+            case 12 -> act(p, e.isShiftClick() ? "portal_last|party" : "portal_last");
             case 16 -> act(p, "portal_town");
             default -> {
             }
@@ -262,15 +273,19 @@ public final class PortalService implements Listener, CommandExecutor, TabComple
 
     /** 모드 화면 · 상자 화면에서 고른 것 */
     public void act(Player p, String what) {
+        boolean withParty = what.endsWith("|party");
+        if (withParty) what = what.substring(0, what.length() - "|party".length());
         switch (what) {
-            case "portal_random" -> random(p);
+            case "portal_random" -> random(p, withParty);
             case "portal_last" -> {
                 Location l = last.get(p.getUniqueId());
                 if (l == null || l.getWorld() == null) {
                     tell(p, "&7아직 야생에 남긴 위치가 없어요.");
                     return;
                 }
+                Location dest = l.clone();
                 go(p, l, "&a마지막 위치로 이동해요");
+                if (withParty) callParty(p, dest);
             }
             case "portal_town" -> {
                 Plot v = plugin.villages() == null ? null : plugin.villages().of(p.getUniqueId());
@@ -319,7 +334,77 @@ public final class PortalService implements Listener, CommandExecutor, TabComple
 
     // ------------------------------------------------------------------ 랜덤 이동
 
-    private void random(Player p) {
+    // ------------------------------------------------------------------ 파티원과 함께
+
+    /** 같이 데려갈 수 있는 파티원 (내가 파티장일 때만, 레이드 중 제외) */
+    private List<Player> mates(Player p) {
+        List<Player> out = new ArrayList<>();
+        if (plugin.party() == null) return out;
+        var party = plugin.party().of(p.getUniqueId());
+        if (party == null || !p.getUniqueId().equals(party.leader())) return out;
+        for (Player m : party.online()) {
+            if (m == p) continue;
+            if (plugin.raids() != null && plugin.raids().inRaid(m.getUniqueId())) continue;
+            out.add(m);
+        }
+        return out;
+    }
+
+    private void callParty(Player leader, Location dest) {
+        List<Player> ms = mates(leader);
+        if (ms.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        for (Player m : ms) {
+            follow.put(m.getUniqueId(), dest.clone());
+            followLeader.put(m.getUniqueId(), leader.getUniqueId());
+            followAt.put(m.getUniqueId(), now);
+            m.sendMessage(Text.c("&6[파티] &f" + leader.getName() + "&e님이 야생으로 같이 가자고 해요. ")
+                    .append(Text.c("&a&l[수락]").clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/파티 이동수락")))
+                    .append(net.kyori.adventure.text.Component.text(" "))
+                    .append(Text.c("&c&l[거절]").clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/파티 이동거절")))
+                    .append(Text.c(" &7(30초)")));
+            m.playSound(m.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.2f, 1.5f);
+        }
+        plugin.msg(leader, "&6[파티] &e파티원 " + ms.size() + "명에게 같이 가자고 했어요.");
+    }
+
+    /** /파티 이동수락 */
+    public void acceptFollow(Player p) {
+        UUID id = p.getUniqueId();
+        Location dest = follow.remove(id);
+        UUID leaderId = followLeader.remove(id);
+        Long at = followAt.remove(id);
+        if (dest == null || at == null || System.currentTimeMillis() - at > 30000 || dest.getWorld() == null) {
+            plugin.msg(p, "&c받은 이동 요청이 없어요.");
+            return;
+        }
+        if (plugin.raids() != null && plugin.raids().inRaid(id)) {
+            plugin.msg(p, "&c레이드 중에는 이동할 수 없어요.");
+            return;
+        }
+        var party = plugin.party() == null ? null : plugin.party().of(id);
+        if (party == null || !party.members().contains(leaderId)) {
+            plugin.msg(p, "&c이제 같은 파티가 아니에요.");
+            return;
+        }
+        if (busy.contains(id)) return;
+        Player leader = Bukkit.getPlayer(leaderId);
+        go(p, dest, "&a" + (leader == null ? "파티장" : leader.getName()) + "님 옆으로 이동해요");
+        if (leader != null) plugin.msg(leader, "&6[파티] &f" + p.getName() + "&a님이 따라왔어요.");
+    }
+
+    /** /파티 이동거절 */
+    public void declineFollow(Player p) {
+        UUID id = p.getUniqueId();
+        follow.remove(id);
+        followAt.remove(id);
+        UUID leaderId = followLeader.remove(id);
+        Player leader = leaderId == null ? null : Bukkit.getPlayer(leaderId);
+        if (leader != null) plugin.msg(leader, "&7" + p.getName() + "님은 이번엔 같이 안 간대요.");
+        plugin.msg(p, "&7이동 요청을 거절했어요.");
+    }
+
+    private void random(Player p, boolean withParty) {
         long left = randomLeft(p);
         if (left > 0) {
             tell(p, "&c랜덤 이동은 " + left + "초 뒤에 다시 쓸 수 있어요.");
@@ -333,10 +418,10 @@ public final class PortalService implements Listener, CommandExecutor, TabComple
         if (!busy.add(p.getUniqueId())) return;
         close(p);
         p.sendActionBar(Text.c("&e안전한 자리를 찾는 중..."));
-        tryRandom(p, w, 0);
+        tryRandom(p, w, 0, withParty);
     }
 
-    private void tryRandom(Player p, World w, int attempt) {
+    private void tryRandom(Player p, World w, int attempt, boolean withParty) {
         if (!p.isOnline()) {
             busy.remove(p.getUniqueId());
             return;
@@ -355,13 +440,13 @@ public final class PortalService implements Listener, CommandExecutor, TabComple
         int z = sp.getBlockZ() + (int) (Math.sin(ang) * dist);
         WorldBorder wb = w.getWorldBorder();
         if (!wb.isInside(new Location(w, x, 64, z))) {
-            Bukkit.getScheduler().runTask(plugin, () -> tryRandom(p, w, attempt + 1));
+            Bukkit.getScheduler().runTask(plugin, () -> tryRandom(p, w, attempt + 1, withParty));
             return;
         }
         w.getChunkAtAsync(x >> 4, z >> 4).thenAccept(ch -> {
             Location safe = safe(w, x, z);
             if (safe == null) {
-                tryRandom(p, w, attempt + 1);
+                tryRandom(p, w, attempt + 1, withParty);
                 return;
             }
             p.teleportAsync(safe).thenAccept(ok -> {
@@ -370,6 +455,7 @@ public final class PortalService implements Listener, CommandExecutor, TabComple
                 randomAt.put(p.getUniqueId(), System.currentTimeMillis());
                 fx(p);
                 p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&a야생"), Text.c("&7" + safe.getBlockX() + ", " + safe.getBlockZ())));
+                if (withParty) Bukkit.getScheduler().runTask(plugin, () -> callParty(p, safe));
             });
         });
     }

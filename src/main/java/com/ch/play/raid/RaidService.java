@@ -833,7 +833,7 @@ public final class RaidService implements Listener, TabExecutor {
         if (r.gimmick.onClickBlock(r, e.getPlayer(), e.getClickedBlock())) e.setCancelled(true);
     }
 
-    private String job(Player p) {
+    public static String job(Player p) {
         try {
             com.ch.rpgcore.CHRPGCore c = com.ch.rpgcore.CHRPGCore.get();
             if (c == null) return "";

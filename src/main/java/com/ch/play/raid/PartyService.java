@@ -18,6 +18,7 @@ import java.util.*;
 /**
  * 파티 (최대 4명)
  *  /파티 초대 <이름> · 수락 · 거절 · 나가기 · 추방 <이름> · 위임 <이름> · /파티 (목록)
+ *  플레이어 메뉴(휠 클릭) → 파티 초대 · 레이드 밖에서도 파티원 체력 (클라: party_hud|이름~체력%~직업~상태;..)
  *  접속을 끊으면 파티에서 빠져요.
  */
 public final class PartyService implements Listener, TabExecutor {
@@ -50,6 +51,34 @@ public final class PartyService implements Listener, TabExecutor {
 
     public PartyService(CHPlay plugin) {
         this.plugin = plugin;
+        Bukkit.getScheduler().runTaskTimer(plugin, this::hud, 40L, 10L);
+    }
+
+    /** 레이드 밖 파티원 체력바: 0 보통 · 1 쓰러짐 · 3 다른 월드 */
+    private void hud() {
+        Set<Party> seen = new HashSet<>(byPlayer.values());
+        for (Party party : seen) {
+            List<Player> on = party.online();
+            if (party.members.size() < 2) continue;
+            for (Player viewer : on) {
+                if (plugin.raids() != null && plugin.raids().inRaid(viewer.getUniqueId())) continue;
+                if (!com.ch.play.Net.modded(viewer)) continue;
+                StringJoiner ms = new StringJoiner(";");
+                for (UUID u : party.members) {
+                    Player m = Bukkit.getPlayer(u);
+                    if (m == null) continue;
+                    int state = m.isDead() ? 1 : m.getWorld() != viewer.getWorld() ? 3 : 0;
+                    int pct = 0;
+                    if (state != 1) {
+                        var a = m.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+                        pct = (int) Math.round(m.getHealth() * 100 / (a == null ? 20 : a.getValue()));
+                    }
+                    String nm = m.getName().replace("|", "/").replace(";", "").replace("~", "");
+                    ms.add(nm + "~" + pct + "~" + RaidService.job(m) + "~" + state);
+                }
+                com.ch.play.Net.send(viewer, "party_hud|" + ms);
+            }
+        }
     }
 
     public Party of(UUID id) {
@@ -92,41 +121,13 @@ public final class PartyService implements Listener, TabExecutor {
                     plugin.msg(p, "&7/파티 초대 <이름>");
                     return true;
                 }
-                Player t = Bukkit.getPlayer(a[1]);
-                if (t == null || t == p) {
-                    plugin.msg(p, "&c그 사람을 찾을 수 없어요.");
-                    return true;
-                }
-                if (party != null && !party.leader.equals(me)) {
-                    plugin.msg(p, "&c파티장만 초대할 수 있어요.");
-                    return true;
-                }
-                if (party != null && party.members.size() >= MAX) {
-                    plugin.msg(p, "&c파티는 최대 " + MAX + "명이에요.");
-                    return true;
-                }
-                if (byPlayer.containsKey(t.getUniqueId())) {
-                    plugin.msg(p, "&c" + t.getName() + "님은 이미 다른 파티에 있어요.");
-                    return true;
-                }
-                if (plugin.raids() != null && plugin.raids().inRaid(me)) {
-                    plugin.msg(p, "&c레이드 중에는 초대할 수 없어요.");
-                    return true;
-                }
-                if (party == null) {
-                    party = new Party();
-                    party.leader = me;
-                    party.members.add(me);
-                    byPlayer.put(me, party);
-                }
-                invites.put(t.getUniqueId(), me);
-                inviteAt.put(t.getUniqueId(), System.currentTimeMillis());
-                plugin.msg(p, "&a" + t.getName() + "님을 파티에 초대했어요.");
-                t.sendMessage(Text.c("&6[파티] &f" + p.getName() + "&e님이 파티에 초대했어요. ")
-                        .append(Text.c("&a&l[수락]").clickEvent(ClickEvent.runCommand("/파티 수락")))
-                        .append(Component.text(" "))
-                        .append(Text.c("&c&l[거절]").clickEvent(ClickEvent.runCommand("/파티 거절"))));
-                t.playSound(t.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 0.2f, 1.5f);
+                invite(p, Bukkit.getPlayer(a[1]));
+            }
+            case "이동수락" -> {
+                if (plugin.portal() != null) plugin.portal().acceptFollow(p);
+            }
+            case "이동거절" -> {
+                if (plugin.portal() != null) plugin.portal().declineFollow(p);
             }
             case "수락" -> {
                 UUID from = invites.remove(me);
@@ -214,6 +215,47 @@ public final class PartyService implements Listener, TabExecutor {
                     plugin.msg(p, (party.leader.equals(u) ? " &e★ " : " &7· ") + "&f" + name(u) + (Bukkit.getPlayer(u) == null ? " &8(오프라인)" : ""));
             }
         }
+        return true;
+    }
+
+    /** 파티 초대 (/파티 초대 · 플레이어 메뉴 휠 클릭). 보냈으면 true */
+    public boolean invite(Player p, Player t) {
+        UUID me = p.getUniqueId();
+        Party party = byPlayer.get(me);
+        if (t == null || t == p) {
+            plugin.msg(p, "&c그 사람을 찾을 수 없어요.");
+            return false;
+        }
+        if (party != null && !party.leader.equals(me)) {
+            plugin.msg(p, "&c파티장만 초대할 수 있어요.");
+            return false;
+        }
+        if (party != null && party.members.size() >= MAX) {
+            plugin.msg(p, "&c파티는 최대 " + MAX + "명이에요.");
+            return false;
+        }
+        if (byPlayer.containsKey(t.getUniqueId())) {
+            plugin.msg(p, "&c" + t.getName() + "님은 이미 다른 파티에 있어요.");
+            return false;
+        }
+        if (plugin.raids() != null && plugin.raids().inRaid(me)) {
+            plugin.msg(p, "&c레이드 중에는 초대할 수 없어요.");
+            return false;
+        }
+        if (party == null) {
+            party = new Party();
+            party.leader = me;
+            party.members.add(me);
+            byPlayer.put(me, party);
+        }
+        invites.put(t.getUniqueId(), me);
+        inviteAt.put(t.getUniqueId(), System.currentTimeMillis());
+        plugin.msg(p, "&a" + t.getName() + "님을 파티에 초대했어요.");
+        t.sendMessage(Text.c("&6[파티] &f" + p.getName() + "&e님이 파티에 초대했어요. ")
+                .append(Text.c("&a&l[수락]").clickEvent(ClickEvent.runCommand("/파티 수락")))
+                .append(Component.text(" "))
+                .append(Text.c("&c&l[거절]").clickEvent(ClickEvent.runCommand("/파티 거절"))));
+        t.playSound(t.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 0.2f, 1.5f);
         return true;
     }
 

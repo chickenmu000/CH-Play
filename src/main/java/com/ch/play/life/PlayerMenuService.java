@@ -27,12 +27,14 @@ import java.util.*;
  * 플레이어 메뉴: 상대를 마우스 휠 클릭 (모드) · /거래 <플레이어>
  *  - 정보 보기 · 돈 보내기 · 아이템 보내기
  *  서버 → 클라: pm|uuid|이름|별명|칭호|레벨|체력|최대체력|마을|커플|내돈|돈됨|전투력 · pm_msg|글|ok/fail
- *  클라 → 서버: pm_open|uuid · pm_money|uuid|금액 · pm_items|uuid
+ *  클라 → 서버: pm_open|uuid · pm_money|uuid|금액 · pm_items|uuid · pm_party|uuid
  *  /송금 <플레이어> <금액>
  */
 public final class PlayerMenuService implements Listener, TabExecutor {
 
     private final CHPlay plugin;
+    /** 같은 사람에게 파티 초대 연타 막기 (3초) */
+    private final java.util.Map<String, Long> partyAsk = new java.util.HashMap<>();
 
     public PlayerMenuService(CHPlay plugin) {
         this.plugin = plugin;
@@ -342,6 +344,15 @@ public final class PlayerMenuService implements Listener, TabExecutor {
             }
             case "pm_items" -> {
                 if (t != null) openItems(p, t);
+            }
+            case "pm_party" -> {
+                if (t == null || plugin.party() == null) return;
+                String k = p.getUniqueId() + ">" + t.getUniqueId();
+                Long at = partyAsk.get(k);
+                if (at != null && System.currentTimeMillis() - at < 3000) return;
+                partyAsk.put(k, System.currentTimeMillis());
+                boolean ok = plugin.party().invite(p, t);
+                tell(p, ok ? "&a" + t.getName() + "님을 파티에 초대했어요." : "&c파티 초대를 못 했어요. 채팅을 확인해 주세요.", ok);
             }
             default -> {
             }
