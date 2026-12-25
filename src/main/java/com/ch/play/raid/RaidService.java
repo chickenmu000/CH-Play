@@ -1044,7 +1044,13 @@ public final class RaidService implements Listener, TabExecutor {
         byPlayer.remove(p.getUniqueId());
         if (p.getGameMode() == GameMode.SPECTATOR) p.setGameMode(m.mode);
         Net.send(p, "raid_end");
-        for (Player o : r.online()) plugin.msg(o, "&7" + m.name + "님이 레이드를 떠났어요.");
+        failByLeave(r, m.name + "님이 레이드를 떠났어요");
+    }
+
+    /** 한 명이라도 나가면 레이드 실패 → 5초 뒤 모두 입장했던 곳으로 */
+    private void failByLeave(Run r, String why) {
+        for (Player o : r.online()) plugin.msg(o, "&c" + why + " &7→ 레이드 실패");
+        finish(r, false, why, false);
     }
 
     @EventHandler
@@ -1058,8 +1064,8 @@ public final class RaidService implements Listener, TabExecutor {
         if (m == null || m.left) return;
         m.left = true;
         pending(p.getUniqueId(), m);
-        for (Player o : r.online()) plugin.msg(o, "&7" + m.name + "님이 접속을 끊어서 레이드에서 빠졌어요.");
         plugin.party().leave(p.getUniqueId());
+        failByLeave(r, m.name + "님이 접속을 끊었어요");
     }
 
     private void pending(UUID id, Member m) {
@@ -1104,8 +1110,8 @@ public final class RaidService implements Listener, TabExecutor {
         m.left = true;
         byPlayer.remove(p.getUniqueId());
         restore(p, m);
-        plugin.msg(p, "&7레이드를 떠났어요.");
-        for (Player o : r.online()) plugin.msg(o, "&7" + m.name + "님이 레이드를 떠났어요.");
+        plugin.msg(p, "&7레이드를 떠났어요. &c(레이드 실패)");
+        failByLeave(r, m.name + "님이 레이드를 떠났어요");
     }
 
     private void restore(Player p, Member m) {
