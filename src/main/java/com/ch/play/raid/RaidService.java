@@ -833,8 +833,7 @@ public final class RaidService implements Listener, TabExecutor {
             spawnBoss(r, false);
             return;
         }
-        r.boss.setInvulnerable(false);
-        freeze(r.boss, false);
+        freeze(r.boss, false); // 예전 버전에서 남았을 수 있는 이동 막기 지우기
         r.phase = 1;
         r.endAt = System.currentTimeMillis() + r.def.time * 1000L;
     }
@@ -869,8 +868,11 @@ public final class RaidService implements Listener, TabExecutor {
     /** 컷씬 동안 파티원은 다치지도 공격하지도 않아요 */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onIntroDamage(org.bukkit.event.entity.EntityDamageEvent e) {
-        Player p = e.getEntity() instanceof Player pp ? pp
-                : e instanceof org.bukkit.event.entity.EntityDamageByEntityEvent be && be.getDamager() instanceof Player dp ? dp : null;
+        Player p = e.getEntity() instanceof Player pp ? pp : null;
+        if (p == null && e instanceof org.bukkit.event.entity.EntityDamageByEntityEvent be) {
+            if (be.getDamager() instanceof Player dp) p = dp;
+            else if (be.getDamager() instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Player sp) p = sp;
+        }
         if (p == null) return;
         Run r = byPlayer.get(p.getUniqueId());
         if (r != null && r.introUntil > System.currentTimeMillis()) e.setCancelled(true);
@@ -908,9 +910,8 @@ public final class RaidService implements Listener, TabExecutor {
         le.setRemoveWhenFarAway(false);
         r.boss = le;
         if (intro) {
-            // AI 는 켜 둬요 (워든 땅에서 나오기 같은 등장 동작이 컷씬 동안 나와요). 움직임만 막아요
-            le.setInvulnerable(true);
-            freeze(le, true);
+            // 보스는 건드리지 않아요 (MythicMobs 등장 스킬 · 모델이 그대로 나오게).
+            // 컷씬 동안 서로 주고받는 피해는 onIntroDamage 가 막아요
             return;
         }
         r.phase = 1;
