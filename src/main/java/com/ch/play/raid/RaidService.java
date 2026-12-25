@@ -578,10 +578,10 @@ public final class RaidService implements Listener, TabExecutor {
     }
 
     private String gearFields(Player p, Def d) {
-        if (gearCheck == null || d.gear <= 0) return "";
+        if (gearCheck == null) return "";
         try {
             double mine = gearCheck.score(p);
-            return "|" + clean(gearCheck.text(d.gear)) + "|" + clean(gearCheck.text(mine)) + "|" + Math.round(gearCheck.penalty(mine, d.gear));
+            return "|" + clean(d.gear <= 0 ? "없음" : gearCheck.text(d.gear)) + "|" + clean(gearCheck.text(mine)) + "|" + Math.round(gearCheck.penalty(mine, d.gear));
         } catch (Throwable t) {
             return "";
         }
