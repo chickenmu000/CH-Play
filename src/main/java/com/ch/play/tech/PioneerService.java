@@ -20,7 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 개척 레벨: 마인크래프트 레벨과 따로. 레벨업마다 연구 포인트 (tech-points-per-level, 기본 3)
+ * 개척 레벨: 마인크래프트 레벨과 따로. 레벨업마다 연구 포인트 (research-points-per-level, 기본 2)
  *   필요 경험치(레벨 n → n+1) = pioneer.base × n^exponent (기본 100 × n², , 최대 pioneer.max-level 50)
  *   5레벨마다 펠 보관함 +1칸
  *

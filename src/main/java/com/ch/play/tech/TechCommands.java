@@ -107,7 +107,7 @@ public final class TechCommands implements TabExecutor {
                 try { if (args.length >= 4) n = Integer.parseInt(args[3]); } catch (NumberFormatException ignored) { }
                 org.bukkit.inventory.ItemStack it = args.length >= 3 ? com.ch.play.station.Materials.byId(args[2], Math.min(64, n)) : null;
                 if (to == null || it == null) {
-                    plugin.msg(sender, "&7/기술관리 재료 <닉> <강철|단단한판자|질긴가죽|섬유|숯덩어리|정제된돌|천|금속판|가공한보석|튼튼한밧줄|펠결정|마력주괴|고대목재|심연조각|하급펠먹이|중급펠먹이|고급펠먹이|최고급펠먹이> [개수]");
+                    plugin.msg(sender, "&7/기술관리 재료 <닉> <강철|단단한판자|질긴가죽|섬유|숯덩어리|정제된돌|천|금속판|가공한보석|튼튼한밧줄|펠결정|마력주괴|고대목재|심연조각|심연정수|하급펠먹이|중급펠먹이|고급펠먹이|최고급펠먹이> [개수]");
                     return true;
                 }
                 to.getInventory().addItem(it).values().forEach(r -> to.getWorld().dropItemNaturally(to.getLocation(), r));
@@ -130,7 +130,7 @@ public final class TechCommands implements TabExecutor {
         if (!command.getName().equals("기술관리")) return out;
         if (args.length == 1) out.addAll(List.of("포인트", "레벨", "경험치", "초기화", "재료", "리로드"));
         else if (args.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
-        else if (args.length == 3 && args[0].equals("재료")) out.addAll(List.of("강철", "단단한판자", "질긴가죽", "섬유", "숯덩어리", "정제된돌", "천", "금속판", "가공한보석", "튼튼한밧줄", "펠결정", "마력주괴", "고대목재", "심연조각", "하급펠먹이", "중급펠먹이", "고급펠먹이", "최고급펠먹이"));
+        else if (args.length == 3 && args[0].equals("재료")) out.addAll(List.of("강철", "단단한판자", "질긴가죽", "섬유", "숯덩어리", "정제된돌", "천", "금속판", "가공한보석", "튼튼한밧줄", "펠결정", "마력주괴", "고대목재", "심연조각", "심연정수", "하급펠먹이", "중급펠먹이", "고급펠먹이", "최고급펠먹이"));
         String last = args.length == 0 ? "" : args[args.length - 1];
         out.removeIf(s -> !s.startsWith(last));
         return out;

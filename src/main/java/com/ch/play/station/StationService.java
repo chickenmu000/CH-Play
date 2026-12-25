@@ -45,7 +45,7 @@ public final class StationService {
 
     /** 보관함 크기 맞추기 (줄어들 땐 넘친 아이템을 버리지 않고 그대로 둬요) */
     public void fitStorage(Station st, StationType t) {
-        int want = storageSize(t);
+        int want = storageSize(t) + com.ch.play.tech.Perks.tier(plugin, st.owner, com.ch.play.tech.Perks.Kind.STORAGE);
         if (st.storage.length >= want) return;
         st.storage = Arrays.copyOf(st.storage, want);
     }
@@ -69,6 +69,7 @@ public final class StationService {
     }
 
     public Collection<Station> all() { return stations.values(); }
+    public void markDirty() { dirty = true; }
     public Station get(String key) { return key == null ? null : stations.get(key); }
     public Station at(Block b) { return b == null ? null : stations.get(Station.key(b)); }
 
@@ -367,7 +368,8 @@ public final class StationService {
     /** 펠 결정: 일하는 펠마다 희귀도별 확률 (일반 0.5% ~ 전설 3%) */
     private void palCrystal(Station st) {
         if (!plugin.getConfig().getBoolean("station.pal-crystal.enabled", true)) return;
-        double per = plugin.getConfig().getDouble("station.pal-crystal.per-rarity", 0.5);
+        double per = plugin.getConfig().getDouble("station.pal-crystal.per-rarity", 0.5)
+                * (1 + 0.2 * com.ch.play.tech.Perks.tier(plugin, st.owner, com.ch.play.tech.Perks.Kind.CRYSTAL));
         ThreadLocalRandom r = ThreadLocalRandom.current();
         for (Station.Worker w : st.workers) {
             PalType pt = plugin.pals().type(w.type());
@@ -466,7 +468,10 @@ public final class StationService {
             st.blocked = craft ? craftBlocked(st, t) : null;
             boolean working = t != null && !st.full && st.blocked == null;
             FoodService food = plugin.food();
-            double drain = food.perMinute / 60.0 * (st.active ? 1 : 0.1);
+            // 연구: 작업장 속도 · 펠 컨디션 (작업장 주인 기준)
+            double perkSpeed = 1 + 0.05 * com.ch.play.tech.Perks.tier(plugin, st.owner, com.ch.play.tech.Perks.Kind.SPEED);
+            double perkCond = Math.max(0, 1 - 0.05 * com.ch.play.tech.Perks.tier(plugin, st.owner, com.ch.play.tech.Perks.Kind.CONDITION));
+            double drain = food.perMinute / 60.0 * (st.active ? 1 : 0.1) * perkCond;
 
             double rate = 0;
             double luck = 0;
@@ -516,7 +521,7 @@ public final class StationService {
                     hungry = true;
                     continue;
                 }
-                double awake = plugin.fatigue().tick(op, plot, w, working, st.active, inBed);
+                double awake = plugin.fatigue().tick(op, plot, w, working, st.active, inBed, perkCond);
                 if (awake <= 0) {
                     sleeping++;
                     continue;
@@ -528,6 +533,7 @@ public final class StationService {
             st.hungry = hungry;
             st.sleeping = sleeping;
             st.luck = st.workers.isEmpty() ? 0 : Math.min(1, luck / st.workers.size());
+            rate *= perkSpeed;
             if (!st.active) rate /= 10.0;
             st.rate = rate;
 

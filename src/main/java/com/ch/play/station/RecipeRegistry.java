@@ -63,6 +63,26 @@ public final class RecipeRegistry {
                             ? Materials.goldenWheat(it.getAmount()) : it);
             save();
         }
+        if (!y.getBoolean("_mat-v3", false) || !f.exists()) {
+            if (!recipes.containsKey("심연정수")) {
+                CraftRecipe r = new CraftRecipe("심연정수", Materials.abyssEssence(1));
+                r.tier = 3;
+                r.seconds = 120;
+                r.ingredients.add(Materials.abyssShard(3));
+                r.ingredients.add(Materials.manaIngot(1));
+                recipes.put(r.id, r);
+            }
+            ItemStack stone = com.ch.play.raid.AbilityStones.item(1);
+            if (stone != null && !recipes.containsKey("어빌리티스톤합성")) {
+                CraftRecipe r = new CraftRecipe("어빌리티스톤합성", stone);
+                r.tier = 3;
+                r.seconds = 120;
+                r.ingredients.add(Materials.ancientWood(2));
+                r.ingredients.add(Materials.palCrystal(2));
+                recipes.put(r.id, r);
+            }
+            save();
+        }
         if (!y.getBoolean("_mat-v2", false) || !f.exists()) {
             addMaterialsV2();
             save();
@@ -151,6 +171,7 @@ public final class RecipeRegistry {
         if (feedV1) y.set("_feed-v1", true);
         y.set("_golden-v1", true);
         y.set("_mat-v2", true);
+        if (recipes.containsKey("심연정수")) y.set("_mat-v3", true);
         for (CraftRecipe r : recipes.values()) {
             y.set(r.id + ".result", r.result);
             y.set(r.id + ".seconds", r.seconds);

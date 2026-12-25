@@ -73,6 +73,10 @@ public final class Materials {
         return make(Material.ECHO_SHARD, "abyss_shard", "&5심연 조각", List.of("&7레이드 보스에게서 얻은 어두운 조각.", "&8재료 · 상급 · 레이드"), n);
     }
 
+    public static ItemStack abyssEssence(int n) {
+        return make(Material.ECHO_SHARD, "abyss_essence", "&5&l심연 정수", List.of("&7심연 조각의 힘을 한데 모은 정수.", "&7장비 승급 · 상급 버프 요리에 써요.", "&8재료 · 최상급"), n);
+    }
+
     public static ItemStack goldenWheat(int n) {
         return make(Material.WHEAT, "golden_wheat", "&6황금 밀", List.of(
                 "&7금빛으로 반짝이는 특별한 밀.",
@@ -150,6 +154,7 @@ public final class Materials {
             case "mana_ingot", "마력주괴", "마력_주괴" -> manaIngot(n);
             case "ancient_wood", "고대목재", "고대_목재" -> ancientWood(n);
             case "abyss_shard", "심연조각", "심연_조각" -> abyssShard(n);
+            case "abyss_essence", "심연정수", "심연_정수" -> abyssEssence(n);
             default -> null;
         };
     }

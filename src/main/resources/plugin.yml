@@ -1,11 +1,13 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.62.0'
+version: '2.63.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  작업장목록:
+    description: 내 작업장 전체 상태 보기 (연구 '원격 작업장 확인')
   파티:
     description: 파티 (초대 · 수락 · 거절 · 나가기 · 추방 · 위임)
     aliases: [party]

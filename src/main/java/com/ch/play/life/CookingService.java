@@ -57,6 +57,8 @@ public final class CookingService implements Listener {
         public double palMinutes = 5;
         /** 플레이어 효과: 종류 · 초 · 세기(0=1단계) */
         public final List<String[]> effects = new ArrayList<>();
+        /** 이 연구를 해야 만들 수 있어요 (예: buff_food:1, 비우면 없음) */
+        public String research = "";
 
         Dish(String id) {
             this.id = id;
@@ -137,7 +139,11 @@ public final class CookingService implements Listener {
         lore.add("");
         if (!d.effects.isEmpty()) {
             lore.add("&f먹으면:");
-            for (String[] e : d.effects) lore.add("&7 · &a" + effectName(e[0]) + (parse(e[2], 0) > 0 ? " " + (parse(e[2], 0) + 1) : "") + " &7" + parse(e[1], 0) + "초");
+            for (String[] e : d.effects) {
+                if (e[0].toUpperCase(Locale.ROOT).startsWith("RPG_"))
+                    lore.add("&7 · &c" + effectName(e[0]).replace(" %", "") + " +" + parse(e[2], 0) + "% &7" + parse(e[1], 0) / 60 + "분");
+                else lore.add("&7 · &a" + effectName(e[0]) + (parse(e[2], 0) > 0 ? " " + (parse(e[2], 0) + 1) : "") + " &7" + parse(e[1], 0) + "초");
+            }
         }
         lore.add("&f음식통에 넣으면 펠이:");
         lore.add("&7 · 배고픔 &a+" + Text.money(d.hunger));
@@ -243,6 +249,8 @@ public final class CookingService implements Listener {
     private String start(Player p, Cooker c, Dish d) {
         if (c.dish != null) return "&c이미 요리 중이에요.";
         if (plugin.tech().data(p).level < d.level) return "&c개척 레벨 " + d.level + "이 되어야 만들 수 있어요.";
+        if (d.research != null && !d.research.isBlank() && plugin.tech().exists(d.research) && !plugin.tech().has(p.getUniqueId(), d.research))
+            return "&c연구소에서 먼저 연구해야 만들 수 있어요.";
         for (ItemStack need : d.ingredients) {
             if (count(p, need) < need.getAmount()) return "&c재료가 부족해요: &f" + itemName(need) + " ×" + need.getAmount();
         }
@@ -426,11 +434,27 @@ public final class CookingService implements Listener {
         if (d == null) return;
         Player p = e.getPlayer();
         for (String[] ef : d.effects) {
+            if (ef[0].toUpperCase(Locale.ROOT).startsWith("RPG_")) {
+                rpgBuff(p, d, ef, e.getItem());
+                continue;
+            }
             PotionEffectType t = effect(ef[0]);
             if (t == null) continue;
             p.addPotionEffect(new PotionEffect(t, parse(ef[1], 30) * 20, parse(ef[2], 0), true, true, true));
         }
         if (!d.effects.isEmpty()) plugin.msg(p, "&e" + d.name + " &7을(를) 먹었어요! &a기운이 나요.");
+    }
+
+    /** RPG_능력치:초:% → CH-RPGcore 버프 (같은 능력치 버프가 있으면 안 겹쳐요) */
+    private void rpgBuff(Player p, Dish d, String[] ef, ItemStack item) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("CH-RPGcore")) return;
+        try {
+            var stat = com.ch.rpgcore.stat.Stat.valueOf(ef[0].substring(4).toUpperCase(Locale.ROOT));
+            boolean ok = com.ch.rpgcore.CHRPGCore.get().buffs().add(p, stat, parse(ef[2], 5), parse(ef[1], 600) * 1000L,
+                    d.name, com.ch.play.pal.CaptureService.spec(item));
+            if (!ok) plugin.msg(p, "&7이미 " + stat.korean() + " 버프가 있어서 " + stat.korean() + " 효과는 겹치지 않았어요.");
+        } catch (Throwable ignored) {
+        }
     }
 
     private static PotionEffectType effect(String name) {
@@ -442,6 +466,14 @@ public final class CookingService implements Listener {
     }
 
     private static String effectName(String n) {
+        String up = n.toUpperCase(Locale.ROOT);
+        if (up.startsWith("RPG_")) return switch (up.substring(4)) {
+            case "ATTACK" -> "공격력 %";
+            case "MAGIC" -> "마력 %";
+            case "HEALTH" -> "체력 %";
+            case "DEFENSE" -> "방어력 %";
+            default -> up.substring(4) + " %";
+        };
         return switch (n.toUpperCase(Locale.ROOT)) {
             case "SPEED" -> "신속";
             case "HASTE" -> "성급함";
@@ -638,6 +670,7 @@ public final class CookingService implements Listener {
             expPerCook = y.getLong("exp-per-cook", 5);
             starAdded = y.getBoolean("_star-v1", false);
             goldenV1 = y.getBoolean("_golden-v1", false);
+            buffV1 = y.getBoolean("_buff-v1", false);
             ConfigurationSection root = y.getConfigurationSection("dishes");
             if (root != null) for (String id : root.getKeys(false)) {
                 ConfigurationSection s = root.getConfigurationSection(id);
@@ -649,6 +682,7 @@ public final class CookingService implements Listener {
                 d.model = s.getString("model", "");
                 d.desc = s.getString("desc", "");
                 d.level = Math.max(1, s.getInt("level", 1));
+                d.research = s.getString("research", "");
                 d.seconds = Math.max(1, s.getInt("seconds", 30));
                 d.amount = Math.max(1, s.getInt("amount", 1));
                 d.hunger = s.getDouble("hunger", 40);
@@ -680,6 +714,11 @@ public final class CookingService implements Listener {
                 return it;
             });
             goldenV1 = true;
+            saveSettings();
+        }
+        if (!buffV1) {
+            addBuffDishes();
+            buffV1 = true;
             saveSettings();
         }
         if (!starAdded && plugin.meteor() != null) {
@@ -744,6 +783,7 @@ public final class CookingService implements Listener {
         y.set("exp-per-cook", expPerCook);
         if (starAdded) y.set("_star-v1", true);
         if (goldenV1) y.set("_golden-v1", true);
+        if (buffV1) y.set("_buff-v1", true);
         for (Dish d : dishes.values()) {
             String b = "dishes." + d.id + ".";
             y.set(b + "name", d.name);
@@ -751,6 +791,7 @@ public final class CookingService implements Listener {
             y.set(b + "model", d.model);
             y.set(b + "desc", d.desc);
             y.set(b + "level", d.level);
+            if (d.research != null && !d.research.isBlank()) y.set(b + "research", d.research);
             y.set(b + "seconds", d.seconds);
             y.set(b + "amount", d.amount);
             List<String> ing = new ArrayList<>();
@@ -799,6 +840,31 @@ public final class CookingService implements Listener {
         }
         dishes.put(id, d);
         return d;
+    }
+
+    private boolean buffV1;
+
+    /** 2.63.0 버프 요리 (연구 buff_food:1~3). RPG_능력치:초:% */
+    private void addBuffDishes() {
+        var M = (java.util.function.Function<Integer, ItemStack>) com.ch.play.station.Materials::palCrystal;
+        Object[][] l = {
+                {"power_skewer", "힘이 솟는 꼬치구이", Material.COOKED_BEEF, 8, 40, 2, "buff_food:1", "BEEF:2,STICK:1", "RPG_ATTACK:600:5,RPG_MAGIC:600:5", "한 입 먹으면 힘이 불끈", 0, 0},
+                {"hearty_soup", "든든한 고기 수프", Material.RABBIT_STEW, 8, 40, 1, "buff_food:1", "COOKED_CHICKEN:1,CARROT:2,BOWL:1", "RPG_HEALTH:600:5", "몸이 따뜻해지는 수프", 0, 0},
+                {"warrior_steak", "전사의 스테이크", Material.COOKED_BEEF, 20, 60, 2, "buff_food:2", "BEEF:3", "RPG_ATTACK:600:10,RPG_MAGIC:600:10", "전사들이 즐겨 먹는 두툼한 고기", 2, 1},
+                {"golden_stew", "황금 보양탕", Material.RABBIT_STEW, 20, 60, 1, "buff_food:2", "COOKED_MUTTON:2,BOWL:1", "RPG_HEALTH:600:10", "황금 밀로 끓인 보양식", 2, 1},
+                {"abyss_feast", "심연의 만찬", Material.GOLDEN_CARROT, 35, 90, 2, "buff_food:3", "GOLDEN_CARROT:2,COOKED_BEEF:2", "RPG_ATTACK:900:15,RPG_MAGIC:900:15", "심연의 기운이 깃든 만찬", 0, -1},
+                {"dragon_broth", "용의 기력 수프", Material.RABBIT_STEW, 35, 90, 1, "buff_food:3", "COOKED_SALMON:2,BOWL:1", "RPG_HEALTH:900:15", "한 그릇이면 용처럼 튼튼", 3, -1}};
+        for (Object[] o : l) {
+            String id = (String) o[0];
+            if (dishes.containsKey(id)) continue;
+            Dish d = def(id, (String) o[1], (Material) o[2], (Integer) o[3], (Integer) o[4], (Integer) o[5], 30, 0, 0,
+                    (String) o[9], (String) o[7], (String) o[8]);
+            d.research = (String) o[6];
+            int wheat = (Integer) o[10], extra = (Integer) o[11];
+            if (wheat > 0) d.ingredients.add(com.ch.play.station.Materials.goldenWheat(wheat));
+            if (extra > 0) d.ingredients.add(M.apply(extra));
+            if (extra < 0) d.ingredients.add(com.ch.play.station.Materials.abyssEssence(-extra));
+        }
     }
 
     private void defaults() {

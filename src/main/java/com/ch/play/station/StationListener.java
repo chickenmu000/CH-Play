@@ -62,7 +62,8 @@ public final class StationListener implements Listener {
         int every = Math.max(1, plugin.getConfig().getInt("station-limit.every-levels", 5));
         int add = plugin.getConfig().getInt("station-limit.add", 2);
         int lv = plot.owner == null ? 1 : Math.max(1, plugin.tech().data(plot.owner).level);
-        return base + (lv / every) * add;
+        int perk = plot.owner == null ? 0 : com.ch.play.tech.Perks.tier(plugin, plot.owner, com.ch.play.tech.Perks.Kind.STATIONS);
+        return base + (lv / every) * add + perk;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

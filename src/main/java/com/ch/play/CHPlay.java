@@ -242,6 +242,10 @@ public final class CHPlay extends JavaPlugin {
         stations.load();
         StationListener stationListener = new StationListener(this);
         getServer().getPluginManager().registerEvents(stationListener, this);
+        getServer().getPluginManager().registerEvents(new com.ch.play.station.SortChests(this), this);
+        com.ch.play.station.RemoteStations remote = new com.ch.play.station.RemoteStations(this);
+        getServer().getPluginManager().registerEvents(remote, this);
+        if (getCommand("작업장목록") != null) getCommand("작업장목록").setExecutor(remote);
         // ItemsAdder 가구 (작업장 · 음식통). ItemsAdder 가 늦게 켜져도 되게 다음 틱에
         getServer().getScheduler().runTask(this, () -> IA.listen(this, (p, ent, br) ->
                 stationListener.furniture(p, ent, br) || foodListener.furniture(p, ent, br)

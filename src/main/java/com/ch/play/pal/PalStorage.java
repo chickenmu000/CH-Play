@@ -115,7 +115,8 @@ public final class PalStorage {
 
     /** 보관함 칸 수 */
     public int capacity(UUID player) {
-        return Math.min(max(), base() + extra(player));
+        int perk = 2 * com.ch.play.tech.Perks.tier(plugin, player, com.ch.play.tech.Perks.Kind.PALBOX);
+        return Math.min(max() + perk, base() + extra(player) + perk);
     }
 
     public boolean full(UUID player) {

@@ -54,6 +54,19 @@ public final class TechRegistry {
 
     /** 기술이 주는 아이템 (없어진 작업장이면 null) */
     public ItemStack result(TechEntry e) {
+        Object[] perk = Perks.parse(e.ref);
+        if (perk != null) return Perks.icon((Perks.Kind) perk[0], (Integer) perk[1]);
+        if (e.ref.equals("remote_stations")) return Text.item(Material.SPYGLASS, "&b원격 작업장 확인",
+                List.of("&7/작업장목록 으로 내 작업장 상태를 한 번에 봐요", "&8연구하면 바로 쓸 수 있어요"));
+        if (e.ref.startsWith("buff_food:")) {
+            int t = parseInt(e.ref.substring(10));
+            String[] nm = {"", "하급", "중급", "상급"};
+            ItemStack it = Text.item(t >= 3 ? Material.GOLDEN_CARROT : t == 2 ? Material.COOKED_BEEF : Material.BREAD,
+                    "&6버프 요리 " + (t < nm.length ? nm[t] : String.valueOf(t)),
+                    List.of("&7조리대에서 버프 요리를 만들 수 있어요", "&8연구하면 바로 쓸 수 있어요"));
+            return it;
+        }
+        if (e.ref.equals("sort_chest")) return com.ch.play.station.SortChests.item(1);
         if (e.ref.startsWith("station:")) {
             StationType t = plugin.stationTypes().type(e.ref.substring(8));
             return t == null ? null : plugin.stationTypes().item(t, 1);
@@ -172,7 +185,7 @@ public final class TechRegistry {
 
     public void load() {
         entries.clear();
-        pointsPerLevel = Math.max(0, plugin.getConfig().getInt("tech-points-per-level", 3));
+        pointsPerLevel = Math.max(0, plugin.getConfig().getInt("research-points-per-level", 2));
         File f = new File(plugin.getDataFolder(), "tech.yml");
         if (!f.exists()) {
             defaults();
@@ -236,6 +249,12 @@ public final class TechRegistry {
             matAdded = true;
             save();
         }
+        research3 = y.getBoolean("_research-v3", false);
+        if (!research3) {
+            addResearchV3();
+            research3 = true;
+            save();
+        }
         matV2 = y.getBoolean("_mat-v2", false);
         if (!matV2) {
             // 2.61.0 새 재료 연구 (개척 레벨, 연구 포인트)
@@ -263,6 +282,39 @@ public final class TechRegistry {
 
     private boolean matAdded;
     private boolean matV2;
+    private boolean research3;
+
+    /** 2.63.0: 영구 강화 · 자동 분류 상자 · 심연 정수 · 스톤 합성 · 원격 확인 · 버프 요리 (없을 때만) */
+    private void addResearchV3() {
+        Object[][] perks = {
+                {Perks.Kind.SPEED, new int[]{10, 18, 26, 34, 42}, new int[]{1, 1, 2, 2, 3}},
+                {Perks.Kind.CONDITION, new int[]{8, 16, 24, 32, 40}, new int[]{1, 1, 2, 2, 3}},
+                {Perks.Kind.STORAGE, new int[]{6, 14, 22, 30, 38}, new int[]{1, 1, 1, 2, 2}},
+                {Perks.Kind.STATIONS, new int[]{15, 25, 35, 45}, new int[]{2, 2, 3, 3}},
+                {Perks.Kind.CRYSTAL, new int[]{20, 28, 36, 44, 50}, new int[]{1, 2, 2, 3, 3}},
+                {Perks.Kind.PALBOX, new int[]{10, 20, 30}, new int[]{1, 1, 2}}};
+        for (Object[] o : perks) {
+            Perks.Kind k = (Perks.Kind) o[0];
+            int[] lv = (int[]) o[1], pt = (int[]) o[2];
+            for (int i = 0; i < lv.length; i++) {
+                String ref = Perks.ref(k, i + 1);
+                if (!exists(ref)) def(ref, lv[i], pt[i]);
+            }
+        }
+        if (!exists("sort_chest")) {
+            def("sort_chest", 12, 2, Material.CHEST, 1);
+            TechEntry e = entries.values().stream().filter(x -> x.ref.equals("sort_chest")).findFirst().orElse(null);
+            if (e != null) {
+                e.materials.add(com.ch.play.station.Materials.steel(2));
+                e.materials.add(com.ch.play.station.Materials.refinedStone(4));
+            }
+        }
+        if (!exists("recipe:어빌리티스톤합성")) def("recipe:어빌리티스톤합성", 30, 2);
+        if (!exists("recipe:심연정수")) def("recipe:심연정수", 35, 3);
+        if (!exists("remote_stations")) def("remote_stations", 5, 1);
+        int[][] food = {{8, 1}, {20, 2}, {35, 3}};
+        for (int i = 0; i < food.length; i++) if (!exists("buff_food:" + (i + 1))) def("buff_food:" + (i + 1), food[i][0], food[i][1]);
+    }
 
     private boolean fishrodAdded;
 
@@ -276,6 +328,7 @@ public final class TechRegistry {
         if (order2) y.set("_order-v2", true);
         if (matAdded) y.set("_mat-v1", true);
         if (matV2) y.set("_mat-v2", true);
+        if (research3) y.set("_research-v3", true);
         if (benchAdded) y.set("_bench-v1", true);
         if (bench2) y.set("_bench-v2", true);
         if (bench3) y.set("_bench-v3", true);
@@ -326,6 +379,11 @@ public final class TechRegistry {
 
     /** 새 기술 ID 바탕 이름 */
     public static String idBase(String ref) {
+        Object[] perk = Perks.parse(ref);
+        if (perk != null) return ((Perks.Kind) perk[0]).korean.replace(" ", "") + perk[1];
+        if (ref.equals("remote_stations")) return "원격작업장";
+        if (ref.startsWith("buff_food:")) return "버프요리" + ref.substring(10);
+        if (ref.equals("sort_chest")) return "자동분류상자";
         if (ref.startsWith("station:")) return ref.substring(8);
         if (ref.startsWith("recipe:")) return ref.substring(7);
         if (ref.startsWith("knuckle:")) return "너클";
@@ -693,6 +751,8 @@ public final class TechRegistry {
         def("recipe:튼튼한밧줄", 15, 2);
         def("recipe:마력주괴", 30, 3);
         matV2 = true;
+        addResearchV3();
+        research3 = true;
         def("foodbox", 1, 1, Material.OAK_PLANKS, 16);
         def("guestbook", 2, 1, Material.OAK_PLANKS, 8, Material.BOOK, 1);
         guestbookAdded = true;
@@ -739,6 +799,11 @@ public final class TechRegistry {
     /** 설명 (비어 있으면 종류에 맞게) */
     public String description(TechEntry e) {
         if (e.desc != null && !e.desc.isEmpty()) return e.desc;
+        Object[] perk = Perks.parse(e.ref);
+        if (perk != null) return Perks.desc((Perks.Kind) perk[0], (Integer) perk[1]);
+        if (e.ref.equals("remote_stations")) return "/작업장목록 으로 내 작업장 전체 상태(생산품 · 펠 배고픔 · 피로 · 가득 참)를 한 화면에서 봐요";
+        if (e.ref.startsWith("buff_food:")) return "조리대에서 공격력 · 마력 · 체력이 오르는 버프 요리를 만들 수 있어요";
+        if (e.ref.equals("sort_chest")) return "설치하면 반경 8칸 안의 내 작업장 생산품을 30초마다 이 상자로 옮겨요";
         if (e.ref.equals("foodbox")) return "배고픈 펠이 알아서 음식을 꺼내 먹는 통";
         if (e.ref.equals("guestbook")) return "마을에 놀러 온 사람이 글을 남기는 방명록";
         if (e.ref.equals("expedition")) return "마을에 설치하고 우클릭해서 펠을 원정 보내 재료 · 골드 · 경험치를 모아요";
@@ -772,12 +837,17 @@ public final class TechRegistry {
         Data d = data(p);
         if (d.unlocked.contains(e.id)) return null;
         if (d.level < e.level) return "&c개척 레벨 " + e.level + "이 되어야 연구할 수 있어요.";
+        Object[] perk = Perks.parse(e.ref);
+        if (perk != null && (Integer) perk[1] > 1
+                && Perks.tier(plugin, p.getUniqueId(), (Perks.Kind) perk[0]) < (Integer) perk[1] - 1)
+            return "&c앞 단계(" + ((Perks.Kind) perk[0]).korean + " " + ((Integer) perk[1] - 1) + "단계)를 먼저 연구해야 해요.";
         if (d.points < e.points) return "&c연구 포인트가 부족해요. &7(" + d.points + "/" + e.points + ")";
         d.points -= e.points;
         d.unlocked.add(e.id);
         save(p.getUniqueId());
         p.playSound(p.getLocation(), org.bukkit.Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1.2f);
-        plugin.msg(p, "&a" + text(name(e)) + " &a연구 완료! &7이제 " + (benchRecipe(e) != null ? "제작대에서 " : "") + "만들 수 있어요."
+        if (instant(e)) plugin.msg(p, "&a" + text(name(e)) + " &a연구 완료! &7효과가 바로 적용돼요.");
+        else plugin.msg(p, "&a" + text(name(e)) + " &a연구 완료! &7이제 " + (benchRecipe(e) != null ? "제작대에서 " : "") + "만들 수 있어요."
                 );
         if (e.ref.equals("fishrod")) plugin.fishing().discover(p);
         plugin.pioneer().sendHud(p);
@@ -788,6 +858,7 @@ public final class TechRegistry {
     public String build(Player p, TechEntry e) {
         Data d = data(p);
         if (!d.unlocked.contains(e.id)) return "&c먼저 연구해야 해요.";
+        if (instant(e)) return "&a이 연구는 만들 필요 없이 바로 적용돼요.";
         if (ensureBench(e)) plugin.recipes().save();
         com.ch.play.station.CraftRecipe bench = benchRecipe(e);
         if (bench != null) return "&e" + StationType.tierName(bench.tier) + " 제작대에서 만들 수 있어요.";
@@ -807,6 +878,32 @@ public final class TechRegistry {
         if (d.built.add(e.id)) plugin.pioneer().addExp(p, plugin.getConfig().getInt("pioneer.exp.first-build", 50), "처음 만들기");
         else save(p.getUniqueId());
         return null;
+    }
+
+    /** 만들 필요 없이 연구만으로 적용되는 것 */
+    public static boolean instant(TechEntry e) {
+        return e.ref.startsWith("perk:") || e.ref.equals("remote_stations") || e.ref.startsWith("buff_food:");
+    }
+
+    /** 이 ref 를 연구했는지 */
+    public boolean has(java.util.UUID player, String ref) {
+        Data d = data(player);
+        for (TechEntry e : entries.values()) if (e.ref.equals(ref) && d.unlocked.contains(e.id)) return true;
+        return false;
+    }
+
+    /** 이 ref 를 열어 주는 기술이 있는지 (없으면 잠금 없음) */
+    public boolean exists(String ref) {
+        for (TechEntry e : entries.values()) if (e.ref.equals(ref)) return true;
+        return false;
+    }
+
+    private static int parseInt(String s) {
+        try {
+            return Integer.parseInt(s.trim());
+        } catch (NumberFormatException e) {
+            return 1;
+        }
     }
 
     static String text(String s) {

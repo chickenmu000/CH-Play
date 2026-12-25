@@ -137,6 +137,11 @@ public final class FatigueService {
      * @param inBed   밤에 침대에서 자는 중인지
      */
     public double tick(OwnedPal p, Plot plot, World w, boolean working, boolean active, boolean inBed) {
+        return tick(p, plot, w, working, active, inBed, 1);
+    }
+
+    /** gainMul: 피로가 쌓이는 배율 (연구 '펠 컨디션') */
+    public double tick(OwnedPal p, Plot plot, World w, boolean working, boolean active, boolean inBed, double gainMul) {
         if (p == null || !enabled()) return 1;
         p.fatigueAt = System.currentTimeMillis();
         if (p.sleeping) {
@@ -146,7 +151,7 @@ public final class FatigueService {
             return p.sleeping ? 0 : 1;
         }
         if (working) {
-            p.fatigue = Math.min(100, p.fatigue + workPerMinute() / 60.0 * (active ? 1 : 0.1) * plugin.traits().fatigue(p));
+            p.fatigue = Math.min(100, p.fatigue + workPerMinute() / 60.0 * (active ? 1 : 0.1) * plugin.traits().fatigue(p) * gainMul);
         }
         double st = 100 - p.fatigue;
         if (st <= sleepAt()) {

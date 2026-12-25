@@ -7,6 +7,11 @@ max-plots: 1
 # 예) protected-worlds: [residence]
 protected-worlds: []
 
+# 자동 분류 상자 (연구): 반경 안의 내 작업장 생산품을 몇 초마다 옮길지
+sort-chest:
+  radius: 8
+  seconds: 30
+
 # 어빌리티 스톤 (CH-RPGcore 스킬 강화 재료)
 ability-stone:
   # 레이드 클리어 1인 100%: raid-base + (단계-1) × raid-per-stage (1단계 3개 ~ 11단계 15개)
@@ -30,7 +35,7 @@ station-limit:
   add: 2
 
 # 개척 레벨이 1 오를 때마다 받는 연구 포인트
-tech-points-per-level: 3
+research-points-per-level: 2
 
 # 땅 높이 제한: 땅을 만들 때 도구로 찍은 블록 높이가 바닥이에요.
 # 바닥 이하는 부술 수 없고, 바닥에서 이 칸 수 위까지만 쌓을 수 있어요.
