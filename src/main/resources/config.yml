@@ -7,6 +7,16 @@ max-plots: 1
 # 예) protected-worlds: [residence]
 protected-worlds: []
 
+# 어빌리티 스톤 (CH-RPGcore 스킬 강화 재료)
+ability-stone:
+  # 레이드 클리어 1인 100%: raid-base + (단계-1) × raid-per-stage (1단계 3개 ~ 11단계 15개)
+  raid-base: 3
+  raid-per-stage: 1.2
+  # 어드벤처 몬스터 (pioneer.kill-worlds): drop-base + 몬스터 레벨 × drop-per-level (%), 최대 drop-max
+  drop-base: 1
+  drop-per-level: 0.02
+  drop-max: 3
+
 # 죽으면 (침대 · 앵커 무시) 무조건 이 월드 스폰에서 부활 (레이드 안은 제외)
 death-spawn:
   enabled: true

@@ -216,6 +216,16 @@ public final class PioneerService implements Listener {
             }
         }
         addExp(killer, (long) lv * cfg("kill-per-level", 2), "처치");
+        // 어빌리티 스톤: (기본 + 몬스터 레벨 × N)% , 최대 M%
+        double ch = Math.min(plugin.getConfig().getDouble("ability-stone.drop-max", 3),
+                plugin.getConfig().getDouble("ability-stone.drop-base", 1) + lv * plugin.getConfig().getDouble("ability-stone.drop-per-level", 0.02));
+        if (ch > 0 && java.util.concurrent.ThreadLocalRandom.current().nextDouble() * 100 < ch) {
+            org.bukkit.inventory.ItemStack st = com.ch.play.raid.AbilityStones.item(1);
+            if (st != null) {
+                e.getDrops().add(st);
+                killer.sendActionBar(Text.c("&d어빌리티 스톤이 떨어졌어요!"));
+            }
+        }
         plugin.daily().progress(killer, "kill", 1);
     }
 

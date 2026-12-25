@@ -245,6 +245,13 @@ public final class RaidService implements Listener, TabExecutor {
         return plugin.getConfig().getDouble("raid.abyss-shard-chance", 50);
     }
 
+    /** 어빌리티 스톤 (1인 100%): 기본 + (단계-1) × N, 1단계 3개 ~ 11단계 15개 */
+    int stoneCount(Def d) {
+        double base = plugin.getConfig().getDouble("ability-stone.raid-base", 3);
+        double per = plugin.getConfig().getDouble("ability-stone.raid-per-stage", 1.2);
+        return (int) Math.max(0, Math.round(base + (Math.max(1, d.order) - 1) * per));
+    }
+
     int shardCount(Def d) {
         return d.order <= 3 ? 1 : d.order <= 7 ? 2 : 3;
     }
@@ -587,6 +594,9 @@ public final class RaidService implements Listener, TabExecutor {
                 if (ch > 0) rw.add(spec(look) + "~" + clean(accessories.name(d, neck)) + " (장신구 · 랜덤 옵션)~" + pct(ch));
             }
         }
+        int sn = stoneCount(d);
+        ItemStack stoneLook = sn > 0 ? AbilityStones.item(sn) : null;
+        if (stoneLook != null) rw.add(spec(stoneLook) + "~어빌리티 스톤 x" + sn + "~100");
         if (shardChance() > 0) {
             int n = shardCount(d);
             rw.add(spec(com.ch.play.station.Materials.abyssShard(n)) + "~심연 조각 x" + n + "~" + pct(shardChance()));
@@ -1208,6 +1218,8 @@ public final class RaidService implements Listener, TabExecutor {
                 p.sendMessage(Text.c("&6[레이드] &f보상: ").append(it.effectiveName()).append(Text.c(" &7x" + it.getAmount())));
             }
             if (accessories != null) accessories.roll(p, r.def);
+            int stones = stoneCount(r.def);
+            if (stones > 0 && AbilityStones.give(p, stones)) plugin.msg(p, "&6[레이드] &f보상: &d어빌리티 스톤 &7x" + stones);
             if (Math.random() * 100 < shardChance()) {
                 ItemStack sh = com.ch.play.station.Materials.abyssShard(shardCount(r.def));
                 p.getInventory().addItem(sh).values().forEach(l -> p.getWorld().dropItemNaturally(p.getLocation(), l));
