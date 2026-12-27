@@ -96,6 +96,12 @@ public final class CompanionService implements Listener {
         return c != null && c.pal.equals(pal);
     }
 
+    /** 산책 중인 펠 몹 (없으면 null) */
+    public Entity mobOf(UUID owner) {
+        Comp c = comps.get(owner);
+        return c == null || c.mob == null || !c.mob.isValid() ? null : c.mob;
+    }
+
     public UUID walkingPal(UUID owner) {
         Comp c = comps.get(owner);
         return c == null ? null : c.pal;
@@ -107,19 +113,24 @@ public final class CompanionService implements Listener {
             dismiss(p.getUniqueId(), true);
             return;
         }
+        startWalk(p, pal, null);
+    }
+
+    /** 산책 시작. msg 가 null 이면 기본 안내 */
+    public boolean startWalk(Player p, OwnedPal pal, String msg) {
         plugin.stations().fixPal(pal);
         if (pal.station != null && !pal.station.isEmpty()) {
             plugin.msg(p, "&c일하는 펠은 산책할 수 없어요. 작업장에서 먼저 빼 주세요.");
-            return;
+            return false;
         }
         if (plugin.expeditions().away(p.getUniqueId(), pal.id)) {
             plugin.msg(p, "&c원정 중인 펠이에요.");
-            return;
+            return false;
         }
         PalType t = plugin.pals().type(pal.type);
         if (t == null || t.mobs().isEmpty()) {
             plugin.msg(p, "&c이 펠은 데리고 다닐 수 없어요.");
-            return;
+            return false;
         }
         dismiss(p.getUniqueId(), false);
         Comp c = new Comp(p.getUniqueId(), pal.id);
@@ -127,10 +138,14 @@ public final class CompanionService implements Listener {
         if (!spawn(p, c, pal)) {
             comps.remove(p.getUniqueId());
             plugin.msg(p, "&c펠을 부르지 못했어요.");
-            return;
+            return false;
         }
-        plugin.msg(p, "&d" + name(pal) + " &f와(과) 산책을 시작했어요! &7(같이 걸으면 친해져요 · 우클릭: 쓰다듬기)");
+        boolean rideable = t.mount;
+        if (msg != null) p.sendActionBar(Text.c(msg));
+        else plugin.msg(p, "&d" + name(pal) + " &f와(과) 산책을 시작했어요! &7(같이 걸으면 친해져요 · "
+                + (rideable ? "우클릭: 타기 · 웅크리고 우클릭: 쓰다듬기)" : "우클릭: 쓰다듬기)"));
         p.playSound(p.getLocation(), Sound.ENTITY_CAT_AMBIENT, 0.6f, 1.4f);
+        return true;
     }
 
     public void dismiss(UUID owner, boolean say) {
@@ -328,6 +343,12 @@ public final class CompanionService implements Listener {
         p.playSound(c.mob.getLocation(), Sound.ENTITY_CAT_PURR, 0.8f, 1.2f);
         if (!p.getUniqueId().equals(c.owner)) {
             p.sendActionBar(Text.c("&d" + name(pal) + " &7: 기분이 좋아 보여요"));
+            return;
+        }
+        // 주인이 우클릭 → 바로 타기 (웅크리고 우클릭은 쓰다듬기)
+        PalType pt = plugin.pals().type(pal.type);
+        if (!p.isSneaking() && pt != null && pt.mount && plugin.mounts().canRide(p, pal) == null) {
+            plugin.mounts().ride(p, pal);
             return;
         }
         long now = System.currentTimeMillis();

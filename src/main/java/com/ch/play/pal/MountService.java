@@ -109,6 +109,17 @@ public final class MountService implements Listener {
         end(p.getUniqueId(), false);
         PalType t = plugin.pals().type(pal.type);
         Location at = p.getLocation();
+        // 산책 중인 펠이면 그 자리에서 바로 타요
+        if (plugin.companions() != null && plugin.companions().walking(p.getUniqueId(), pal.id)) {
+            Entity walkMob = plugin.companions().mobOf(p.getUniqueId());
+            plugin.companions().dismiss(p.getUniqueId(), false);
+            if (walkMob != null && walkMob.getWorld() == p.getWorld() && walkMob.getLocation().distanceSquared(at) < 64) {
+                Location w = walkMob.getLocation();
+                w.setYaw(at.getYaw());
+                w.setPitch(at.getPitch());
+                at = w;
+            }
+        }
         Entity mob = Mythic.spawn(t.mountMob(), at);
         if (mob == null) {
             plugin.msg(p, "&c펠 몹을 소환하지 못했어요. &7(" + t.mountMob() + ")");
@@ -218,10 +229,21 @@ public final class MountService implements Listener {
 
     // ------------------------------------------------------------------ 이벤트
 
+    /** 내리면 (웅크리기) 펠은 돌아가지 않고 옆에서 산책해요 · 우클릭하면 다시 타요 */
     @EventHandler
     public void onDismount(EntityDismountEvent e) {
         if (!(e.getEntity() instanceof Player p) || !isMount(e.getDismounted())) return;
-        Bukkit.getScheduler().runTask(plugin, () -> end(p.getUniqueId(), true));
+        Ride r = rides.get(p.getUniqueId());
+        OwnedPal pal = r == null ? null : r.pal;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            boolean walk = pal != null && p.isOnline() && !p.isDead() && plugin.companions() != null
+                    && plugin.getConfig().getBoolean("mount.walk-after-dismount", true);
+            end(p.getUniqueId(), !walk);
+            if (!walk) return;
+            String name = pal.nick.isEmpty() ? Text.plainName(plugin.pals().type(pal.type).name) : pal.nick;
+            if (!plugin.companions().startWalk(p, pal, "&d" + name + " &f이(가) 옆에서 따라와요 &7· 우클릭: 다시 타기"))
+                p.sendActionBar(Text.c("&7펠이 보관함으로 돌아갔어요."));
+        });
     }
 
     @EventHandler
