@@ -22,7 +22,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -33,7 +32,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.lang.reflect.Method;
@@ -75,7 +73,9 @@ public final class CosBoxService implements Listener, TabExecutor {
     private final Map<String, Integer> override = new HashMap<>();
     private final Set<String> exclude = new HashSet<>();
     private final Map<UUID, Set<String>> justGot = new HashMap<>();
-    private final Map<UUID, Spin> spinning = new HashMap<>();
+    private final Map<UUID, Runnable> spinning = new HashMap<>();
+    private static final String STAND_TAG = "chplay_cosbox";
+    private String anim = "승천";
     private final Random rnd = new Random();
     private int pity = 30;
     private double multiDiscount = 0;
@@ -97,6 +97,8 @@ public final class CosBoxService implements Listener, TabExecutor {
     public void load() {
         ConfigurationSection c = plugin.getConfig().getConfigurationSection("cosbox");
         pity = c == null ? 30 : c.getInt("pity", 30);
+        anim = c == null ? "승천" : c.getString("animation", "승천");
+        cleanStands();
         multiDiscount = c == null ? 0 : Math.max(0, Math.min(90, c.getDouble("multi-discount", 0)));
         List<Integer> fg = c == null ? List.of() : c.getIntegerList("fragments");
         if (fg.size() == 3) fragGain = new int[]{fg.get(0), fg.get(1), fg.get(2)};
@@ -139,10 +141,10 @@ public final class CosBoxService implements Listener, TabExecutor {
     }
 
     private void defaultBoxes() {
-        add("title", "&d칭호 박스", Material.NAME_TAG, 20000, 8, List.of("title"), new double[]{70, 25, 5});
-        add("skin", "&c데미지 스킨 박스", Material.FIREWORK_STAR, 50000, 20, List.of("skin"), new double[]{70, 25, 5});
-        add("cosmetic", "&b코스메틱 박스", Material.ARMOR_STAND, 50000, 20, List.of("cosmetic"), new double[]{70, 25, 5});
-        add("premium", "&6프리미엄 박스", Material.ENDER_CHEST, 150000, 60, List.of("title", "skin", "cosmetic"), new double[]{60, 30, 10});
+        add("title", "&d칭호 박스", Material.CHEST, 20000, 8, List.of("title"), new double[]{70, 25, 5});
+        add("skin", "&c데미지 스킨 박스", Material.CHEST, 50000, 20, List.of("skin"), new double[]{70, 25, 5});
+        add("cosmetic", "&b코스메틱 박스", Material.CHEST, 50000, 20, List.of("cosmetic"), new double[]{70, 25, 5});
+        add("premium", "&6프리미엄 박스", Material.CHEST, 150000, 60, List.of("title", "skin", "cosmetic"), new double[]{60, 30, 10});
     }
 
     private void add(String id, String name, Material icon, double price, int frag, List<String> p, double[] ch) {
@@ -421,90 +423,193 @@ public final class CosBoxService implements Listener, TabExecutor {
         return null;
     }
 
-    /** 박스 열기 시작 (돈 · 조각은 미리 냈어요) */
-    private void open(Player p, Box b) {
-        if (spinning.containsKey(p.getUniqueId())) {
-            plugin.msg(p, "&7이미 박스를 여는 중이에요.");
+    /** 박스 열기 (돈 · 조각은 미리 냈어요): 뽑아서 바로 지급 → 월드 연출 → 끝나면 결과 알림 */
+    private void play(Player p, Box b, int n) {
+        UUID u = p.getUniqueId();
+        List<Reward> rs = new ArrayList<>();
+        List<Integer> fs = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            Reward r = roll(p, b);
+            if (r == null) break;
+            rs.add(r);
+            fs.add(grantOne(p, r));
+        }
+        if (rs.isEmpty()) {
+            tell(p, "&c이 박스에 들어 있는 게 없어요.");
             return;
         }
-        Reward win = roll(p, b);
-        if (win == null) {
-            plugin.msg(p, "&c이 박스에 들어 있는 게 없어요.");
-            return;
-        }
-        List<Reward> all = poolOf(b);
-        Spin s = new Spin(p, b, win, all);
-        spinning.put(p.getUniqueId(), s);
-        s.start();
+        Reward best = rs.get(0);
+        for (Reward r : rs) if (r.grade > best.grade) best = r;
+        boolean modded = Net.modded(p);
+        if (modded) Net.send(p, "cb_gone");
+        if (p.getOpenInventory().getTopInventory().getHolder() instanceof Shop) p.closeInventory();
+        Runnable done = () -> {
+            if (spinning.remove(u) == null) return;
+            announce(p, b, rs, fs, 0);
+            if (modded && p.isOnline()) {
+                sendRoll(p, b, rs, fs);
+                modView.add(u);
+                sendView(p, false);
+            }
+        };
+        spinning.put(u, done);
+        animate(p, b, best, done);
     }
 
-    final class Spin implements InventoryHolder {
-        final Player p;
-        final Box box;
-        final Reward win;
-        final List<ItemStack> strip = new ArrayList<>();
-        final Inventory inv;
-        static final int STEPS = 34;
-        int step = 0, wait = 0;
-        boolean done = false;
-        BukkitTask task;
+    private void cleanStands() {
+        for (org.bukkit.World w : Bukkit.getWorlds())
+            for (org.bukkit.entity.ArmorStand a : w.getEntitiesByClass(org.bukkit.entity.ArmorStand.class))
+                if (a.getScoreboardTags().contains(STAND_TAG)) a.remove();
+    }
 
-        Spin(Player p, Box box, Reward win, List<Reward> all) {
-            this.p = p;
-            this.box = box;
-            this.win = win;
-            inv = Bukkit.createInventory(this, 27, Text.c(Text.plainName(box.name) + " 여는 중..."));
-            // 앞쪽은 아무거나, 결과는 STEPS+4 번째 (가운데 칸에 멈추게)
-            for (int i = 0; i < STEPS + 9; i++) {
-                if (i == STEPS + 4) strip.add(icon(win));
-                else {
-                    Reward r = all.get(rnd.nextInt(all.size()));
-                    // 전설이 너무 자주 지나가지 않게 조금 덜 보이게
-                    if (r.grade == 2 && rnd.nextInt(3) > 0) r = all.get(rnd.nextInt(all.size()));
-                    strip.add(icon(r));
+    // ---------------- 연출 (CH-RandomBox 와 같은 연출: 승천 · 룰렛 · 소용돌이 · 즉시)
+
+    private org.bukkit.entity.ArmorStand stand(org.bukkit.Location loc, ItemStack head) {
+        return loc.getWorld().spawn(loc, org.bukkit.entity.ArmorStand.class, a -> {
+            a.setSmall(true);
+            a.setVisible(false);
+            a.setMarker(true);
+            a.setGravity(false);
+            a.setPersistent(false);
+            a.addScoreboardTag(STAND_TAG);
+            a.getEquipment().setHelmet(head);
+        });
+    }
+
+    private static org.bukkit.Location front(Player p, double dist, double dy) {
+        org.bukkit.Location eye = p.getLocation();
+        org.bukkit.util.Vector dir = eye.getDirection().setY(0);
+        if (dir.lengthSquared() < 1e-4) dir = new org.bukkit.util.Vector(0, 0, 1);
+        dir.normalize().multiply(dist);
+        org.bukkit.Location l = eye.clone().add(dir).add(0, dy, 0);
+        l.setYaw(eye.getYaw() + 180);
+        l.setPitch(0);
+        return l;
+    }
+
+    private static void sound(Player p, Sound s, float v, float pitch) {
+        if (p.isOnline()) p.playSound(p.getLocation(), s, v, pitch);
+    }
+
+    private void animate(Player p, Box b, Reward win, Runnable done) {
+        ItemStack won = icon(win);
+        ItemStack boxIt = boxItem(b, 1);
+        switch (anim) {
+            case "룰렛" -> animRoulette(p, b, won, boxIt, done);
+            case "소용돌이" -> animVortex(p, won, done);
+            case "즉시" -> done.run();
+            default -> animAscend(p, won, boxIt, done);
+        }
+    }
+
+    /** 공통 마무리: 당첨 공개 + 폭죽 3초 */
+    private void reveal(Player p, org.bukkit.entity.ArmorStand as, ItemStack item, Runnable done) {
+        as.getEquipment().setHelmet(item);
+        if (item.hasItemMeta() && item.getItemMeta().hasDisplayName()) as.customName(item.getItemMeta().displayName());
+        as.setCustomNameVisible(true);
+        sound(p, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 0.5f, 1.2f);
+        sound(p, Sound.ENTITY_FIREWORK_ROCKET_LARGE_BLAST, 0.4f, 1.0f);
+        org.bukkit.Location fl = as.getLocation().add(0, 0.6, 0);
+        org.bukkit.World w = fl.getWorld();
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int n = 0;
+            @Override public void run() {
+                n++;
+                if (n % 10 == 1) {
+                    w.spawnParticle(org.bukkit.Particle.FIREWORK, fl, 12, 0.8, 0.8, 0.8, 0.02);
+                    if (n > 1) sound(p, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.3f, 1.4f);
+                }
+                w.spawnParticle(org.bukkit.Particle.END_ROD, fl, 1, 0, 0, 0, 0);
+                if (n >= 60 || !p.isOnline()) {
+                    cancel();
+                    as.remove();
+                    done.run();
                 }
             }
-        }
+        }.runTaskTimer(plugin, 1L, 1L);
+    }
 
-        @Override
-        public Inventory getInventory() { return inv; }
+    /** 승천: 상자가 빙글빙글 돌며 떠오른 뒤 공개 */
+    private void animAscend(Player p, ItemStack won, ItemStack boxIt, Runnable done) {
+        org.bukkit.Location loc = front(p, 2, -0.5);
+        org.bukkit.World w = loc.getWorld();
+        org.bukkit.entity.ArmorStand as = stand(loc, boxIt);
+        sound(p, Sound.BLOCK_ENDER_CHEST_OPEN, 0.4f, 1.2f);
+        sound(p, Sound.BLOCK_BEACON_ACTIVATE, 0.3f, 1.6f);
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int n = 0;
+            @Override public void run() {
+                n++;
+                loc.add(0, 0.07, 0);
+                loc.setYaw(loc.getYaw() + 18);
+                as.teleport(loc);
+                double ang = Math.toRadians(n * 30);
+                double py = loc.getY() + 0.6;
+                w.spawnParticle(org.bukkit.Particle.END_ROD, loc.getX() + Math.cos(ang) * 0.5, py, loc.getZ() + Math.sin(ang) * 0.5, 1, 0, 0, 0, 0);
+                w.spawnParticle(org.bukkit.Particle.GLOW, loc.getX(), py, loc.getZ(), 3, 0.4, 0.5, 0.4, 0);
+                float pt = 0.8f + n / 40f;
+                if (n % 4 == 0) {
+                    sound(p, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.3f, pt);
+                    sound(p, Sound.BLOCK_NOTE_BLOCK_BELL, 0.2f, pt);
+                }
+                if (n % 10 == 0) sound(p, Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.25f, pt);
+                if (n >= 40) { cancel(); reveal(p, as, won, done); }
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
+    }
 
-        void start() {
-            ItemStack glass = Text.item(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
-            for (int i = 0; i < 27; i++) inv.setItem(i, glass);
-            ItemStack mark = Text.item(Material.HOPPER, "&e▼", List.of());
-            inv.setItem(4, mark);
-            inv.setItem(22, Text.item(Material.LIGHTNING_ROD, "&e▲", List.of()));
-            draw();
-            p.openInventory(inv);
-            task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 2L, 1L);
-        }
+    /** 룰렛: 제자리에서 보상들이 빠르게 바뀌다가 점점 느려지며 멈춤 */
+    private void animRoulette(Player p, Box b, ItemStack won, ItemStack boxIt, Runnable done) {
+        org.bukkit.Location loc = front(p, 2, 0.2);
+        org.bukkit.World w = loc.getWorld();
+        org.bukkit.entity.ArmorStand as = stand(loc, boxIt);
+        List<Reward> pool = poolOf(b);
+        sound(p, Sound.BLOCK_ENDER_CHEST_OPEN, 0.4f, 1.0f);
+        int[] gaps = {1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5, 6, 8, 10};
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int step = 0, wait = 0;
+            @Override public void run() {
+                loc.setYaw(loc.getYaw() + 12);
+                as.teleport(loc);
+                w.spawnParticle(org.bukkit.Particle.ENCHANT, loc.clone().add(0, 0.6, 0), 4, 0.3, 0.3, 0.3, 0.5);
+                if (wait-- > 0) return;
+                if (step >= gaps.length) { cancel(); reveal(p, as, won, done); return; }
+                ItemStack show = icon(pool.get(rnd.nextInt(pool.size())));
+                as.getEquipment().setHelmet(show);
+                if (show.getItemMeta().hasDisplayName()) as.customName(show.getItemMeta().displayName());
+                as.setCustomNameVisible(true);
+                sound(p, Sound.BLOCK_NOTE_BLOCK_HAT, 0.3f, 1.0f + step * 0.04f);
+                wait = gaps[step++] - 1;
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
+    }
 
-        void draw() {
-            for (int i = 0; i < 9; i++) inv.setItem(9 + i, strip.get(step + i));
-        }
-
-        void tick() {
-            if (done) return;
-            if (wait > 0) { wait--; return; }
-            step++;
-            draw();
-            float pitch = 0.6f + 1.2f * step / STEPS;
-            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.3f, pitch);
-            // 갈수록 느려져요
-            wait = step < 18 ? 0 : step < 26 ? 1 : step < 31 ? 3 : 6;
-            if (step >= STEPS) finish();
-        }
-
-        void finish() {
-            if (done) return;
-            done = true;
-            if (task != null) task.cancel();
-            spinning.remove(p.getUniqueId());
-            step = STEPS;
-            draw();
-            reward(p, box, win);
-        }
+    /** 소용돌이: 빛 입자가 주위를 돌며 모여들다가 터지며 공개 */
+    private void animVortex(Player p, ItemStack won, Runnable done) {
+        org.bukkit.Location c = front(p, 2, 0);
+        org.bukkit.World w = c.getWorld();
+        sound(p, Sound.BLOCK_BEACON_POWER_SELECT, 0.3f, 1.4f);
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int n = 0;
+            @Override public void run() {
+                n++;
+                double radius = 2.0 * (1 - n / 50.0) + 0.2;
+                for (int arm = 0; arm < 3; arm++) {
+                    double ang = Math.toRadians(n * 20 + arm * 120);
+                    w.spawnParticle(org.bukkit.Particle.END_ROD, c.getX() + Math.cos(ang) * radius, c.getY() + 0.8 + n * 0.01,
+                            c.getZ() + Math.sin(ang) * radius, 1, 0, 0, 0, 0);
+                    w.spawnParticle(org.bukkit.Particle.WITCH, c.getX() + Math.cos(ang + 0.5) * radius, c.getY() + 0.6,
+                            c.getZ() + Math.sin(ang + 0.5) * radius, 1, 0, 0, 0, 0);
+                }
+                if (n % 5 == 0) sound(p, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.3f, 0.6f + n / 50f);
+                if (n >= 50) {
+                    cancel();
+                    w.spawnParticle(org.bukkit.Particle.EXPLOSION, c.clone().add(0, 1, 0), 1, 0, 0, 0, 0);
+                    w.spawnParticle(org.bukkit.Particle.FIREWORK, c.clone().add(0, 1, 0), 40, 0.2, 0.2, 0.2, 0.15);
+                    reveal(p, stand(c.clone().add(0, 0.3, 0), won), won, done);
+                }
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
     }
 
     /** 지급하고 결과를 돌려줘요. 0 이상 = 중복이라 받은 조각 수, -1 = 새로 얻음 */
@@ -515,10 +620,6 @@ public final class CosBoxService implements Listener, TabExecutor {
         return f;
     }
 
-    private void reward(Player p, Box b, Reward r) {
-        int f = grantOne(p, r);
-        announce(p, b, List.of(r), List.of(f), 0);
-    }
 
     /** 채팅 · 소리 · 전설 공지 (모드 화면은 연출이 끝날 때쯤 나오게 늦춰요) */
     private void announce(Player p, Box b, List<Reward> rs, List<Integer> fs, long delay) {
@@ -570,23 +671,6 @@ public final class CosBoxService implements Listener, TabExecutor {
     private void tell(Player p, String msg) {
         if (Net.modded(p) && modView.contains(p.getUniqueId())) Net.send(p, "cb_msg|" + c(msg));
         else plugin.msg(p, msg);
-    }
-
-    /** 여러 번 뽑기 (상자 창에서는 연출 없이 바로) */
-    private void openMany(Player p, Box b, int n) {
-        List<Reward> rs = new ArrayList<>();
-        List<Integer> fs = new ArrayList<>();
-        for (int i = 0; i < n; i++) {
-            Reward r = roll(p, b);
-            if (r == null) break;
-            rs.add(r);
-            fs.add(grantOne(p, r));
-        }
-        if (rs.isEmpty()) {
-            tell(p, "&c이 박스에 들어 있는 게 없어요.");
-            return;
-        }
-        announce(p, b, rs, fs, 0);
     }
 
     // ------------------------------------------------------------------ 모드 화면
@@ -662,32 +746,24 @@ public final class CosBoxService implements Listener, TabExecutor {
             return;
         }
         if (!pay(p, b, frag, n)) return;
-        modRoll(p, b, n);
+        play(p, b, n);
     }
 
-    private void modRoll(Player p, Box b, int n) {
-        List<Reward> rs = new ArrayList<>();
-        List<Integer> fs = new ArrayList<>();
+    private void sendRoll(Player p, Box b, List<Reward> rs, List<Integer> fs) {
         StringJoiner res = new StringJoiner(L);
-        for (int i = 0; i < n; i++) {
-            Reward r = roll(p, b);
-            if (r == null) break;
-            int f = grantOne(p, r);
-            rs.add(r);
-            fs.add(f);
-            res.add(String.join(F, r.kind.name(), c(r.id), c(r.name), String.valueOf(r.grade), spec(r), String.valueOf(f),
+        for (int i = 0; i < rs.size(); i++) {
+            Reward r = rs.get(i);
+            res.add(String.join(F, r.kind.name(), c(r.id), c(r.name), String.valueOf(r.grade), spec(r), String.valueOf(fs.get(i)),
                     r.slot == null ? "" : r.slot));
         }
         List<Reward> all = poolOf(b);
         StringJoiner fill = new StringJoiner(L);
         for (int i = 0; i < 40; i++) {
             Reward r = all.get(rnd.nextInt(all.size()));
-            if (r.grade == 2 && rnd.nextInt(3) > 0) r = all.get(rnd.nextInt(all.size()));
             fill.add(spec(r) + F + r.grade);
         }
-        Net.send(p, String.join("|", "cb_roll", c(b.id), fill.toString(), res.toString()));
-        announce(p, b, rs, fs, n > 1 ? 70 : 90);
-        sendView(p, false);
+        // 마지막 1 = 연출 없이 결과만
+        Net.send(p, String.join("|", "cb_roll", c(b.id), fill.toString(), res.toString(), "1"));
     }
 
     public void onMessage(Player p, String text) {
@@ -781,52 +857,51 @@ public final class CosBoxService implements Listener, TabExecutor {
     @EventHandler
     public void onClick(InventoryClickEvent e) {
         InventoryHolder h = e.getView().getTopInventory().getHolder();
-        if (!(h instanceof Shop) && !(h instanceof Spin)) return;
+        if (!(h instanceof Shop)) return;
         e.setCancelled(true);
         if (!(h instanceof Shop shop) || !(e.getWhoClicked() instanceof Player p)) return;
         Box b = shop.slots.get(e.getRawSlot());
         if (b == null) return;
         ClickType ct = e.getClick();
+        if (spinning.containsKey(p.getUniqueId())) {
+            plugin.msg(p, "&7이미 박스를 여는 중이에요.");
+            return;
+        }
         if (poolOf(b).isEmpty()) {
             plugin.msg(p, "&c이 박스에 들어 있는 게 없어요.");
             return;
         }
         if (ct == ClickType.DROP || ct == ClickType.CONTROL_DROP) {
             if (!pay(p, b, false, 10)) return;
-            openMany(p, b, 10);
-            p.openInventory(new Shop(p).getInventory());
+            play(p, b, 10);
             return;
         }
         if (ct == ClickType.RIGHT || ct == ClickType.SHIFT_RIGHT) {
             if (!pay(p, b, true, 1)) return;
-            open(p, b);
+            play(p, b, 1);
             return;
         }
-        if (!pay(p, b, false, 1)) return;
         if (ct == ClickType.SHIFT_LEFT) {
+            if (!pay(p, b, false, 1)) return;
             for (ItemStack left : p.getInventory().addItem(boxItem(b, 1)).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
             plugin.msg(p, "&a" + Text.plainName(b.name) + " 1개를 샀어요.");
             p.openInventory(new Shop(p).getInventory());
             return;
         }
-        open(p, b);
+        if (!pay(p, b, false, 1)) return;
+        play(p, b, 1);
     }
 
     @EventHandler
     public void onDrag(InventoryDragEvent e) {
         InventoryHolder h = e.getView().getTopInventory().getHolder();
-        if (h instanceof Shop || h instanceof Spin) e.setCancelled(true);
-    }
-
-    @EventHandler
-    public void onCloseInv(InventoryCloseEvent e) {
-        if (e.getInventory().getHolder() instanceof Spin s && !s.done) s.finish();
+        if (h instanceof Shop) e.setCancelled(true);
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
-        Spin s = spinning.get(e.getPlayer().getUniqueId());
-        if (s != null) s.finish();
+        Runnable fin = spinning.get(e.getPlayer().getUniqueId());
+        if (fin != null) fin.run();
         justGot.remove(e.getPlayer().getUniqueId());
         modView.remove(e.getPlayer().getUniqueId());
     }
@@ -849,7 +924,7 @@ public final class CosBoxService implements Listener, TabExecutor {
         if (spinning.containsKey(p.getUniqueId())) return;
         it.setAmount(it.getAmount() - 1);
         p.getInventory().setItemInMainHand(it.getAmount() <= 0 ? null : it);
-        open(p, b);
+        play(p, b, 1);
     }
 
     // ------------------------------------------------------------------ 명령어

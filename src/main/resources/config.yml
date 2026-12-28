@@ -333,12 +333,13 @@ raid:
 cosbox:
   pity: 30                 # 이 횟수째는 전설 확정 (0 = 끄기)
   multi-discount: 0        # 10회 뽑기 할인 % (0 = 정가)
+  animation: 승천          # 오픈 연출: 승천 | 룰렛 | 소용돌이 | 즉시 (CH-RandomBox 와 같은 연출)
   fragments: [1, 3, 10]    # 이미 가진 걸 뽑으면 조각 (일반, 희귀, 전설)
   boxes:
-    title:    {name: "&d칭호 박스", icon: NAME_TAG, price: 20000, fragment-price: 8, pools: [title], chance: [70, 25, 5]}
-    skin:     {name: "&c데미지 스킨 박스", icon: FIREWORK_STAR, price: 50000, fragment-price: 20, pools: [skin], chance: [70, 25, 5]}
-    cosmetic: {name: "&b코스메틱 박스", icon: ARMOR_STAND, price: 50000, fragment-price: 20, pools: [cosmetic], chance: [70, 25, 5]}
-    premium:  {name: "&6프리미엄 박스", icon: ENDER_CHEST, price: 150000, fragment-price: 60, pools: [title, skin, cosmetic], chance: [60, 30, 10]}
+    title:    {name: "&d칭호 박스", icon: CHEST, price: 20000, fragment-price: 8, pools: [title], chance: [70, 25, 5]}
+    skin:     {name: "&c데미지 스킨 박스", icon: CHEST, price: 50000, fragment-price: 20, pools: [skin], chance: [70, 25, 5]}
+    cosmetic: {name: "&b코스메틱 박스", icon: CHEST, price: 50000, fragment-price: 20, pools: [cosmetic], chance: [70, 25, 5]}
+    premium:  {name: "&6프리미엄 박스", icon: CHEST, price: 150000, fragment-price: 60, pools: [title, skin, cosmetic], chance: [60, 30, 10]}
   # 등급 바꾸기 - "종류:아이디": 일반|희귀|전설  (아이디는 /랜덤박스관리 목록 에서 확인)
   grade-override: {}
   #  "cosmetic:jet_pack": 희귀
