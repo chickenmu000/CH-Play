@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.70.0'
+version: '2.70.1'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -35,7 +35,6 @@ commands:
     usage: /지휘자 [이름]
   치장상점:
     description: 치장 랜덤박스 상점 (칭호 · 데미지 스킨 · 코스메틱)
-    aliases: [랜덤박스]
     usage: /치장상점
   랜덤박스관리:
     description: 랜덤박스 지급 · 조각 · 목록 · 리로드
