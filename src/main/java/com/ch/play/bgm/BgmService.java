@@ -21,7 +21,7 @@ import java.util.*;
 
 /**
  * 월드별 배경음악 (리소스팩 chplay:bgm.<곡>).
- *  - raid → 레이드 · town → 마을 · adventure · 네더 · 엔드 → 야생 · 나머지 → 스폰 (config bgm.worlds / bgm.default)
+ *  - raid → 레이드 · town → 마을 · adventure · 네더 · 엔드 → 야생 · tuto → 튜토리얼 · 나머지 → 스폰 (config bgm.worlds / bgm.default)
  *  - 곡 길이마다 다시 틀어 반복해요. 마크 기본 배경음악은 멈춰요.
  *  - 소리 크기: 설정 → 음악 및 소리 → "BGM 크기"
  *  - /브금 : 켜기 · 끄기
@@ -63,6 +63,7 @@ public final class BgmService implements Listener, CommandExecutor {
             case "raid" -> "raid";
             case "town" -> "town";
             case "adventure", "world_nether", "world_the_end" -> "wild";
+            case "tuto" -> "tuto";
             default -> plugin.getConfig().getString("bgm.default", "spawn");
         };
     }
@@ -74,6 +75,7 @@ public final class BgmService implements Listener, CommandExecutor {
             case "raid" -> 65.45;
             case "spawn" -> 91.43;
             case "wild" -> 71.11;
+            case "tuto" -> 68.57;
             default -> 90;
         };
         return plugin.getConfig().getDouble("bgm.lengths." + track, def);

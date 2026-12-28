@@ -18,6 +18,7 @@ bgm:
     adventure: wild
     world_nether: wild
     world_the_end: wild
+    tuto: tuto
   volume: 1.0
   join-delay-ticks: 100
   lengths:
@@ -25,6 +26,7 @@ bgm:
     raid: 65.45
     spawn: 91.43
     wild: 71.11
+    tuto: 68.57
 
 # 자동 분류 상자 (연구): 반경 안의 내 작업장 생산품을 몇 초마다 옮길지
 sort-chest:
