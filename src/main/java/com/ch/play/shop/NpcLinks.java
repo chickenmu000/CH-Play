@@ -45,17 +45,20 @@ public final class NpcLinks implements Listener {
                     Class.forName("com.ticxo.modelengine.api.events.BaseEntityInteractEvent");
             Bukkit.getPluginManager().registerEvent(cls, this, EventPriority.MONITOR, (l, ev) -> {
                 if (!cls.isInstance(ev)) return;
+                boolean dbg = plugin.getConfig().getBoolean("npc-links-debug", true);
                 try {
-                    Player p = (Player) ev.getClass().getMethod("getPlayer").invoke(ev);
-                    try {
-                        Object slot = ev.getClass().getMethod("getSlot").invoke(ev);
-                        if (slot != null && !"HAND".equals(slot.toString())) return;
-                    } catch (NoSuchMethodException ignored) {
-                    }
-                    Object base = ev.getClass().getMethod("getBaseEntity").invoke(ev);
-                    Object orig = base.getClass().getMethod("getOriginal").invoke(base);
-                    if (orig instanceof Entity ent) handle(p, ent);
-                } catch (Throwable ignored) {
+                    if (dbg) plugin.getLogger().info("[NPC 디버그] ME 이벤트 " + ev.getClass().getSimpleName()
+                            + (Bukkit.isPrimaryThread() ? "" : " (다른 스레드)"));
+                    Player p = (Player) call(ev, "getPlayer");
+                    Object slot = call(ev, "getSlot", "getHand");
+                    if (slot != null && !slot.toString().contains("HAND")) return;
+                    if (slot != null && slot.toString().contains("OFF")) return;
+                    Object base = call(ev, "getBaseEntity", "getEntity");
+                    Object orig = base instanceof Entity ? base : call(base, "getOriginal", "getEntity", "getBukkitEntity");
+                    if (dbg) plugin.getLogger().info("[NPC 디버그] ME 대상: " + (orig == null ? "없음 (" + (base == null ? "null" : base.getClass().getName()) + ")" : orig));
+                    if (orig instanceof Entity ent && p != null) Bukkit.getScheduler().runTask(plugin, () -> handle(p, ent));
+                } catch (Throwable t) {
+                    if (dbg) plugin.getLogger().warning("[NPC 디버그] ME 이벤트 처리 실패: " + t);
                 }
             }, plugin, false);
             plugin.getLogger().info("NPC 연결: ModelEngine 클릭도 받아요.");
@@ -75,6 +78,22 @@ public final class NpcLinks implements Listener {
         if (e instanceof PlayerInteractAtEntityEvent) return; // 같은 클릭이 두 번 오는 것 막기
         if (e.getHand() != EquipmentSlot.HAND) return;
         handle(e.getPlayer(), e.getRightClicked());
+    }
+
+    /** 이름 후보 중 있는 메서드를 불러요 */
+    private static Object call(Object o, String... names) throws Exception {
+        if (o == null) return null;
+        for (String n : names) {
+            try {
+                var m = o.getClass().getMethod(n);
+                m.setAccessible(true);
+                return m.invoke(o);
+            } catch (NoSuchMethodException ignored) {
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (var m : o.getClass().getMethods()) if (m.getParameterCount() == 0) sb.append(m.getName()).append(' ');
+        throw new NoSuchMethodException(String.join("/", names) + " 없음. 있는 것: " + sb);
     }
 
     private void handle(Player p, Entity ent) {
