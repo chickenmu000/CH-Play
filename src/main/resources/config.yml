@@ -7,7 +7,7 @@ max-plots: 1
 # 예) protected-worlds: [residence]
 protected-worlds: []
 
-# 월드별 배경음악 (리소스팩 chplay:bgm.<곡>, 소리 크기는 '주크박스/소리 블록' 슬라이더)
+# 월드별 배경음악 (리소스팩 chplay:bgm.<곡>, 소리 크기는 'BGM 크기' 슬라이더)
 bgm:
   enabled: true
   default: spawn

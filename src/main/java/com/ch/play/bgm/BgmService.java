@@ -23,7 +23,7 @@ import java.util.*;
  * 월드별 배경음악 (리소스팩 chplay:bgm.<곡>).
  *  - raid → 레이드 · town → 마을 · 나머지 → 스폰 (config bgm.worlds / bgm.default)
  *  - 곡 길이마다 다시 틀어 반복해요. 마크 기본 배경음악은 멈춰요.
- *  - 소리 크기: 설정 → 음악 및 소리 → "주크박스/소리 블록"
+ *  - 소리 크기: 설정 → 음악 및 소리 → "BGM 크기"
  *  - /브금 : 켜기 · 끄기
  */
 public final class BgmService implements Listener, CommandExecutor {
@@ -150,7 +150,7 @@ public final class BgmService implements Listener, CommandExecutor {
             plugin.msg(p, "&7배경음악을 껐어요. &8(/브금 켜기)");
         } else {
             off.remove(p.getUniqueId());
-            plugin.msg(p, "&a배경음악을 켰어요. &7소리 크기는 설정 → 음악 및 소리 → '주크박스/소리 블록'");
+            plugin.msg(p, "&a배경음악을 켰어요. &7소리 크기는 설정 → 음악 및 소리 → 'BGM 크기'");
         }
         Now n = playing.remove(p.getUniqueId());
         if (n != null) stopTrack(p, n.track);
