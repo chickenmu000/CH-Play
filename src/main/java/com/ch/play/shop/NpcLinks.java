@@ -80,6 +80,25 @@ public final class NpcLinks implements Listener {
         handle(e.getPlayer(), e.getRightClicked());
     }
 
+    /** ModelEngine 모델 id 목록 (없으면 빈 목록) */
+    private static java.util.List<String> modelIds(Entity ent) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try {
+            Class<?> api = Class.forName("com.ticxo.modelengine.api.ModelEngineAPI");
+            Object me = null;
+            try {
+                me = api.getMethod("getModeledEntity", Entity.class).invoke(null, ent);
+            } catch (NoSuchMethodException e) {
+                me = api.getMethod("getModeledEntity", UUID.class).invoke(null, ent.getUniqueId());
+            }
+            if (me == null) return out;
+            Object models = me.getClass().getMethod("getModels").invoke(me);
+            if (models instanceof Map<?, ?> m) for (Object k : m.keySet()) out.add(String.valueOf(k));
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
     /** 이름 후보 중 있는 메서드를 불러요 */
     private static Object call(Object o, String... names) throws Exception {
         if (o == null) return null;
@@ -103,9 +122,15 @@ public final class NpcLinks implements Listener {
             return;
         }
         String type = Mythic.type(ent);
-        if (dbg) plugin.getLogger().info("[NPC 디버그] " + p.getName() + " 클릭: " + ent.getType() + " / 몹=" + type);
-        if (type == null) return;
-        String link = linkOf(type);
+        java.util.List<String> models = modelIds(ent);
+        if (dbg) plugin.getLogger().info("[NPC 디버그] " + p.getName() + " 클릭: " + ent.getType() + " / 몹=" + type + " / 모델=" + models);
+        // 보이는 모델 이름을 먼저 봐요 (npc_merchant 모델 = 상인)
+        String link = "";
+        for (String m : models) {
+            link = linkOf(m);
+            if (link != null && !link.isBlank()) break;
+        }
+        if ((link == null || link.isBlank()) && type != null) link = linkOf(type);
         if (link == null || link.isBlank()) return;
         long now = System.currentTimeMillis();
         Long prev = last.get(p.getUniqueId());
