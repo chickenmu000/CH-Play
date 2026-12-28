@@ -39,8 +39,8 @@ final class ShopPresets {
         res.add(v(Material.GOLD_INGOT, 45, 256));
         res.add(v(Material.REDSTONE, 3, 1024));
         res.add(v(Material.LAPIS_LAZULI, 6, 1024));
-        res.add(r(new ItemStack(Material.DIAMOND), 250, 64, 64));
-        res.add(r(new ItemStack(Material.EMERALD), 150, 128, 128));
+        res.add(r(new ItemStack(Material.DIAMOND), 120, 1000, 1000));
+        res.add(r(new ItemStack(Material.EMERALD), 70, 1000, 1000));
         res.add(v(Material.WHEAT, 3, 1024));
         res.add(v(Material.POTATO, 3, 1024));
         res.add(v(Material.CARROT, 3, 1024));
@@ -68,32 +68,32 @@ final class ShopPresets {
         mat.add(r(Materials.fiber(1), 15, 0, 1024));
         mat.add(r(Materials.charcoalLump(1), 15, 0, 1024));
         mat.add(r(Materials.refinedStone(1), 15, 0, 1024));
-        mat.add(r(Materials.toughLeather(1), 40, 512, 512));
-        mat.add(r(Materials.hardPlank(1), 40, 512, 512));
-        mat.add(r(Materials.cloth(1), 40, 512, 512));
-        mat.add(r(Materials.steel(1), 300, 128, 128));
-        mat.add(r(Materials.metalPlate(1), 800, 64, 64));
-        mat.add(r(Materials.sturdyRope(1), 800, 64, 64));
-        mat.add(r(Materials.cutGem(1), 1200, 32, 32));
+        mat.add(r(Materials.toughLeather(1), 25, 1000, 1000));
+        mat.add(r(Materials.hardPlank(1), 25, 1000, 1000));
+        mat.add(r(Materials.cloth(1), 25, 1000, 1000));
+        mat.add(r(Materials.steel(1), 120, 1000, 1000));
+        mat.add(r(Materials.metalPlate(1), 300, 1000, 1000));
+        mat.add(r(Materials.sturdyRope(1), 300, 1000, 1000));
+        mat.add(r(Materials.cutGem(1), 450, 1000, 1000));
         shop.putShop("재료", "&8재료 판매소", mat);
         total += mat.size();
 
         // ── 희귀 재료
         List<Object[]> rare = new ArrayList<>();
-        rare.add(r(Materials.palCrystal(1), 1500, 20, 20));
-        rare.add(r(Materials.ancientWood(1), 1000, 20, 20));
-        rare.add(r(Materials.manaIngot(1), 5000, 10, 10));
+        rare.add(r(Materials.palCrystal(1), 400, 1000, 1000));
+        rare.add(r(Materials.ancientWood(1), 300, 1000, 1000));
+        rare.add(r(Materials.manaIngot(1), 1500, 1000, 1000));
         shop.putShop("희귀", "&8희귀 재료 판매소", rare);
         total += rare.size();
 
-        // ── 조리대 요리 (레벨이 높을수록 비싸게 · 50~300)
+        // ── 조리대 요리 (레벨이 높을수록 비싸게 · 30~150)
         List<Object[]> food = new ArrayList<>();
         if (plugin.cooking() != null) {
             var list = new ArrayList<>(plugin.cooking().dishes().values());
             list.sort((a, b) -> Integer.compare(a.level, b.level));
             for (var d : list) {
-                long price = Math.min(300, Math.round((50 + d.level * 7) / 10.0) * 10);
-                food.add(r(plugin.cooking().dishItem(d, 1), price, 128, 128));
+                long price = Math.min(150, Math.round((30 + d.level * 3.5) / 10.0) * 10);
+                food.add(r(plugin.cooking().dishItem(d, 1), price, 1000, 1000));
             }
         }
         shop.putShop("요리", "&8요리 판매소", food);
