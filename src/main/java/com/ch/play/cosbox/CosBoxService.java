@@ -112,7 +112,8 @@ public final class CosBoxService implements Listener, TabExecutor {
         }
         boxes.clear();
         ConfigurationSection bs = c == null ? null : c.getConfigurationSection("boxes");
-        if (bs == null) defaultBoxes();
+        // config 에 cosbox 가 없으면 Bukkit 이 빈 칸을 만들어 줘서, 비어 있어도 기본 박스로
+        if (bs == null || bs.getKeys(false).isEmpty()) defaultBoxes();
         else for (String id : bs.getKeys(false)) {
             ConfigurationSection b = bs.getConfigurationSection(id);
             if (b == null) continue;
@@ -128,6 +129,7 @@ public final class CosBoxService implements Listener, TabExecutor {
             if (ch.size() == 3) x.chance = new double[]{ch.get(0), ch.get(1), ch.get(2)};
             boxes.put(id, x);
         }
+        if (boxes.isEmpty()) defaultBoxes();
         pools.clear();
         pools.put("title", titles());
         pools.put("skin", skins());
