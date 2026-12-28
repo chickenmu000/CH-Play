@@ -83,6 +83,7 @@ final class ShopPresets {
         rare.add(r(Materials.palCrystal(1), 400, 1000, 1000));
         rare.add(r(Materials.ancientWood(1), 300, 1000, 1000));
         rare.add(r(Materials.manaIngot(1), 1500, 1000, 1000));
+        if (plugin.meteor() != null) rare.add(r(plugin.meteor().star(1), 80, 1000, 1000));
         shop.putShop("희귀", "&8희귀 재료 판매소", rare);
         total += rare.size();
 

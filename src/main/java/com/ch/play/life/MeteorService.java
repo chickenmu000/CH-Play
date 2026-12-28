@@ -33,7 +33,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * 유성우의 밤 (meteor.yml)
  *  - 밤이 되면 chance% 확률로 유성우가 시작돼요. 별똥별이 떨어진 자리에 별조각이 생겨요.
- *  - 별조각: /별교환 에서 물건으로 바꾸거나, 요리 재료로 써요.
+ *  - 별조각: 상점(희귀)에서 팔거나, 요리 재료로 써요.
  *  /유성우관리 시작 | 끝 | 리로드 · /별교환관리 (교환 목록)
  */
 public final class MeteorService implements Listener, TabExecutor {
@@ -74,7 +74,7 @@ public final class MeteorService implements Listener, TabExecutor {
     public ItemStack star(int n) {
         ItemStack it = Text.item(Material.AMETHYST_SHARD, "&e✦ 별조각", List.of(
                 "&7유성우의 밤에 떨어진 반짝이는 조각.",
-                "&f/별교환 &7에서 물건으로 바꾸거나",
+                "&f상점(희귀 재료 판매소)&7에서 팔거나",
                 "&7조리대에서 특별한 요리 재료로 써요."));
         ItemMeta m = it.getItemMeta();
         m.getPersistentDataContainer().set(starKey, PersistentDataType.BYTE, (byte) 1);
@@ -149,7 +149,7 @@ public final class MeteorService implements Listener, TabExecutor {
 
     public void end(World w, boolean say) {
         if (showerUntil.remove(w.getName()) == null) return;
-        if (say) for (Player p : w.getPlayers()) plugin.msg(p, "&7유성우가 그쳤어요. &8(/별교환 에서 별조각을 쓸 수 있어요)");
+        if (say) for (Player p : w.getPlayers()) plugin.msg(p, "&7유성우가 그쳤어요. &8(별조각은 상점에서 팔 수 있어요)");
         for (Map.Entry<UUID, Integer> e : caughtThisNight.entrySet()) {
             Player p = Bukkit.getPlayer(e.getKey());
             if (p != null && e.getValue() >= 5 && plugin.achievements() != null) plugin.achievements().add(p, "star_night", 1);
@@ -340,12 +340,6 @@ public final class MeteorService implements Listener, TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         switch (command.getName()) {
-            case "별교환" -> {
-                if (sender instanceof Player p) new Shop(p, false).open();
-            }
-            case "별교환관리" -> {
-                if (sender instanceof Player p && p.hasPermission("chplay.admin")) new Shop(p, true).open();
-            }
             case "유성우관리" -> {
                 if (!sender.hasPermission("chplay.admin")) return true;
                 World w = sender instanceof Player p ? p.getWorld() : Bukkit.getWorlds().get(0);

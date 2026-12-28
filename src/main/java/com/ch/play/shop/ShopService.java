@@ -319,6 +319,7 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
     private boolean same(ItemStack it, ItemStack like) {
         if (it == null || it.getType().isAir()) return false;
         if (it.isSimilar(like)) return true;
+        if (plugin.meteor() != null && plugin.meteor().isStar(like)) return plugin.meteor().isStar(it);
         String a = com.ch.play.station.Materials.idOf(like);
         if (a != null) return a.equals(com.ch.play.station.Materials.idOf(it));
         if (plugin.cooking() != null) {

@@ -381,9 +381,15 @@ public final class CosBoxService implements Listener, TabExecutor {
             };
         };
         m.displayName(Text.c(GCOL[r.grade] + r.name).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
-        m.lore(List.of(
+        List<net.kyori.adventure.text.Component> lore = new ArrayList<>(List.of(
                 Text.c("&7" + kind).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false),
                 Text.c(GCOL[r.grade] + "[" + GRADE[r.grade] + "]").decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)));
+        // 데미지 스킨은 미리보기 줄(스킨 폰트 숫자)을 남겨요
+        if (r.kind == Kind.SKIN && m.lore() != null) for (net.kyori.adventure.text.Component l : m.lore()) {
+            String plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(l);
+            if (plain.contains("미리보기")) lore.add(l);
+        }
+        m.lore(lore);
         it.setItemMeta(m);
         return it;
     }

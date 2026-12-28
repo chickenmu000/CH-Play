@@ -323,7 +323,7 @@ public final class CHPlay extends JavaPlugin {
                 pc.setTabCompleter(achievements);
             }
         }
-        for (String n : new String[]{"별교환", "별교환관리", "유성우관리"}) {
+        for (String n : new String[]{"유성우관리"}) {
             PluginCommand pc = getCommand(n);
             if (pc != null) {
                 pc.setExecutor(meteor);
