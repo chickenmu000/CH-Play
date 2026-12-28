@@ -7,6 +7,13 @@ max-plots: 1
 # 예) protected-worlds: [residence]
 protected-worlds: []
 
+# MythicMobs NPC 우클릭 → 상점 (shop:상점이름) / 명령어 (cmd:명령어, 플레이어가 친 것처럼)
+npc-links:
+  npc_merchant: "shop:자원"
+  npc_blacksmith: "cmd:강화"
+  npc_librarian: "shop:희귀"
+  npc_farmer: "shop:요리"
+
 # 월드에 들어가면 모드 화면 위쪽에 엠블럼 + 이름 (raid 는 항상 제외)
 zone-banner:
   enabled: true

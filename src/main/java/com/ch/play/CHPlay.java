@@ -200,6 +200,7 @@ public final class CHPlay extends JavaPlugin {
         shop = new com.ch.play.shop.ShopService(this);
         shop.load();
         getServer().getPluginManager().registerEvents(shop, this);
+        getServer().getPluginManager().registerEvents(new com.ch.play.shop.NpcLinks(this), this);
         getServer().getScheduler().runTaskTimer(this, shop::tick, 20, 20);
         getServer().getScheduler().runTaskTimer(this, shop::saveLimits, 600, 600);
         for (String n : new String[]{"상점", "상점열기"}) {
