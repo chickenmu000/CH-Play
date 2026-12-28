@@ -48,6 +48,25 @@ public final class TitlePack implements Listener, TabExecutor {
         return null;
     }
 
+    /** 쿠폰(상점·랜덤박스) 칭호 아이디 목록 */
+    public static List<String> couponIds() {
+        List<String> r = new ArrayList<>();
+        for (TitleData.T t : TitleData.ALL) if (t.coupon()) r.add(t.id());
+        return r;
+    }
+
+    /** 칭호 이름 */
+    public static String titleName(String id) {
+        TitleData.T t = get(id);
+        return t == null ? id : t.name();
+    }
+
+    /** 칭호 바로 주기 (이미 있으면 false) */
+    public boolean give(Player p, String id) {
+        TitleData.T t = get(id);
+        return t != null && grant(p, t);
+    }
+
     /** 칭호 그림 글자 (업적 등에서 써요) */
     public static String glyph(String id) {
         TitleData.T t = get(id);

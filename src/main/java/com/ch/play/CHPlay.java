@@ -67,6 +67,8 @@ public final class CHPlay extends JavaPlugin {
     private ResearchNet research;
 
     public static CHPlay get() { return instance; }
+    private com.ch.play.life.TitlePack titlePack;
+    public com.ch.play.life.TitlePack titlePack() { return titlePack; }
 
     @Override
     public void onEnable() {
@@ -149,10 +151,20 @@ public final class CHPlay extends JavaPlugin {
             getCommand(c).setTabCompleter(music);
         }
         getServer().getPluginManager().registerEvents(campfire, this);
-        com.ch.play.life.TitlePack titlePack = new com.ch.play.life.TitlePack(this);
+        titlePack = new com.ch.play.life.TitlePack(this);
         getServer().getPluginManager().registerEvents(titlePack, this);
         getCommand("칭호쿠폰").setExecutor(titlePack);
         getCommand("칭호쿠폰").setTabCompleter(titlePack);
+        // 치장 랜덤박스
+        com.ch.play.cosbox.CosBoxService cosBox = new com.ch.play.cosbox.CosBoxService(this);
+        getServer().getPluginManager().registerEvents(cosBox, this);
+        for (String n : new String[]{"치장상점", "랜덤박스관리"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(cosBox);
+                pc.setTabCompleter(cosBox);
+            }
+        }
         playerMenu = new com.ch.play.life.PlayerMenuService(this);
         getServer().getPluginManager().registerEvents(playerMenu, this);
         com.ch.play.life.TradeService trades = new com.ch.play.life.TradeService(this, playerMenu);

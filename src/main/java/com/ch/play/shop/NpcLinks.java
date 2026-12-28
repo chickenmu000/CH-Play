@@ -27,7 +27,8 @@ public final class NpcLinks implements Listener {
             "npc_merchant", "shop:자원",
             "npc_blacksmith", "cmd:강화",
             "npc_librarian", "shop:희귀",
-            "npc_farmer", "shop:요리");
+            "npc_farmer", "shop:요리",
+            "npc_artist", "cmd:치장상점");
     private final CHPlay plugin;
     private final Map<UUID, Long> last = new HashMap<>();
 
