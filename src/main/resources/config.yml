@@ -7,6 +7,21 @@ max-plots: 1
 # 예) protected-worlds: [residence]
 protected-worlds: []
 
+# 월드별 배경음악 (리소스팩 chplay:bgm.<곡>, 소리 크기는 '주크박스/소리 블록' 슬라이더)
+bgm:
+  enabled: true
+  default: spawn
+  worlds:
+    raid: raid
+    town: town
+    world: spawn
+  volume: 1.0
+  join-delay-ticks: 100
+  lengths:
+    town: 83.48
+    raid: 65.45
+    spawn: 91.43
+
 # 자동 분류 상자 (연구): 반경 안의 내 작업장 생산품을 몇 초마다 옮길지
 sort-chest:
   radius: 8

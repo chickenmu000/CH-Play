@@ -1,11 +1,14 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.65.0'
+version: '2.66.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  브금:
+    description: 배경음악 켜기 · 끄기
+    usage: /브금 [켜기|끄기]
   작업장목록:
     description: 내 작업장 전체 상태 보기 (연구 '원격 작업장 확인')
   파티:
