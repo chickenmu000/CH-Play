@@ -7,6 +7,18 @@ max-plots: 1
 # 예) protected-worlds: [residence]
 protected-worlds: []
 
+# 월드에 들어가면 모드 화면 위쪽에 엠블럼 + 이름 (raid 는 항상 제외)
+zone-banner:
+  enabled: true
+  exclude: []
+  names:
+    town: 내 마을
+    world: 스폰
+    adventure: 모험월드(야생)
+    world_nether: 지옥월드
+    world_the_end: 엔더월드
+    tuto: 훈련장
+
 # 월드별 배경음악 (리소스팩 chplay:bgm.<곡>, 소리 크기는 'BGM 크기' 슬라이더)
 bgm:
   enabled: true
