@@ -131,19 +131,20 @@ public final class NpcLinks implements Listener {
             if (link != null && !link.isBlank()) break;
         }
         if ((link == null || link.isBlank()) && type != null) link = linkOf(type);
-        if (link == null || link.isBlank()) return;
+        final String fl = link;
+        if (fl == null || fl.isBlank()) return;
         long now = System.currentTimeMillis();
         Long prev = last.get(p.getUniqueId());
         if (prev != null && now - prev < 500) return;
         last.put(p.getUniqueId(), now);
-        if (dbg) plugin.getLogger().info("[NPC 디버그] 연결 실행: " + link);
+        if (dbg) plugin.getLogger().info("[NPC 디버그] 연결 실행: " + fl);
         Bukkit.getScheduler().runTask(plugin, () -> {
-            if (link.startsWith("shop:")) {
-                String id = link.substring(5);
+            if (fl.startsWith("shop:")) {
+                String id = fl.substring(5);
                 if (plugin.shop() != null && plugin.shop().exists(id)) plugin.shop().open(p, id);
                 else plugin.msg(p, "&c아직 준비 중인 상점이에요.");
-            } else if (link.startsWith("cmd:")) {
-                p.performCommand(link.substring(4));
+            } else if (fl.startsWith("cmd:")) {
+                p.performCommand(fl.substring(4));
             }
         });
     }
