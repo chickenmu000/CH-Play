@@ -55,7 +55,7 @@ public final class CosBoxService implements Listener, TabExecutor {
 
     enum Kind { TITLE, SKIN, COS }
 
-    record Reward(Kind kind, String id, String name, int grade, String perm, String ia, String slot) {
+    record Reward(Kind kind, String id, String name, int grade, String perm, String ia, String slot, String mat, int cmd) {
         String key() { return kind.name().toLowerCase(Locale.ROOT) + ":" + id; }
     }
 
@@ -165,7 +165,7 @@ public final class CosBoxService implements Listener, TabExecutor {
             if (exclude.contains(k)) continue;
             int g = TITLE_LEGEND.contains(id) ? 2 : TITLE_RARE.contains(id) ? 1 : 0;
             String glyph = TitlePack.glyph(id);
-            r.add(new Reward(Kind.TITLE, id, (glyph == null ? "" : glyph + " ") + TitlePack.titleName(id), grade(k, g), null, null, null));
+            r.add(new Reward(Kind.TITLE, id, (glyph == null ? "" : glyph + " ") + TitlePack.titleName(id), grade(k, g), null, null, null, null, 0));
         }
         return r;
     }
@@ -196,7 +196,7 @@ public final class CosBoxService implements Listener, TabExecutor {
                 if (exclude.contains(k)) continue;
                 String n = Text.plainName((String) name.invoke(sm, f));
                 int g = SKIN_LEGEND.contains(n) ? 2 : SKIN_RARE.contains(n) ? 1 : 0;
-                r.add(new Reward(Kind.SKIN, f, n, grade(k, g), null, null, null));
+                r.add(new Reward(Kind.SKIN, f, n, grade(k, g), null, null, null, null, 0));
             }
         } catch (Throwable t) {
             plugin.getLogger().warning("[랜덤박스] 데미지 스킨 목록을 못 읽었어요: " + t);
@@ -227,7 +227,8 @@ public final class CosBoxService implements Listener, TabExecutor {
                 if (slot.equals("BALLOON") || low.contains("wing") || low.contains("날개") || low.contains("jet") || low.contains("제트팩")
                         || low.contains("hover") || low.contains("호버") || low.contains("망토") || low.contains("cape")) g = 2;
                 else if (slot.equals("OFFHAND")) g = 1;
-                r.add(new Reward(Kind.COS, id, name, grade(k, g), perm, ia, slot));
+                int cmd = s.getInt("item.model-data", 0);
+                r.add(new Reward(Kind.COS, id, name, grade(k, g), perm, ia, slot, ia == null ? mat : null, cmd));
             }
         }
         return r;
@@ -349,10 +350,7 @@ public final class CosBoxService implements Listener, TabExecutor {
 
     private ItemStack icon(Reward r) {
         ItemStack it = null;
-        if (r.kind == Kind.COS && r.ia != null) {
-            ItemStack s = IA.stack(r.ia);
-            if (s != null) it = s.clone();
-        }
+        if (r.kind == Kind.COS) it = cosItem(r);
         if (r.kind == Kind.SKIN) {
             Object sm = skinManager();
             if (sm != null) try {
@@ -386,6 +384,41 @@ public final class CosBoxService implements Listener, TabExecutor {
                 Text.c(GCOL[r.grade] + "[" + GRADE[r.grade] + "]").decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)));
         it.setItemMeta(m);
         return it;
+    }
+
+    /** 코스메틱 그림: HMCCosmetics 가 만든 아이템 그대로 → ItemsAdder → 재료 + 모델 번호 */
+    private ItemStack cosItem(Reward r) {
+        try {
+            Class<?> api = Class.forName("com.hibiscusmc.hmccosmetics.api.HMCCosmeticsAPI");
+            Object cos = api.getMethod("getCosmetic", String.class).invoke(null, r.id);
+            if (cos != null) {
+                Object item = cos.getClass().getMethod("getItem").invoke(cos);
+                if (item instanceof ItemStack st && !st.getType().isAir()) return st.clone();
+            }
+        } catch (Throwable ignored) { }
+        if (r.ia != null) {
+            ItemStack st = IA.stack(r.ia);
+            if (st != null) return st.clone();
+        }
+        if (r.mat != null) {
+            Material m = Material.matchMaterial(r.mat);
+            if (m != null && m.isItem() && !m.isAir()) {
+                ItemStack st = new ItemStack(m);
+                if (r.cmd != 0) {
+                    ItemMeta meta = st.getItemMeta();
+                    try {
+                        var c = meta.getCustomModelDataComponent();
+                        c.setFloats(List.of((float) r.cmd));
+                        meta.setCustomModelDataComponent(c);
+                    } catch (Throwable t) {
+                        meta.setCustomModelData(r.cmd);
+                    }
+                    st.setItemMeta(meta);
+                }
+                return st;
+            }
+        }
+        return null;
     }
 
     /** 박스 열기 시작 (돈 · 조각은 미리 냈어요) */
