@@ -52,6 +52,7 @@ public final class MerchantService implements Listener {
     private final NamespacedKey key;
     public int interval = 60, stay = 15, slots = 6;
     public boolean announce = true;
+    private boolean couponAdded;
 
     private Entity trader;
     private Plot at;
@@ -428,6 +429,7 @@ public final class MerchantService implements Listener {
         File f = new File(plugin.getDataFolder(), "merchant.yml");
         if (!f.exists()) {
             defaults();
+            addCoupon();
             save();
             return;
         }
@@ -447,6 +449,21 @@ public final class MerchantService implements Listener {
             w.weight = s.getDouble("weight", 10);
             pool.add(w);
         }
+        couponAdded = y.getBoolean("cosmetic-coupon-added", false);
+        if (!couponAdded) {
+            addCoupon();
+            save();
+        }
+    }
+
+    /** 치장 선택쿠폰을 한 번만 목록에 넣어요 (/상인관리 에서 빼면 다시 안 넣어요) */
+    private void addCoupon() {
+        if (couponAdded || plugin.cosBox() == null) return;
+        Ware w = new Ware(plugin.cosBox().coupon(1), 300000);
+        w.limit = 1;
+        w.weight = 3;
+        pool.add(w);
+        couponAdded = true;
     }
 
     public void save() {
@@ -457,6 +474,7 @@ public final class MerchantService implements Listener {
         y.set("stay-minutes", stay);
         y.set("slots", slots);
         y.set("announce", announce);
+        y.set("cosmetic-coupon-added", couponAdded);
         for (int i = 0; i < pool.size(); i++) {
             Ware w = pool.get(i);
             y.set("pool." + i + ".item", w.item);

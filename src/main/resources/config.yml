@@ -339,7 +339,6 @@ cosbox:
     title:    {name: "&d칭호 박스", icon: CHEST, price: 20000, fragment-price: 8, pools: [title], chance: [70, 25, 5]}
     skin:     {name: "&c데미지 스킨 박스", icon: CHEST, price: 50000, fragment-price: 20, pools: [skin], chance: [70, 25, 5]}
     cosmetic: {name: "&b코스메틱 박스", icon: CHEST, price: 50000, fragment-price: 20, pools: [cosmetic], chance: [70, 25, 5]}
-    premium:  {name: "&6프리미엄 박스", icon: CHEST, price: 150000, fragment-price: 60, pools: [title, skin, cosmetic], chance: [60, 30, 10]}
   # 등급 바꾸기 - "종류:아이디": 일반|희귀|전설  (아이디는 /랜덤박스관리 목록 에서 확인)
   grade-override: {}
   #  "cosmetic:jet_pack": 희귀

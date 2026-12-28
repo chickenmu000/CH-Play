@@ -67,7 +67,7 @@ public final class CosBoxService implements Listener, TabExecutor {
     }
 
     private final CHPlay plugin;
-    private final NamespacedKey boxKey;
+    private final NamespacedKey boxKey, couponKey;
     private final Map<String, Box> boxes = new LinkedHashMap<>();
     private final Map<String, List<Reward>> pools = new HashMap<>();
     private final Map<String, Integer> override = new HashMap<>();
@@ -86,6 +86,7 @@ public final class CosBoxService implements Listener, TabExecutor {
     public CosBoxService(CHPlay plugin) {
         this.plugin = plugin;
         this.boxKey = new NamespacedKey(plugin, "cosbox");
+        this.couponKey = new NamespacedKey(plugin, "cosbox_coupon");
         dataFile = new File(plugin.getDataFolder(), "cosbox-data.yml");
         data = YamlConfiguration.loadConfiguration(dataFile);
         // 다른 플러그인(데미지 스킨 · 칭호)이 다 켜진 뒤에 목록을 만들어요
@@ -144,7 +145,6 @@ public final class CosBoxService implements Listener, TabExecutor {
         add("title", "&d칭호 박스", Material.CHEST, 20000, 8, List.of("title"), new double[]{70, 25, 5});
         add("skin", "&c데미지 스킨 박스", Material.CHEST, 50000, 20, List.of("skin"), new double[]{70, 25, 5});
         add("cosmetic", "&b코스메틱 박스", Material.CHEST, 50000, 20, List.of("cosmetic"), new double[]{70, 25, 5});
-        add("premium", "&6프리미엄 박스", Material.CHEST, 150000, 60, List.of("title", "skin", "cosmetic"), new double[]{60, 30, 10});
     }
 
     private void add(String id, String name, Material icon, double price, int frag, List<String> p, double[] ch) {
@@ -708,7 +708,7 @@ public final class CosBoxService implements Listener, TabExecutor {
                     String.valueOf((long) priceOf(b, 10))));
         }
         Net.send(p, String.join("|", "cb", open ? "1" : "0", String.valueOf((long) plugin.economy().balance(p)),
-                String.valueOf(frag(u)), String.valueOf((long) multiDiscount), bj.toString()));
+                String.valueOf(frag(u)), String.valueOf((long) multiDiscount), bj.toString(), String.valueOf(coupons(p))));
     }
 
     private String spec(Reward r) {
@@ -716,7 +716,11 @@ public final class CosBoxService implements Listener, TabExecutor {
     }
 
     private void sendList(Player p, Box b) {
-        List<Reward> all = new ArrayList<>(poolOf(b));
+        sendList(p, b.id, poolOf(b));
+    }
+
+    private void sendList(Player p, String id, List<Reward> src) {
+        List<Reward> all = new ArrayList<>(src);
         all.sort(Comparator.comparingInt((Reward r) -> -r.grade).thenComparing(r -> r.kind).thenComparing(r -> r.name));
         int per = 60, chunks = Math.max(1, (all.size() + per - 1) / per);
         for (int ch = 0; ch < chunks; ch++) {
@@ -726,7 +730,7 @@ public final class CosBoxService implements Listener, TabExecutor {
                 j.add(String.join(F, r.kind.name(), c(r.id), c(r.name), String.valueOf(r.grade), spec(r),
                         owns(p, r) ? "1" : "0", r.slot == null ? "" : r.slot));
             }
-            Net.send(p, String.join("|", "cb_list", c(b.id), String.valueOf(ch), String.valueOf(chunks), j.toString()));
+            Net.send(p, String.join("|", "cb_list", c(id), String.valueOf(ch), String.valueOf(chunks), j.toString()));
         }
     }
 
@@ -774,6 +778,11 @@ public final class CosBoxService implements Listener, TabExecutor {
                 Box b = a.length > 1 ? boxes.get(a[1]) : null;
                 if (b != null) sendList(p, b);
             }
+            case "cb_pickopen" -> openPick(p);
+            case "cb_pickopen_list" -> sendList(p, "_pick", pickAll());
+            case "cb_pick" -> {
+                if (a.length > 2) pick(p, a[1], a[2]);
+            }
             case "cb_open" -> {
                 Box b = a.length > 2 ? boxes.get(a[1]) : null;
                 if (b != null) modOpen(p, b, a[2]);
@@ -782,11 +791,143 @@ public final class CosBoxService implements Listener, TabExecutor {
         }
     }
 
+    // ------------------------------------------------------------------ 치장 선택쿠폰 (안 가진 것 중 아무거나 하나)
+
+    public ItemStack coupon(int n) {
+        ItemStack it = Text.item(Material.PAPER, "&e치장 선택쿠폰", List.of(
+                "&7우클릭하면 원하는 치장을 하나 골라요",
+                "&7칭호 · 데미지 스킨 · 코스메틱 전부 가능",
+                "&8(이미 가진 건 못 골라요)"));
+        ItemMeta m = it.getItemMeta();
+        m.getPersistentDataContainer().set(couponKey, PersistentDataType.BYTE, (byte) 1);
+        m.setEnchantmentGlintOverride(true);
+        it.setItemMeta(m);
+        it.setAmount(Math.max(1, Math.min(64, n)));
+        return it;
+    }
+
+    public boolean isCoupon(ItemStack it) {
+        return it != null && it.hasItemMeta() && it.getItemMeta().getPersistentDataContainer().has(couponKey, PersistentDataType.BYTE);
+    }
+
+    private int coupons(Player p) {
+        int n = 0;
+        for (ItemStack it : p.getInventory().getStorageContents()) if (isCoupon(it)) n += it.getAmount();
+        return n;
+    }
+
+    private boolean takeCoupon(Player p) {
+        ItemStack[] c = p.getInventory().getStorageContents();
+        for (int i = 0; i < c.length; i++) {
+            if (!isCoupon(c[i])) continue;
+            c[i].setAmount(c[i].getAmount() - 1);
+            if (c[i].getAmount() <= 0) c[i] = null;
+            p.getInventory().setStorageContents(c);
+            return true;
+        }
+        return false;
+    }
+
+    private List<Reward> pickAll() {
+        List<Reward> r = new ArrayList<>();
+        for (String k : List.of("title", "skin", "cosmetic")) r.addAll(pools.getOrDefault(k, List.of()));
+        return r;
+    }
+
+    private Reward find(String kind, String id) {
+        for (Reward r : pickAll()) if (r.kind.name().equals(kind) && r.id.equals(id)) return r;
+        return null;
+    }
+
+    /** 고르는 화면 열기 */
+    public void openPick(Player p) {
+        if (pools.isEmpty()) load();
+        if (coupons(p) <= 0) {
+            tell(p, "&c치장 선택쿠폰이 없어요.");
+            return;
+        }
+        if (Net.modded(p)) {
+            modView.add(p.getUniqueId());
+            sendView(p, true);
+            sendList(p, "_pick", pickAll());
+            Net.send(p, "cb_pickmode");
+            return;
+        }
+        p.openInventory(new Pick(p, 0).getInventory());
+    }
+
+    private void pick(Player p, String kind, String id) {
+        Reward r = find(kind, id);
+        if (r == null) {
+            tell(p, "&c없는 치장이에요.");
+            return;
+        }
+        if (owns(p, r)) {
+            tell(p, "&7이미 가진 치장이에요.");
+            return;
+        }
+        if (!takeCoupon(p)) {
+            tell(p, "&c치장 선택쿠폰이 없어요.");
+            return;
+        }
+        if (!give(p, r)) {
+            for (ItemStack left : p.getInventory().addItem(coupon(1)).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
+            tell(p, "&c지급에 실패해서 쿠폰을 돌려드렸어요.");
+            return;
+        }
+        String line = GCOL[r.grade] + "[" + GRADE[r.grade] + "] " + r.name;
+        plugin.msg(p, "&a선택쿠폰으로 " + line + " &a을(를) 얻었어요!");
+        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.3f, 1.4f);
+        if (Net.modded(p) && modView.contains(p.getUniqueId())) {
+            Net.send(p, "cb_msg|" + c("&a" + Text.plainName(line) + " 획득!"));
+            sendView(p, false);
+            sendList(p, "_pick", pickAll());
+        }
+    }
+
+    /** 상자 창용 고르기 (모드 없을 때) */
+    final class Pick implements InventoryHolder {
+        final Inventory inv;
+        final int page;
+        final Map<Integer, Reward> slots = new HashMap<>();
+
+        Pick(Player p, int page) {
+            List<Reward> list = new ArrayList<>();
+            for (Reward r : pickAll()) if (!owns(p, r)) list.add(r);
+            list.sort(Comparator.comparingInt((Reward r) -> -r.grade).thenComparing(r -> r.kind).thenComparing(r -> r.name));
+            int pages = Math.max(1, (list.size() + 44) / 45);
+            this.page = Math.max(0, Math.min(page, pages - 1));
+            inv = Bukkit.createInventory(this, 54, Text.c("치장 선택쿠폰 (" + (this.page + 1) + "/" + pages + ")"));
+            for (int i = 0; i < 45; i++) {
+                int idx = this.page * 45 + i;
+                if (idx >= list.size()) break;
+                Reward r = list.get(idx);
+                ItemStack ic = icon(r);
+                ItemMeta m = ic.getItemMeta();
+                List<net.kyori.adventure.text.Component> lore = m.lore() == null ? new ArrayList<>() : new ArrayList<>(m.lore());
+                lore.add(Text.c("&e쉬프트+클릭으로 이걸 골라요").decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+                m.lore(lore);
+                ic.setItemMeta(m);
+                inv.setItem(i, ic);
+                slots.put(i, r);
+            }
+            ItemStack glass = Text.item(Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
+            for (int i = 45; i < 54; i++) inv.setItem(i, glass);
+            if (this.page > 0) inv.setItem(45, Text.item(Material.ARROW, "&f이전 쪽", List.of()));
+            if (this.page < pages - 1) inv.setItem(53, Text.item(Material.ARROW, "&f다음 쪽", List.of()));
+            inv.setItem(49, Text.item(Material.PAPER, "&e보유 쿠폰: &f" + coupons(p) + "장", List.of("&7안 가진 치장만 보여요")));
+        }
+
+        @Override
+        public Inventory getInventory() { return inv; }
+    }
+
     // ------------------------------------------------------------------ 상점 창
 
     final class Shop implements InventoryHolder {
         final Inventory inv;
         final Map<Integer, Box> slots = new HashMap<>();
+        int couponSlot = -1;
 
         Shop(Player p) {
             inv = Bukkit.createInventory(this, 27, Text.c("치장 랜덤박스"));
@@ -799,6 +940,14 @@ public final class CosBoxService implements Listener, TabExecutor {
                 slots.put(at[i], b);
                 inv.setItem(at[i], boxIcon(p, b));
                 i++;
+            }
+            if (i < at.length) {
+                couponSlot = at[at.length - 1];
+                inv.setItem(couponSlot, Text.item(Material.PAPER, "&e치장 선택쿠폰", List.of(
+                        "&7원하는 치장을 하나 골라요 (안 가진 것만)",
+                        "&7보유: &f" + coupons(p) + "장",
+                        "&8떠돌이 상인 · 이벤트에서 얻을 수 있어요",
+                        "", "&e클릭 &f쿠폰 쓰기")));
             }
             inv.setItem(22, Text.item(Material.AMETHYST_SHARD, "&d내 조각: &f" + frag(p.getUniqueId()) + "개", List.of(
                     "&7이미 가진 걸 뽑으면 조각이 생겨요",
@@ -857,9 +1006,31 @@ public final class CosBoxService implements Listener, TabExecutor {
     @EventHandler
     public void onClick(InventoryClickEvent e) {
         InventoryHolder h = e.getView().getTopInventory().getHolder();
+        if (h instanceof Pick pk) {
+            e.setCancelled(true);
+            if (!(e.getWhoClicked() instanceof Player p)) return;
+            int raw = e.getRawSlot();
+            if (raw == 45 && pk.page > 0) p.openInventory(new Pick(p, pk.page - 1).getInventory());
+            else if (raw == 53) p.openInventory(new Pick(p, pk.page + 1).getInventory());
+            else if (pk.slots.containsKey(raw)) {
+                if (!e.isShiftClick()) {
+                    plugin.msg(p, "&7고르려면 &e쉬프트+클릭&7 해 주세요.");
+                    return;
+                }
+                Reward r = pk.slots.get(raw);
+                pick(p, r.kind.name(), r.id);
+                if (coupons(p) > 0) p.openInventory(new Pick(p, pk.page).getInventory());
+                else p.closeInventory();
+            }
+            return;
+        }
         if (!(h instanceof Shop)) return;
         e.setCancelled(true);
         if (!(h instanceof Shop shop) || !(e.getWhoClicked() instanceof Player p)) return;
+        if (e.getRawSlot() == shop.couponSlot) {
+            openPick(p);
+            return;
+        }
         Box b = shop.slots.get(e.getRawSlot());
         if (b == null) return;
         ClickType ct = e.getClick();
@@ -895,7 +1066,7 @@ public final class CosBoxService implements Listener, TabExecutor {
     @EventHandler
     public void onDrag(InventoryDragEvent e) {
         InventoryHolder h = e.getView().getTopInventory().getHolder();
-        if (h instanceof Shop) e.setCancelled(true);
+        if (h instanceof Shop || h instanceof Pick) e.setCancelled(true);
     }
 
     @EventHandler
@@ -912,6 +1083,11 @@ public final class CosBoxService implements Listener, TabExecutor {
         if (e.getHand() != EquipmentSlot.HAND) return;
         ItemStack it = e.getItem();
         if (it == null || !it.hasItemMeta()) return;
+        if (isCoupon(it)) {
+            e.setCancelled(true);
+            openPick(e.getPlayer());
+            return;
+        }
         String id = it.getItemMeta().getPersistentDataContainer().get(boxKey, PersistentDataType.STRING);
         if (id == null) return;
         e.setCancelled(true);
@@ -963,6 +1139,21 @@ public final class CosBoxService implements Listener, TabExecutor {
                 for (ItemStack left : to.getInventory().addItem(boxItem(b, n)).values()) to.getWorld().dropItemNaturally(to.getLocation(), left);
                 plugin.msg(s, "&a" + to.getName() + "에게 " + Text.plainName(b.name) + " " + n + "개를 줬어요.");
             }
+            case "쿠폰" -> {
+                if (a.length < 2) {
+                    plugin.msg(s, "&7/랜덤박스관리 쿠폰 <플레이어> [개수]");
+                    return true;
+                }
+                Player to = Bukkit.getPlayer(a[1]);
+                if (to == null) {
+                    plugin.msg(s, "&c플레이어가 없어요.");
+                    return true;
+                }
+                int n = 1;
+                if (a.length >= 3) try { n = Integer.parseInt(a[2]); } catch (NumberFormatException ignored) {}
+                for (ItemStack left : to.getInventory().addItem(coupon(n)).values()) to.getWorld().dropItemNaturally(to.getLocation(), left);
+                plugin.msg(s, "&a" + to.getName() + "에게 치장 선택쿠폰 " + n + "장을 줬어요.");
+            }
             case "조각" -> {
                 if (a.length < 3) {
                     plugin.msg(s, "&7/랜덤박스관리 조각 <플레이어> <개수>  &8(빼려면 음수)");
@@ -994,6 +1185,7 @@ public final class CosBoxService implements Listener, TabExecutor {
             default -> {
                 plugin.msg(s, "&e/치장상점 &7- 랜덤박스 상점 열기");
                 plugin.msg(s, "&e/랜덤박스관리 지급 <플레이어> <박스> [개수]");
+                plugin.msg(s, "&e/랜덤박스관리 쿠폰 <플레이어> [개수] &7- 치장 선택쿠폰");
                 plugin.msg(s, "&e/랜덤박스관리 조각 <플레이어> <개수>");
                 plugin.msg(s, "&e/랜덤박스관리 목록 <title|skin|cosmetic>");
                 plugin.msg(s, "&e/랜덤박스관리 리로드");
@@ -1006,8 +1198,8 @@ public final class CosBoxService implements Listener, TabExecutor {
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> out = new ArrayList<>();
         if (!cmd.getName().equals("랜덤박스관리")) return out;
-        if (a.length == 1) out.addAll(List.of("지급", "조각", "목록", "리로드"));
-        else if (a.length == 2 && (a[0].equals("지급") || a[0].equals("조각"))) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+        if (a.length == 1) out.addAll(List.of("지급", "쿠폰", "조각", "목록", "리로드"));
+        else if (a.length == 2 && (a[0].equals("지급") || a[0].equals("쿠폰") || a[0].equals("조각"))) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         else if (a.length == 2 && a[0].equals("목록")) out.addAll(List.of("title", "skin", "cosmetic"));
         else if (a.length == 3 && a[0].equals("지급")) out.addAll(boxes.keySet());
         String last = a.length == 0 ? "" : a[a.length - 1];
