@@ -78,8 +78,13 @@ public final class NpcLinks implements Listener {
     }
 
     private void handle(Player p, Entity ent) {
-        if (!Mythic.available()) return;
+        boolean dbg = plugin.getConfig().getBoolean("npc-links-debug", true);
+        if (!Mythic.available()) {
+            if (dbg) plugin.getLogger().info("[NPC 디버그] MythicMobs 없음");
+            return;
+        }
         String type = Mythic.type(ent);
+        if (dbg) plugin.getLogger().info("[NPC 디버그] " + p.getName() + " 클릭: " + ent.getType() + " / 몹=" + type);
         if (type == null) return;
         String link = linkOf(type);
         if (link == null || link.isBlank()) return;
@@ -87,6 +92,7 @@ public final class NpcLinks implements Listener {
         Long prev = last.get(p.getUniqueId());
         if (prev != null && now - prev < 500) return;
         last.put(p.getUniqueId(), now);
+        if (dbg) plugin.getLogger().info("[NPC 디버그] 연결 실행: " + link);
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (link.startsWith("shop:")) {
                 String id = link.substring(5);
