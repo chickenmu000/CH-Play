@@ -59,6 +59,8 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
         long buy, sell;
         double mult = 1, prev = 1;
         int buyLimit, sellDaily;
+        /** 하루에 이만큼 팔면 판매가가 최대 30% 내려가요 (0 = 안 내려감) */
+        int soft;
         ItemStack cost;
         int costAmt = 1;
 
@@ -154,6 +156,7 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
                 en.prev = e.getDouble("prev", 1);
                 en.buyLimit = e.getInt("buy-limit");
                 en.sellDaily = e.getInt("sell-daily");
+                en.soft = e.getInt("sell-soft");
                 en.cost = e.getItemStack("cost");
                 en.costAmt = Math.max(1, e.getInt("cost-amount", 1));
                 try { sh.items.put(Integer.parseInt(k), en); } catch (NumberFormatException ignored) {}
@@ -211,6 +214,7 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
                 y.set(q + ".prev", en.prev);
                 if (en.buyLimit > 0) y.set(q + ".buy-limit", en.buyLimit);
                 if (en.sellDaily > 0) y.set(q + ".sell-daily", en.sellDaily);
+                if (en.soft > 0) y.set(q + ".sell-soft", en.soft);
                 if (en.cost != null) {
                     y.set(q + ".cost", en.cost);
                     y.set(q + ".cost-amount", en.costAmt);
@@ -307,15 +311,31 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
     private int have(Player p, ItemStack like) {
         int n = 0;
         for (ItemStack it : p.getInventory().getStorageContents())
-            if (it != null && it.isSimilar(like)) n += it.getAmount();
+            if (same(it, like)) n += it.getAmount();
         return n;
+    }
+
+    /** 같은 아이템인지: CH-Play 재료 · 요리는 종류(id)로, 나머지는 완전히 같은지로 */
+    private boolean same(ItemStack it, ItemStack like) {
+        if (it == null || it.getType().isAir()) return false;
+        if (it.isSimilar(like)) return true;
+        String a = com.ch.play.station.Materials.idOf(like);
+        if (a != null) return a.equals(com.ch.play.station.Materials.idOf(it));
+        if (plugin.cooking() != null) {
+            var dl = plugin.cooking().dishOf(like);
+            if (dl != null) {
+                var di = plugin.cooking().dishOf(it);
+                return di != null && di.id.equals(dl.id);
+            }
+        }
+        return false;
     }
 
     private void take(Player p, ItemStack like, int n) {
         ItemStack[] c = p.getInventory().getStorageContents();
         for (int i = 0; i < c.length && n > 0; i++) {
             ItemStack it = c[i];
-            if (it == null || !it.isSimilar(like)) continue;
+            if (!same(it, like)) continue;
             int t = Math.min(n, it.getAmount());
             it.setAmount(it.getAmount() - t);
             n -= t;
@@ -431,10 +451,20 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
             amount = Math.min(amount, left);
         }
         if (amount <= 0) return;
-        long price = e.sellNow() * amount;
+        long base = e.sellNow();
+        long price = base * amount;
+        int soft = e.soft > 0 ? e.soft : 0;
+        if (soft > 0) {
+            int before = count(sold, shopId, slot, u);
+            double sum = 0;
+            for (int k = 0; k < amount; k++) sum += base * Math.max(0.7, 1 - 0.3 * (before + k) / (double) soft);
+            price = Math.max(1, Math.round(sum));
+        }
         take(p, e.item, amount);
         plugin.economy().deposit(p, price);
-        if (e.sellDaily > 0) add(sold, shopId, slot, u, amount);
+        if (e.sellDaily > 0 || soft > 0) add(sold, shopId, slot, u, amount);
+        if (soft > 0 && price < base * amount)
+            plugin.msg(p, "&8(오늘 많이 팔아서 값이 조금 내려갔어요 · 내일 원래대로)");
         ok(p);
         plugin.msg(p, name(e.item) + " &7아이템 &e" + amount + "개&7를 판매하여 &6" + won(price) + "G&7을 획득했습니다. &8(잔액: &a"
                 + won((long) plugin.economy().balance(p)) + "G&8)");
@@ -450,6 +480,30 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
     // ================================================================== 열기
 
     public boolean exists(String id) { return shops.containsKey(id); }
+
+    /** 기본세팅용: 상점을 새로 만들어 덮어써요 (판매 전용) */
+    void putShop(String id, String title, List<Object[]> rows) {
+        Shop sh = new Shop(id);
+        sh.title = title;
+        int slot = 1;
+        for (Object[] r : rows) {
+            if (slot > SLOTS) break;
+            Entry e = new Entry();
+            e.item = ((ItemStack) r[0]).clone();
+            e.item.setAmount(1);
+            e.buy = 0;
+            e.sell = ((Number) r[1]).longValue();
+            e.sellDaily = ((Number) r[2]).intValue();
+            e.soft = ((Number) r[3]).intValue();
+            sh.items.put(slot++, e);
+        }
+        shops.put(id, sh);
+        bought.remove(id);
+        sold.remove(id);
+        dirty = true;
+        save();
+        refreshAll();
+    }
 
     public void open(Player p, String id) {
         Shop sh = shops.get(id);
@@ -639,6 +693,12 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
             case "전체구매초기화" -> { bought.clear(); dirty = true; refreshAll(); plugin.msg(s, "&a모든 상점의 1인당 구매 횟수를 초기화했습니다."); return true; }
             case "전체판매초기화" -> { sold.clear(); dirty = true; refreshAll(); plugin.msg(s, "&a모든 상점의 오늘 판매 개수를 초기화했습니다."); return true; }
             case "리로드" -> { load(); refreshAll(); plugin.msg(s, "&a상점을 다시 불러왔어요."); return true; }
+            case "기본세팅" -> {
+                int n = ShopPresets.apply(plugin, this);
+                plugin.msg(s, "&a기본 판매 상점 4개를 만들었어요. &7(자원 · 재료 · 희귀 · 요리, 아이템 " + n + "개)");
+                plugin.msg(s, "&7열기: &f/상점열기 자원 &7· &f재료 &7· &f희귀 &7· &f요리 &8(NPC 에 연결해서 쓰세요)");
+                return true;
+            }
         }
         String id = a[0];
         if (a.length < 2) { plugin.msg(s, "&c동작을 입력하세요. (/상점 으로 도움말 확인)"); return true; }
@@ -843,6 +903,7 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
         for (String l : List.of(
                 "&7[상점 명령어]",
                 "&e/상점 목록",
+                "&e/상점 기본세팅 &7(판매 상점 자원 · 재료 · 희귀 · 요리 자동으로 만들기 · 같은 이름은 덮어써요)",
                 "&e/상점 <이름> 생성 [화면 제목] &7· &e/상점 <이름> 삭제 &7· &e/상점 <이름> 이름 <화면 제목>",
                 "&e/상점 <이름> 배치 <슬롯> <구매가격> <판매가격> &7(손에 든 아이템 / 0 = 불가)",
                 "&e/상점 <이름> 가격 <슬롯> <구매가격> <판매가격>",
@@ -871,7 +932,7 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
             if (opts == null) return null;
         } else if (a.length == 1) {
             opts = new ArrayList<>(shops.keySet());
-            opts.addAll(List.of("목록", "시세갱신", "전체구매초기화", "전체판매초기화", "리로드"));
+            opts.addAll(List.of("목록", "시세갱신", "전체구매초기화", "전체판매초기화", "리로드", "기본세팅"));
         } else if (a.length == 2 && shops.containsKey(a[0])) opts = SUBS;
         else if (a.length == 2) opts = List.of("생성");
         else return List.of();
