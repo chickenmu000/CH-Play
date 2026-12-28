@@ -67,6 +67,19 @@ public final class TitlePack implements Listener, TabExecutor {
         return t != null && grant(p, t);
     }
 
+    /** 이미 가진 칭호인지 */
+    public boolean has(Player p, String id) {
+        Object s = social();
+        if (s == null) return false;
+        try {
+            Object d = s.getClass().getMethod("data", UUID.class).invoke(s, p.getUniqueId());
+            Object owned = d.getClass().getField("owned").get(d);
+            return owned instanceof Set<?> set && set.contains(id);
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
     /** 칭호 그림 글자 (업적 등에서 써요) */
     public static String glyph(String id) {
         TitleData.T t = get(id);

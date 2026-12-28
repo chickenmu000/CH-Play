@@ -69,6 +69,8 @@ public final class CHPlay extends JavaPlugin {
     public static CHPlay get() { return instance; }
     private com.ch.play.life.TitlePack titlePack;
     public com.ch.play.life.TitlePack titlePack() { return titlePack; }
+    private com.ch.play.cosbox.CosBoxService cosBox;
+    public com.ch.play.cosbox.CosBoxService cosBox() { return cosBox; }
 
     @Override
     public void onEnable() {
@@ -156,7 +158,7 @@ public final class CHPlay extends JavaPlugin {
         getCommand("칭호쿠폰").setExecutor(titlePack);
         getCommand("칭호쿠폰").setTabCompleter(titlePack);
         // 치장 랜덤박스
-        com.ch.play.cosbox.CosBoxService cosBox = new com.ch.play.cosbox.CosBoxService(this);
+        cosBox = new com.ch.play.cosbox.CosBoxService(this);
         getServer().getPluginManager().registerEvents(cosBox, this);
         for (String n : new String[]{"치장상점", "랜덤박스관리"}) {
             PluginCommand pc = getCommand(n);

@@ -332,6 +332,7 @@ raid:
 # 치장 랜덤박스 (/치장상점) - 칭호 · 데미지 스킨 · 코스메틱(HMCCosmetics 폴더를 직접 읽어요)
 cosbox:
   pity: 30                 # 이 횟수째는 전설 확정 (0 = 끄기)
+  multi-discount: 0        # 10회 뽑기 할인 % (0 = 정가)
   fragments: [1, 3, 10]    # 이미 가진 걸 뽑으면 조각 (일반, 희귀, 전설)
   boxes:
     title:    {name: "&d칭호 박스", icon: NAME_TAG, price: 20000, fragment-price: 8, pools: [title], chance: [70, 25, 5]}

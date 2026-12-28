@@ -2,6 +2,8 @@ package com.ch.play.cosbox;
 
 import com.ch.play.CHPlay;
 import com.ch.play.IA;
+import com.ch.play.Net;
+import com.ch.play.pal.CaptureService;
 import com.ch.play.Text;
 import com.ch.play.life.TitlePack;
 import org.bukkit.Bukkit;
@@ -76,6 +78,7 @@ public final class CosBoxService implements Listener, TabExecutor {
     private final Map<UUID, Spin> spinning = new HashMap<>();
     private final Random rnd = new Random();
     private int pity = 30;
+    private double multiDiscount = 0;
     private int[] fragGain = {1, 3, 10};
     private File dataFile;
     private YamlConfiguration data;
@@ -94,6 +97,7 @@ public final class CosBoxService implements Listener, TabExecutor {
     public void load() {
         ConfigurationSection c = plugin.getConfig().getConfigurationSection("cosbox");
         pity = c == null ? 30 : c.getInt("pity", 30);
+        multiDiscount = c == null ? 0 : Math.max(0, Math.min(90, c.getDouble("multi-discount", 0)));
         List<Integer> fg = c == null ? List.of() : c.getIntegerList("fragments");
         if (fg.size() == 3) fragGain = new int[]{fg.get(0), fg.get(1), fg.get(2)};
         override.clear();
@@ -247,7 +251,7 @@ public final class CosBoxService implements Listener, TabExecutor {
                 return lp != null ? lp : (!p.isOp() && p.hasPermission(r.perm));
             }
             default -> {
-                return false; // 칭호는 줄 때 알 수 있어요
+                return plugin.titlePack() != null && plugin.titlePack().has(p, r.id);
             }
         }
     }
@@ -468,21 +472,202 @@ public final class CosBoxService implements Listener, TabExecutor {
         }
     }
 
+    /** 지급하고 결과를 돌려줘요. 0 이상 = 중복이라 받은 조각 수, -1 = 새로 얻음 */
+    private int grantOne(Player p, Reward r) {
+        if (give(p, r)) return -1;
+        int f = fragGain[r.grade];
+        setFrag(p.getUniqueId(), frag(p.getUniqueId()) + f);
+        return f;
+    }
+
     private void reward(Player p, Box b, Reward r) {
-        boolean got = give(p, r);
-        String line = GCOL[r.grade] + "[" + GRADE[r.grade] + "] " + r.name;
-        if (got) {
-            plugin.msg(p, "&a획득! " + line + (r.kind == Kind.COS ? " &7(/cosmetics 에서 착용)" : r.kind == Kind.SKIN ? " &7(/데미지스킨 에서 장착)" : " &7(/칭호 에서 달기)"));
-        } else {
-            int f = fragGain[r.grade];
-            setFrag(p.getUniqueId(), frag(p.getUniqueId()) + f);
-            plugin.msg(p, "&7이미 가진 " + line + " &7→ &d조각 " + f + "개 &7(보유 " + frag(p.getUniqueId()) + ")");
+        int f = grantOne(p, r);
+        announce(p, b, List.of(r), List.of(f), 0);
+    }
+
+    /** 채팅 · 소리 · 전설 공지 (모드 화면은 연출이 끝날 때쯤 나오게 늦춰요) */
+    private void announce(Player p, Box b, List<Reward> rs, List<Integer> fs, long delay) {
+        Runnable run = () -> {
+            int best = 0;
+            for (int i = 0; i < rs.size(); i++) {
+                Reward r = rs.get(i);
+                int f = fs.get(i);
+                best = Math.max(best, r.grade);
+                String line = GCOL[r.grade] + "[" + GRADE[r.grade] + "] " + r.name;
+                if (f < 0) plugin.msg(p, "&a획득! " + line + (rs.size() > 1 ? "" : r.kind == Kind.COS ? " &7(/cosmetics 에서 착용)"
+                        : r.kind == Kind.SKIN ? " &7(/데미지스킨 에서 장착)" : " &7(/칭호 에서 달기)"));
+                else plugin.msg(p, "&7이미 가진 " + line + " &7→ &d조각 " + f + "개");
+                if (r.grade == 2)
+                    Bukkit.broadcast(Text.c("&6[랜덤박스] &f" + p.getName() + "님이 " + Text.plainName(b.name) + "에서 " + line + " &f을(를) 뽑았어요!"));
+            }
+            if (rs.size() > 1) plugin.msg(p, "&7보유 조각: &d" + frag(p.getUniqueId()) + "개");
+            if (!p.isOnline()) return;
+            if (best == 2) p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.3f, 1.2f);
+            else p.playSound(p.getLocation(), best == 1 ? Sound.ENTITY_PLAYER_LEVELUP : Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.3f, 1.4f);
+        };
+        if (delay <= 0) run.run();
+        else Bukkit.getScheduler().runTaskLater(plugin, run, delay);
+    }
+
+    /** 돈 · 조각 내기. 실패하면 이유를 알려주고 false */
+    private boolean pay(Player p, Box b, boolean frag, int n) {
+        if (frag) {
+            int need = b.frag * n, have = frag(p.getUniqueId());
+            if (have < need) {
+                tell(p, "&c조각이 모자라요. (" + have + "/" + need + ")");
+                return false;
+            }
+            setFrag(p.getUniqueId(), have - need);
+            return true;
         }
-        if (r.grade == 2) {
-            p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.3f, 1.2f);
-            Bukkit.broadcast(Text.c("&6[랜덤박스] &f" + p.getName() + "님이 " + Text.plainName(b.name) + "에서 " + line + " &f을(를) 뽑았어요!"));
-        } else {
-            p.playSound(p.getLocation(), r.grade == 1 ? Sound.ENTITY_PLAYER_LEVELUP : Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.3f, 1.4f);
+        double price = priceOf(b, n);
+        if (!plugin.economy().withdraw(p, price)) {
+            tell(p, "&c돈이 모자라요. (" + String.format("%,d", (long) price) + "원)");
+            return false;
+        }
+        return true;
+    }
+
+    private double priceOf(Box b, int n) {
+        return n >= 10 ? Math.round(b.price * n * (100 - multiDiscount) / 100.0) : b.price * n;
+    }
+
+    private void tell(Player p, String msg) {
+        if (Net.modded(p) && modView.contains(p.getUniqueId())) Net.send(p, "cb_msg|" + c(msg));
+        else plugin.msg(p, msg);
+    }
+
+    /** 여러 번 뽑기 (상자 창에서는 연출 없이 바로) */
+    private void openMany(Player p, Box b, int n) {
+        List<Reward> rs = new ArrayList<>();
+        List<Integer> fs = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            Reward r = roll(p, b);
+            if (r == null) break;
+            rs.add(r);
+            fs.add(grantOne(p, r));
+        }
+        if (rs.isEmpty()) {
+            tell(p, "&c이 박스에 들어 있는 게 없어요.");
+            return;
+        }
+        announce(p, b, rs, fs, 0);
+    }
+
+    // ------------------------------------------------------------------ 모드 화면
+    //  서버 → 클라
+    //   cb|열기|골드|조각|10회할인%|박스들   박스: id¤이름¤아이콘spec¤가격¤조각가격¤확률0¤1¤2¤종류수0¤1¤2¤천장¤천장최대¤보유수¤전체수¤10회가격
+    //   cb_list|박스|조각번호|조각수|항목들  항목: 종류¤아이디¤이름¤등급¤spec¤보유¤슬롯
+    //   cb_roll|박스|채우기|결과들          채우기: spec¤등급  결과: 종류¤아이디¤이름¤등급¤spec¤조각(-1 새로)¤슬롯
+    //   cb_msg|글
+    //  클라 → 서버: cb_open|박스|gold|frag|gold10|frag10|item · cb_list|박스 · cb_close
+
+    private static final String L = "¦", F = "¤";
+    private final Set<UUID> modView = new HashSet<>();
+
+    private static String c(String s) {
+        if (s == null) return "";
+        return s.replace("|", "/").replace(L, " ").replace(F, " ").replace("\n", " ");
+    }
+
+    private void sendView(Player p, boolean open) {
+        UUID u = p.getUniqueId();
+        StringJoiner bj = new StringJoiner(L);
+        for (Box b : boxes.values()) {
+            List<Reward> all = poolOf(b);
+            int[] n = new int[3];
+            int own = 0;
+            for (Reward r : all) {
+                n[r.grade]++;
+                if (owns(p, r)) own++;
+            }
+            bj.add(String.join(F, c(b.id), c(b.name), c(CaptureService.spec(new ItemStack(b.icon))),
+                    String.valueOf((long) b.price), String.valueOf(b.frag),
+                    String.valueOf(b.chance[0]), String.valueOf(b.chance[1]), String.valueOf(b.chance[2]),
+                    String.valueOf(n[0]), String.valueOf(n[1]), String.valueOf(n[2]),
+                    String.valueOf(pityOf(u, b.id)), String.valueOf(pity), String.valueOf(own), String.valueOf(all.size()),
+                    String.valueOf((long) priceOf(b, 10))));
+        }
+        Net.send(p, String.join("|", "cb", open ? "1" : "0", String.valueOf((long) plugin.economy().balance(p)),
+                String.valueOf(frag(u)), String.valueOf((long) multiDiscount), bj.toString()));
+    }
+
+    private String spec(Reward r) {
+        return c(CaptureService.spec(icon(r)));
+    }
+
+    private void sendList(Player p, Box b) {
+        List<Reward> all = new ArrayList<>(poolOf(b));
+        all.sort(Comparator.comparingInt((Reward r) -> -r.grade).thenComparing(r -> r.kind).thenComparing(r -> r.name));
+        int per = 60, chunks = Math.max(1, (all.size() + per - 1) / per);
+        for (int ch = 0; ch < chunks; ch++) {
+            StringJoiner j = new StringJoiner(L);
+            for (int i = ch * per; i < Math.min(all.size(), (ch + 1) * per); i++) {
+                Reward r = all.get(i);
+                j.add(String.join(F, r.kind.name(), c(r.id), c(r.name), String.valueOf(r.grade), spec(r),
+                        owns(p, r) ? "1" : "0", r.slot == null ? "" : r.slot));
+            }
+            Net.send(p, String.join("|", "cb_list", c(b.id), String.valueOf(ch), String.valueOf(chunks), j.toString()));
+        }
+    }
+
+    private void modOpen(Player p, Box b, String mode) {
+        if (spinning.containsKey(p.getUniqueId())) return;
+        boolean frag = mode.startsWith("frag");
+        int n = mode.endsWith("10") ? 10 : 1;
+        if (mode.equals("item")) {
+            if (!pay(p, b, false, 1)) return;
+            for (ItemStack left : p.getInventory().addItem(boxItem(b, 1)).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
+            tell(p, "&a" + Text.plainName(b.name) + " 1개를 샀어요. 우클릭하면 열려요.");
+            sendView(p, false);
+            return;
+        }
+        if (poolOf(b).isEmpty()) {
+            tell(p, "&c이 박스에 들어 있는 게 없어요.");
+            return;
+        }
+        if (!pay(p, b, frag, n)) return;
+        modRoll(p, b, n);
+    }
+
+    private void modRoll(Player p, Box b, int n) {
+        List<Reward> rs = new ArrayList<>();
+        List<Integer> fs = new ArrayList<>();
+        StringJoiner res = new StringJoiner(L);
+        for (int i = 0; i < n; i++) {
+            Reward r = roll(p, b);
+            if (r == null) break;
+            int f = grantOne(p, r);
+            rs.add(r);
+            fs.add(f);
+            res.add(String.join(F, r.kind.name(), c(r.id), c(r.name), String.valueOf(r.grade), spec(r), String.valueOf(f),
+                    r.slot == null ? "" : r.slot));
+        }
+        List<Reward> all = poolOf(b);
+        StringJoiner fill = new StringJoiner(L);
+        for (int i = 0; i < 40; i++) {
+            Reward r = all.get(rnd.nextInt(all.size()));
+            if (r.grade == 2 && rnd.nextInt(3) > 0) r = all.get(rnd.nextInt(all.size()));
+            fill.add(spec(r) + F + r.grade);
+        }
+        Net.send(p, String.join("|", "cb_roll", c(b.id), fill.toString(), res.toString()));
+        announce(p, b, rs, fs, n > 1 ? 70 : 90);
+        sendView(p, false);
+    }
+
+    public void onMessage(Player p, String text) {
+        String[] a = text.split("\\|", -1);
+        switch (a[0]) {
+            case "cb_close" -> modView.remove(p.getUniqueId());
+            case "cb_list" -> {
+                Box b = a.length > 1 ? boxes.get(a[1]) : null;
+                if (b != null) sendList(p, b);
+            }
+            case "cb_open" -> {
+                Box b = a.length > 2 ? boxes.get(a[1]) : null;
+                if (b != null) modOpen(p, b, a[2]);
+            }
+            default -> { }
         }
     }
 
@@ -530,6 +715,7 @@ public final class CosBoxService implements Listener, TabExecutor {
         lore.add("&e좌클릭 &f" + String.format("%,d", (long) b.price) + "원으로 열기");
         lore.add("&d우클릭 &f조각 " + b.frag + "개로 열기");
         lore.add("&7쉬프트+좌클릭 &f박스 아이템으로 사기 (선물용)");
+        lore.add("&6Q 키 &f10회 뽑기 &7(" + String.format("%,d", (long) priceOf(b, 10)) + "원)");
         return Text.item(b.icon, b.name, lore);
     }
 
@@ -539,6 +725,11 @@ public final class CosBoxService implements Listener, TabExecutor {
 
     public void openShop(Player p) {
         if (pools.isEmpty()) load();
+        if (Net.modded(p)) {
+            modView.add(p.getUniqueId());
+            sendView(p, true);
+            return;
+        }
         p.openInventory(new Shop(p).getInventory());
     }
 
@@ -561,20 +752,22 @@ public final class CosBoxService implements Listener, TabExecutor {
         Box b = shop.slots.get(e.getRawSlot());
         if (b == null) return;
         ClickType ct = e.getClick();
+        if (poolOf(b).isEmpty()) {
+            plugin.msg(p, "&c이 박스에 들어 있는 게 없어요.");
+            return;
+        }
+        if (ct == ClickType.DROP || ct == ClickType.CONTROL_DROP) {
+            if (!pay(p, b, false, 10)) return;
+            openMany(p, b, 10);
+            p.openInventory(new Shop(p).getInventory());
+            return;
+        }
         if (ct == ClickType.RIGHT || ct == ClickType.SHIFT_RIGHT) {
-            int f = frag(p.getUniqueId());
-            if (f < b.frag) {
-                plugin.msg(p, "&c조각이 모자라요. (" + f + "/" + b.frag + ")");
-                return;
-            }
-            setFrag(p.getUniqueId(), f - b.frag);
+            if (!pay(p, b, true, 1)) return;
             open(p, b);
             return;
         }
-        if (!plugin.economy().withdraw(p, b.price)) {
-            plugin.msg(p, "&c돈이 모자라요. (" + String.format("%,d", (long) b.price) + "원)");
-            return;
-        }
+        if (!pay(p, b, false, 1)) return;
         if (ct == ClickType.SHIFT_LEFT) {
             for (ItemStack left : p.getInventory().addItem(boxItem(b, 1)).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
             plugin.msg(p, "&a" + Text.plainName(b.name) + " 1개를 샀어요.");
@@ -600,6 +793,7 @@ public final class CosBoxService implements Listener, TabExecutor {
         Spin s = spinning.get(e.getPlayer().getUniqueId());
         if (s != null) s.finish();
         justGot.remove(e.getPlayer().getUniqueId());
+        modView.remove(e.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.HIGH)
