@@ -45,7 +45,7 @@ public final class NpcLinks implements Listener {
                     Class.forName("com.ticxo.modelengine.api.events.BaseEntityInteractEvent");
             Bukkit.getPluginManager().registerEvent(cls, this, EventPriority.MONITOR, (l, ev) -> {
                 if (!cls.isInstance(ev)) return;
-                boolean dbg = plugin.getConfig().getBoolean("npc-links-debug", true);
+                boolean dbg = plugin.getConfig().getBoolean("npc-links-debug", false);
                 try {
                     if (dbg) plugin.getLogger().info("[NPC 디버그] ME 이벤트 " + ev.getClass().getSimpleName()
                             + (Bukkit.isPrimaryThread() ? "" : " (다른 스레드)"));
@@ -116,7 +116,7 @@ public final class NpcLinks implements Listener {
     }
 
     private void handle(Player p, Entity ent) {
-        boolean dbg = plugin.getConfig().getBoolean("npc-links-debug", true);
+        boolean dbg = plugin.getConfig().getBoolean("npc-links-debug", false);
         if (!Mythic.available()) {
             if (dbg) plugin.getLogger().info("[NPC 디버그] MythicMobs 없음");
             return;
