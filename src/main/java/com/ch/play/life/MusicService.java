@@ -37,9 +37,9 @@ import java.util.*;
 public final class MusicService implements Listener, TabExecutor {
 
     /** 악기 */
-    record Inst(String id, String name, String sound, boolean drum, String desc) {}
+    public record Inst(String id, String name, String sound, boolean drum, String desc) {}
 
-    static final Inst[] ALL = {
+    public static final Inst[] ALL = {
             new Inst("inst_guitar", "통기타", "block.note_block.guitar", false, "따뜻한 나무 소리"),
             new Inst("inst_elecguitar", "일렉기타", "chmusic:elecguitar", false, "찌릿찌릿 신나는 소리"),
             new Inst("inst_piano", "피아노", "chmusic:piano", false, "맑고 부드러운 건반 소리"),
@@ -287,7 +287,7 @@ public final class MusicService implements Listener, TabExecutor {
         notes.remove(id);
     }
 
-    static ItemStack sample() {
+    public static ItemStack sample() {
         ItemStack b = new ItemStack(Material.WRITTEN_BOOK);
         BookMeta m = (BookMeta) b.getItemMeta();
         m.setTitle("반짝반짝 작은별");

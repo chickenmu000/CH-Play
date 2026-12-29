@@ -505,6 +505,26 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
         refreshAll();
     }
 
+    /** 구매 상점 만들기 (같은 이름이 있으면 건드리지 않아요) · rows = [아이템, 구매가] */
+    public void putBuyShopIfAbsent(String id, String title, List<Object[]> rows) {
+        if (shops.containsKey(id)) return;
+        Shop sh = new Shop(id);
+        sh.title = title;
+        int slot = 1;
+        for (Object[] r : rows) {
+            if (slot > SLOTS) break;
+            Entry e = new Entry();
+            e.item = ((ItemStack) r[0]).clone();
+            e.item.setAmount(1);
+            e.buy = ((Number) r[1]).longValue();
+            e.sell = 0;
+            sh.items.put(slot++, e);
+        }
+        shops.put(id, sh);
+        dirty = true;
+        save();
+    }
+
     public void open(Player p, String id) {
         Shop sh = shops.get(id);
         if (sh == null) return;

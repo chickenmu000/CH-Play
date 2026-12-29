@@ -251,6 +251,7 @@ public final class CHPlay extends JavaPlugin {
         }
         shop = new com.ch.play.shop.ShopService(this);
         shop.load();
+        com.ch.play.shop.MusicArtShop.setup(this);
         getServer().getPluginManager().registerEvents(shop, this);
         getServer().getPluginManager().registerEvents(new com.ch.play.shop.NpcLinks(this), this);
         getServer().getScheduler().runTaskTimer(this, shop::tick, 20, 20);
