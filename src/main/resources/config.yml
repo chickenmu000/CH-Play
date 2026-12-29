@@ -156,6 +156,17 @@ pal:
     '5': "18-28"
     '6': "25-35"
   level-health: 5
+  # 야생 펠 직접 소환: 야생 월드에 있는 사람 주변(radius 칸)에 펠이 per-player 마리가 되도록
+  spawner:
+    enabled: true
+    worlds: [adventure]
+    per-player: 6
+    radius: 48
+    interval-seconds: 8
+    per-cycle: 2
+    world-max: 200
+    # 소환하지 않을 펠 아이디
+    exclude: []
 
 station:
   # 일하는 펠이 작업장에서 이 칸 수보다 멀어지면 제자리로 텔레포트

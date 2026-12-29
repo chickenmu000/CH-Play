@@ -283,6 +283,8 @@ public final class CHPlay extends JavaPlugin {
         wildPals = new WildPalService(this);
         getServer().getPluginManager().registerEvents(wildPals, this);
         wildPals.start();
+        palSpawner = new com.ch.play.pal.PalSpawner(this);
+        palSpawner.start();
         knuckles = new KnuckleService(this);
         knuckles.load();
         getServer().getPluginManager().registerEvents(knuckles, this);
@@ -506,6 +508,7 @@ public final class CHPlay extends JavaPlugin {
         if (cooking != null) cooking.save();
         try { if (food() != null) food().removeLabels(); } catch (Throwable ignored) {}
         if (wildPals != null) wildPals.stop();
+        if (palSpawner != null) palSpawner.stop();
         if (stations != null) {
             stations.stop();
             stations.save();
@@ -542,6 +545,8 @@ public final class CHPlay extends JavaPlugin {
     public PalBoxNet palBox() { return palBox; }
     public MountService mounts() { return mounts; }
     public WildPalService wildPals() { return wildPals; }
+    private com.ch.play.pal.PalSpawner palSpawner;
+    public com.ch.play.pal.PalSpawner palSpawner() { return palSpawner; }
     public KnuckleService knuckles() { return knuckles; }
     public com.ch.play.pal.Traits traits() { return traits; }
     public com.ch.play.life.CookingService cooking() { return cooking; }
