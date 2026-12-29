@@ -37,7 +37,13 @@ import java.util.*;
 public final class ToolSkinService implements Listener, TabExecutor {
 
     /** 종류 (한국어 이름 → 판별) */
-    static final List<String> KINDS = List.of("곡괭이", "도끼", "삽", "괭이", "낚싯대", "활", "검", "스태프", "힐링 스태프");
+    static final List<String> KINDS = List.of("곡괭이", "도끼", "삽", "괭이", "낚싯대", "활", "검", "스태프");
+
+    /** 스태프·힐링 스태프는 같은 스킨을 같이 써요 */
+    static String norm(String k) {
+        if (k == null) return null;
+        return k.replace(" ", "").equals("힐링스태프") ? "스태프" : k;
+    }
 
     record Skin(String id, String kind, int grade, String name, String ia) {}
 
@@ -64,7 +70,7 @@ public final class ToolSkinService implements Listener, TabExecutor {
         if (s != null) for (String id : s.getKeys(false)) {
             ConfigurationSection c = s.getConfigurationSection(id);
             if (c == null) continue;
-            String kind = c.getString("kind", "");
+            String kind = norm(c.getString("kind", ""));
             if (!KINDS.contains(kind)) continue;
             skins.put(id, new Skin(id, kind, Math.max(0, Math.min(2, c.getInt("grade", 0))), c.getString("name", id), c.getString("ia", "")));
         }
@@ -125,7 +131,7 @@ public final class ToolSkinService implements Listener, TabExecutor {
         if (it == null || it.getType().isAir()) return null;
         try {
             var wt = com.ch.rpgcore.item.RpgItems.getWeaponType(it);
-            if (wt != null && KINDS.contains(wt.korean())) return wt.korean();
+            if (wt != null && KINDS.contains(norm(wt.korean()))) return norm(wt.korean());
         } catch (Throwable ignored) {
         }
         String m = it.getType().name();
@@ -442,10 +448,10 @@ public final class ToolSkinService implements Listener, TabExecutor {
             case "등록" -> {
                 if (!(s instanceof Player p) || a.length < 3) {
                     plugin.msg(s, "&7ItemsAdder 아이템을 들고: /도구스킨관리 등록 <종류> <일반|희귀|전설> [이름]");
-                    plugin.msg(s, "&7종류: " + String.join(", ", KINDS).replace("힐링 스태프", "힐링스태프"));
+                    plugin.msg(s, "&7종류: " + String.join(", ", KINDS) + " (힐링 스태프도 스태프로 등록)");
                     return true;
                 }
-                String kind = a[1].equals("힐링스태프") ? "힐링 스태프" : a[1];
+                String kind = norm(a[1]);
                 int grade = Arrays.asList(CosBoxService.GRADE).indexOf(a[2]);
                 if (!KINDS.contains(kind) || grade < 0) {
                     plugin.msg(s, "&c종류나 등급이 틀렸어요.");
