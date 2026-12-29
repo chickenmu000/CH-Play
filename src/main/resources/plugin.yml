@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.74.0'
+version: '2.75.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -33,6 +33,13 @@ commands:
   지휘자:
     description: 지휘자가 연주하면 같이 시작 (합주)
     usage: /지휘자 [이름]
+  도구스킨:
+    description: 손에 든 도구 · 장착 무기에 도구 스킨 바르기
+    usage: /도구스킨
+  도구스킨관리:
+    description: 도구 스킨 등록 · 삭제 · 목록 · 지급
+    usage: /도구스킨관리 <등록|삭제|목록|지급>
+    permission: chplay.admin
   치장상점:
     description: 치장 랜덤박스 상점 (칭호 · 데미지 스킨 · 코스메틱)
     usage: /치장상점

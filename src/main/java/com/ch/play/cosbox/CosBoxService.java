@@ -51,7 +51,7 @@ public final class CosBoxService implements Listener, TabExecutor {
     static final String[] GRADE = {"일반", "희귀", "전설"};
     static final String[] GCOL = {"&f", "&b", "&6"};
 
-    enum Kind { TITLE, SKIN, COS }
+    enum Kind { TITLE, SKIN, COS, TOOL }
 
     record Reward(Kind kind, String id, String name, int grade, String perm, String ia, String slot, String mat, int cmd) {
         String key() { return kind.name().toLowerCase(Locale.ROOT) + ":" + id; }
@@ -137,14 +137,16 @@ public final class CosBoxService implements Listener, TabExecutor {
         pools.put("title", titles());
         pools.put("skin", skins());
         pools.put("cosmetic", cosmetics());
+        pools.put("toolskin", toolskins());
         plugin.getLogger().info("[랜덤박스] 칭호 " + pools.get("title").size() + " · 데미지 스킨 " + pools.get("skin").size()
-                + " · 코스메틱 " + pools.get("cosmetic").size() + "개를 넣었어요.");
+                + " · 코스메틱 " + pools.get("cosmetic").size() + " · 도구 스킨 " + pools.get("toolskin").size() + "개를 넣었어요.");
     }
 
     private void defaultBoxes() {
         add("title", "&d칭호 박스", Material.CHEST, 20000, 8, List.of("title"), new double[]{70, 25, 5});
         add("skin", "&c데미지 스킨 박스", Material.CHEST, 50000, 20, List.of("skin"), new double[]{70, 25, 5});
         add("cosmetic", "&b코스메틱 박스", Material.CHEST, 50000, 20, List.of("cosmetic"), new double[]{70, 25, 5});
+        add("toolskin", "&a도구 스킨 박스", Material.CHEST, 50000, 20, List.of("toolskin"), new double[]{70, 25, 5});
     }
 
     private void add(String id, String name, Material icon, double price, int frag, List<String> p, double[] ch) {
@@ -206,6 +208,17 @@ public final class CosBoxService implements Listener, TabExecutor {
         return r;
     }
 
+    private List<Reward> toolskins() {
+        List<Reward> r = new ArrayList<>();
+        if (plugin.toolSkins() == null) return r;
+        for (ToolSkinService.Skin s : plugin.toolSkins().all()) {
+            String k = "toolskin:" + s.id();
+            if (exclude.contains(k)) continue;
+            r.add(new Reward(Kind.TOOL, s.id(), s.name(), grade(k, s.grade()), null, s.ia(), s.kind(), null, 0));
+        }
+        return r;
+    }
+
     private List<Reward> cosmetics() {
         List<Reward> r = new ArrayList<>();
         File dir = new File(plugin.getDataFolder().getParentFile(), "HMCCosmetics/cosmetics");
@@ -251,6 +264,9 @@ public final class CosBoxService implements Listener, TabExecutor {
                     return false;
                 }
             }
+            case TOOL -> {
+                return plugin.toolSkins() != null && plugin.toolSkins().owns(p.getUniqueId(), r.id);
+            }
             case COS -> {
                 Boolean lp = luckPermsHas(p.getUniqueId(), r.perm);
                 return lp != null ? lp : (!p.isOp() && p.hasPermission(r.perm));
@@ -284,6 +300,7 @@ public final class CosBoxService implements Listener, TabExecutor {
         boolean ok;
         switch (r.kind) {
             case TITLE -> ok = plugin.titlePack() != null && plugin.titlePack().give(p, r.id);
+            case TOOL -> ok = plugin.toolSkins() != null && plugin.toolSkins().unlock(p.getUniqueId(), r.id);
             case SKIN -> {
                 Object sm = skinManager();
                 ok = false;
@@ -353,6 +370,10 @@ public final class CosBoxService implements Listener, TabExecutor {
     private ItemStack icon(Reward r) {
         ItemStack it = null;
         if (r.kind == Kind.COS) it = cosItem(r);
+        if (r.kind == Kind.TOOL && r.ia != null) {
+            ItemStack st = IA.stack(r.ia);
+            if (st != null) it = st.clone();
+        }
         if (r.kind == Kind.SKIN) {
             Object sm = skinManager();
             if (sm != null) try {
@@ -362,6 +383,7 @@ public final class CosBoxService implements Listener, TabExecutor {
         if (it == null) it = new ItemStack(switch (r.kind) {
             case TITLE -> Material.NAME_TAG;
             case SKIN -> Material.FIREWORK_STAR;
+            case TOOL -> Material.IRON_PICKAXE;
             default -> switch (r.slot == null ? "" : r.slot) {
                 case "BACKPACK" -> Material.LEATHER_CHESTPLATE;
                 case "OFFHAND" -> Material.STICK;
@@ -373,6 +395,7 @@ public final class CosBoxService implements Listener, TabExecutor {
         String kind = switch (r.kind) {
             case TITLE -> "칭호";
             case SKIN -> "데미지 스킨";
+            case TOOL -> "도구 스킨 · " + r.slot;
             default -> "코스메틱 · " + switch (r.slot == null ? "" : r.slot) {
                 case "BACKPACK" -> "등";
                 case "OFFHAND" -> "손";
@@ -637,7 +660,7 @@ public final class CosBoxService implements Listener, TabExecutor {
                 best = Math.max(best, r.grade);
                 String line = GCOL[r.grade] + "[" + GRADE[r.grade] + "] " + r.name;
                 if (f < 0) plugin.msg(p, "&a획득! " + line + (rs.size() > 1 ? "" : r.kind == Kind.COS ? " &7(/cosmetics 에서 착용)"
-                        : r.kind == Kind.SKIN ? " &7(/데미지스킨 에서 장착)" : " &7(/칭호 에서 달기)"));
+                        : r.kind == Kind.SKIN ? " &7(/데미지스킨 에서 장착)" : r.kind == Kind.TOOL ? " &7(/도구스킨 에서 바르기)" : " &7(/칭호 에서 달기)"));
                 else plugin.msg(p, "&7이미 가진 " + line + " &7→ &d조각 " + f + "개");
                 if (r.grade == 2)
                     Bukkit.broadcast(Text.c("&6[랜덤박스] &f" + p.getName() + "님이 " + Text.plainName(b.name) + "에서 " + line + " &f을(를) 뽑았어요!"));
@@ -700,6 +723,7 @@ public final class CosBoxService implements Listener, TabExecutor {
         StringJoiner bj = new StringJoiner(L);
         for (Box b : boxes.values()) {
             List<Reward> all = poolOf(b);
+            if (all.isEmpty()) continue; // 아직 아무것도 안 넣은 박스는 숨겨요
             int[] n = new int[3];
             int own = 0;
             for (Reward r : all) {
@@ -802,7 +826,7 @@ public final class CosBoxService implements Listener, TabExecutor {
     public ItemStack coupon(int n) {
         ItemStack it = Text.item(Material.PAPER, "&e치장 선택쿠폰", List.of(
                 "&7우클릭하면 원하는 치장을 하나 골라요",
-                "&7칭호 · 데미지 스킨 · 코스메틱 전부 가능",
+                "&7칭호 · 데미지 스킨 · 코스메틱 · 도구 스킨 전부 가능",
                 "&8(이미 가진 건 못 골라요)"));
         ItemMeta m = it.getItemMeta();
         m.getPersistentDataContainer().set(couponKey, PersistentDataType.BYTE, (byte) 1);
@@ -836,7 +860,7 @@ public final class CosBoxService implements Listener, TabExecutor {
 
     private List<Reward> pickAll() {
         List<Reward> r = new ArrayList<>();
-        for (String k : List.of("title", "skin", "cosmetic")) r.addAll(pools.getOrDefault(k, List.of()));
+        for (String k : List.of("title", "skin", "cosmetic", "toolskin")) r.addAll(pools.getOrDefault(k, List.of()));
         return r;
     }
 
@@ -943,12 +967,13 @@ public final class CosBoxService implements Listener, TabExecutor {
             int i = 0;
             for (Box b : boxes.values()) {
                 if (i >= at.length) break;
+                if (poolOf(b).isEmpty()) continue;
                 slots.put(at[i], b);
                 inv.setItem(at[i], boxIcon(p, b));
                 i++;
             }
-            if (i < at.length) {
-                couponSlot = at[at.length - 1];
+            {
+                couponSlot = 4;
                 inv.setItem(couponSlot, Text.item(Material.PAPER, "&e치장 선택쿠폰", List.of(
                         "&7원하는 치장을 하나 골라요 (안 가진 것만)",
                         "&7보유: &f" + coupons(p) + "장",
@@ -1179,7 +1204,7 @@ public final class CosBoxService implements Listener, TabExecutor {
                 String pool = a.length > 1 ? a[1] : "";
                 List<Reward> list = pools.get(pool);
                 if (list == null) {
-                    plugin.msg(s, "&7/랜덤박스관리 목록 <title|skin|cosmetic>");
+                    plugin.msg(s, "&7/랜덤박스관리 목록 <title|skin|cosmetic|toolskin>");
                     return true;
                 }
                 for (int g = 2; g >= 0; g--) {
@@ -1193,7 +1218,7 @@ public final class CosBoxService implements Listener, TabExecutor {
                 plugin.msg(s, "&e/랜덤박스관리 지급 <플레이어> <박스> [개수]");
                 plugin.msg(s, "&e/랜덤박스관리 쿠폰 <플레이어> [개수] &7- 치장 선택쿠폰");
                 plugin.msg(s, "&e/랜덤박스관리 조각 <플레이어> <개수>");
-                plugin.msg(s, "&e/랜덤박스관리 목록 <title|skin|cosmetic>");
+                plugin.msg(s, "&e/랜덤박스관리 목록 <title|skin|cosmetic|toolskin>");
                 plugin.msg(s, "&e/랜덤박스관리 리로드");
             }
         }
@@ -1206,7 +1231,7 @@ public final class CosBoxService implements Listener, TabExecutor {
         if (!cmd.getName().equals("랜덤박스관리")) return out;
         if (a.length == 1) out.addAll(List.of("지급", "쿠폰", "조각", "목록", "리로드"));
         else if (a.length == 2 && (a[0].equals("지급") || a[0].equals("쿠폰") || a[0].equals("조각"))) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
-        else if (a.length == 2 && a[0].equals("목록")) out.addAll(List.of("title", "skin", "cosmetic"));
+        else if (a.length == 2 && a[0].equals("목록")) out.addAll(List.of("title", "skin", "cosmetic", "toolskin"));
         else if (a.length == 3 && a[0].equals("지급")) out.addAll(boxes.keySet());
         String last = a.length == 0 ? "" : a[a.length - 1];
         out.removeIf(x -> !x.startsWith(last));

@@ -70,6 +70,8 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.life.TitlePack titlePack;
     public com.ch.play.life.TitlePack titlePack() { return titlePack; }
     private com.ch.play.cosbox.CosBoxService cosBox;
+    private com.ch.play.cosbox.ToolSkinService toolSkins;
+    public com.ch.play.cosbox.ToolSkinService toolSkins() { return toolSkins; }
     public com.ch.play.cosbox.CosBoxService cosBox() { return cosBox; }
 
     @Override
@@ -157,6 +159,16 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(titlePack, this);
         getCommand("칭호쿠폰").setExecutor(titlePack);
         getCommand("칭호쿠폰").setTabCompleter(titlePack);
+        // 도구 스킨
+        toolSkins = new com.ch.play.cosbox.ToolSkinService(this);
+        getServer().getPluginManager().registerEvents(toolSkins, this);
+        for (String n : new String[]{"도구스킨", "도구스킨관리"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(toolSkins);
+                pc.setTabCompleter(toolSkins);
+            }
+        }
         // 치장 랜덤박스
         cosBox = new com.ch.play.cosbox.CosBoxService(this);
         getServer().getPluginManager().registerEvents(cosBox, this);
