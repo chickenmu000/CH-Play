@@ -55,6 +55,8 @@ public final class GuideService implements Listener, TabExecutor {
         final int[] cur = new int[2];
         String nickBase;
         int sphereMin = -1, knuckleMin = -1;
+        /** 단계 끝 → 다음 단계 시작 사이 (2초) : 이때는 확인 · 표시를 쉬어요 */
+        transient boolean waiting;
     }
 
     private final CHPlay plugin;
@@ -141,7 +143,7 @@ public final class GuideService implements Listener, TabExecutor {
     // ------------------------------------------------------------------ 진행
 
     private boolean active(Prog g) {
-        return g != null && !g.skipped && g.step < STEPS.length;
+        return g != null && !g.skipped && g.step < STEPS.length && !g.waiting;
     }
 
     private Prog prog(Player p) {
@@ -159,11 +161,11 @@ public final class GuideService implements Listener, TabExecutor {
                 g = new Prog();
                 data.put(p.getUniqueId(), g);
                 dirty = true;
-                plugin.msg(p, "&e✦ 치킨월드에 오신 걸 환영해요! &f가이드를 따라 하나씩 해 보세요. &8(/가이드 · 건너뛰기: /가이드 건너뛰기)");
+                say(p, "&e✦ 치킨월드에 오신 걸 환영해요! &f가이드를 따라 하나씩 해 보세요. &8(/가이드 · 건너뛰기: /가이드 건너뛰기)");
                 beginStep(p, g);
             } else if (active(g)) {
                 lastSent.remove(p.getUniqueId());
-                plugin.msg(p, "&e✦ 가이드 " + (g.step + 1) + "/" + STEPS.length + " &f" + STEPS[g.step].title + " &7- " + STEPS[g.step].desc);
+                say(p, "&e✦ 가이드 " + (g.step + 1) + "/" + STEPS.length + " &f" + STEPS[g.step].title + " &7- " + STEPS[g.step].desc);
             }
         }, 60L);
     }
@@ -204,8 +206,8 @@ public final class GuideService implements Listener, TabExecutor {
         p.showTitle(Title.title(Text.c("&e가이드 " + (g.step + 1) + "/" + STEPS.length), Text.c("&f" + s.title),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2200), Duration.ofMillis(500))));
         p.playSound(p.getLocation(), Sound.UI_TOAST_IN, 0.8f, 1.2f);
-        plugin.msg(p, "&e✦ 가이드 " + (g.step + 1) + "/" + STEPS.length + " &f" + s.title);
-        plugin.msg(p, "&7  " + s.desc + (waypoints.containsKey(g.step + 1) ? " &8(목표 위치가 표시돼요)" : ""));
+        say(p, "&e✦ 가이드 " + (g.step + 1) + "/" + STEPS.length + " &f" + s.title);
+        say(p, "&7  " + s.desc + (waypoints.containsKey(g.step + 1) ? " &8(목표 위치가 표시돼요)" : ""));
         // 이미 해 둔 것이면 바로 다음
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline()) check(p);
@@ -224,21 +226,25 @@ public final class GuideService implements Listener, TabExecutor {
         if (k != null) items.add(plugin.knuckles().item(k));
         for (ItemStack it : items)
             p.getInventory().addItem(it).values().forEach(x -> p.getWorld().dropItemNaturally(p.getLocation(), x));
-        if (!items.isEmpty()) plugin.msg(p, "&a연습용 스피어와 너클을 받았어요!");
+        if (!items.isEmpty()) say(p, "&a연습용 스피어와 너클을 받았어요!");
     }
 
     private void complete(Player p, Prog g) {
+        if (g.waiting) return;
         int done = g.step;
         g.step++;
+        g.waiting = true;
         dirty = true;
         removePal(p);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.3f);
-        plugin.msg(p, "&a✔ 가이드 " + (done + 1) + "/" + STEPS.length + " 완료! &f" + STEPS[done].title);
+        say(p, "&a✔ 가이드 " + (done + 1) + "/" + STEPS.length + " 완료! &f" + STEPS[done].title);
         if (g.step >= STEPS.length) {
+            g.waiting = false;
             finish(p);
             return;
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            g.waiting = false;
             if (p.isOnline()) beginStep(p, g);
         }, 40L);
     }
@@ -252,7 +258,7 @@ public final class GuideService implements Listener, TabExecutor {
                 Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(3000), Duration.ofMillis(700))));
         p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
         p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 60, 0.5, 0.8, 0.5, 0.4);
-        plugin.msg(p, "&6✦ 가이드를 모두 마쳤어요! " + (got ? "&f칭호 " + disp + " &f를 받았어요. &7(/칭호 에서 달아요)" : "&7(칭호는 이미 있어요)"));
+        say(p, "&6✦ 가이드를 모두 마쳤어요! " + (got ? "&f칭호 " + disp + " &f를 받았어요. &7(/칭호 에서 달아요)" : "&7(칭호는 이미 있어요)"));
     }
 
     // ------------------------------------------------------------------ 이벤트 (다른 기능이 불러요)
@@ -325,12 +331,12 @@ public final class GuideService implements Listener, TabExecutor {
                 if (s > g.sphereMin && g.cur[0] == 0) {
                     g.cur[0] = 1;
                     dirty = true;
-                    plugin.msg(p, "&a✔ 펠 스피어를 만들었어요!");
+                    say(p, "&a✔ 펠 스피어를 만들었어요!");
                 }
                 if (k > g.knuckleMin && g.cur[1] == 0) {
                     g.cur[1] = 1;
                     dirty = true;
-                    plugin.msg(p, "&a✔ 타격 너클을 만들었어요!");
+                    say(p, "&a✔ 타격 너클을 만들었어요!");
                 }
                 if (g.cur[0] > 0 && g.cur[1] > 0) complete(p, g);
             }
@@ -493,11 +499,11 @@ public final class GuideService implements Listener, TabExecutor {
         switch (sub) {
             case "건너뛰기" -> {
                 if (!active(g)) {
-                    plugin.msg(p, "&7진행 중인 가이드가 없어요.");
+                    say(p, "&7진행 중인 가이드가 없어요.");
                     return true;
                 }
                 if (skipAsk.add(p.getUniqueId())) {
-                    plugin.msg(p, "&e정말 건너뛸까요? &7건너뛰면 칭호를 못 받아요. 한 번 더 &f/가이드 건너뛰기");
+                    say(p, "&e정말 건너뛸까요? &7건너뛰면 칭호를 못 받아요. 한 번 더 &f/가이드 건너뛰기");
                     Bukkit.getScheduler().runTaskLater(plugin, () -> skipAsk.remove(p.getUniqueId()), 20L * 15);
                     return true;
                 }
@@ -506,11 +512,11 @@ public final class GuideService implements Listener, TabExecutor {
                 dirty = true;
                 removePal(p);
                 clearHud(p);
-                plugin.msg(p, "&7가이드를 건너뛰었어요. 다시 하려면 &f/가이드 다시");
+                say(p, "&7가이드를 건너뛰었어요. 다시 하려면 &f/가이드 다시");
             }
             case "다시" -> {
                 if (g != null && !g.skipped && g.step >= STEPS.length) {
-                    plugin.msg(p, "&7가이드를 이미 다 마쳤어요.");
+                    say(p, "&7가이드를 이미 다 마쳤어요.");
                     return true;
                 }
                 if (g == null) {
@@ -522,16 +528,16 @@ public final class GuideService implements Listener, TabExecutor {
             }
             default -> {
                 if (g == null || g.skipped) {
-                    plugin.msg(p, "&7가이드가 꺼져 있어요. &f/가이드 다시 &7로 이어서 할 수 있어요.");
+                    say(p, "&7가이드가 꺼져 있어요. &f/가이드 다시 &7로 이어서 할 수 있어요.");
                 } else if (g.step >= STEPS.length) {
-                    plugin.msg(p, "&a가이드를 모두 마쳤어요!");
+                    say(p, "&a가이드를 모두 마쳤어요!");
                 } else {
                     Step st = STEPS[g.step];
-                    plugin.msg(p, "&e✦ 가이드 " + (g.step + 1) + "/" + STEPS.length + " &f" + st.title);
-                    plugin.msg(p, "&7  " + st.desc);
+                    say(p, "&e✦ 가이드 " + (g.step + 1) + "/" + STEPS.length + " &f" + st.title);
+                    say(p, "&7  " + st.desc);
                     for (int i = 0; i < st.goals.length; i++)
-                        plugin.msg(p, (g.cur[i] > 0 ? "&a  ✔ " : "&7  · ") + st.goals[i]);
-                    plugin.msg(p, "&8  /가이드 건너뛰기 : 건너뛰기 (칭호 없음)");
+                        say(p, (g.cur[i] > 0 ? "&a  ✔ " : "&7  · ") + st.goals[i]);
+                    say(p, "&8  /가이드 건너뛰기 : 건너뛰기 (칭호 없음)");
                 }
             }
         }
@@ -624,6 +630,11 @@ public final class GuideService implements Listener, TabExecutor {
             }
         }
         return true;
+    }
+
+    /** 가이드 말머리로 보내기 */
+    private static void say(org.bukkit.command.CommandSender p, String m) {
+        p.sendMessage(Text.c("&6[가이드] &f" + m.replaceFirst("^&e✦ 가이드 ", "&e")));
     }
 
     private static int num(String s) {
