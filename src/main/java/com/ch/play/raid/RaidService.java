@@ -199,7 +199,7 @@ public final class RaidService implements Listener, TabExecutor {
             }
             try {
                 gearCheck = new GearCheck(plugin);
-                com.ch.rpgcore.api.HealHook.multiplier = (c, t) -> mulOf(c) * mulOf(t);
+                com.ch.rpgcore.api.HealHook.multiplier = (c, t) -> mulOf(c) * mulOf(t) * overMul(c);
             } catch (Throwable t) {
                 plugin.getLogger().warning("레이드 권장 장비 치유 감소를 켜지 못했어요 (CH-RPGcore 1.26.0 이상 필요): " + t);
             }
@@ -218,13 +218,30 @@ public final class RaidService implements Listener, TabExecutor {
         return m == null ? 1 : m.mul;
     }
 
-    /** 권장 장비 미달이면 피해량 감소 (다른 플러그인이 피해를 다 정한 뒤) */
+    private final Map<UUID, double[]> overCache = new HashMap<>();
+
+    /** 레이드 중 오버밸런스(무기 · 방어구 강화 차이)면 1 보다 작아요. 1초 동안 기억해요 */
+    double overMul(Player p) {
+        if (p == null || !byPlayer.containsKey(p.getUniqueId())) return 1;
+        long now = System.currentTimeMillis();
+        double[] c = overCache.get(p.getUniqueId());
+        if (c != null && now - c[0] < 1000) return c[1];
+        double v = 1;
+        try {
+            v = 1 - com.ch.rpgcore.stat.Overbalance.penalty(p) / 100.0;
+        } catch (Throwable ignored) {
+        }
+        overCache.put(p.getUniqueId(), new double[]{now, v});
+        return v;
+    }
+
+    /** 권장 장비 미달 · 오버밸런스면 피해량 감소 (다른 플러그인이 피해를 다 정한 뒤) */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onGearDamage(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
         if (e.getEntity() instanceof Player) return;
         Player p = e.getDamager() instanceof Player pp ? pp
                 : e.getDamager() instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Player ps ? ps : null;
-        double mul = mulOf(p);
+        double mul = mulOf(p) * overMul(p);
         if (mul < 1) e.setDamage(e.getDamage() * mul);
     }
 
@@ -633,7 +650,12 @@ public final class RaidService implements Listener, TabExecutor {
         if (gearCheck == null) return "";
         try {
             double mine = gearCheck.score(p);
-            return "|" + clean(d.gear <= 0 ? "없음" : gearCheck.text(d.gear)) + "|" + clean(gearCheck.text(mine)) + "|" + Math.round(gearCheck.penalty(mine, d.gear));
+            long over = 0;
+            try {
+                over = Math.round(com.ch.rpgcore.stat.Overbalance.penalty(p));
+            } catch (Throwable ignored) {
+            }
+            return "|" + clean(d.gear <= 0 ? "없음" : gearCheck.text(d.gear)) + "|" + clean(gearCheck.text(mine)) + "|" + Math.round(gearCheck.penalty(mine, d.gear)) + "|" + over;
         } catch (Throwable t) {
             return "";
         }
@@ -744,6 +766,11 @@ public final class RaidService implements Listener, TabExecutor {
                             + gearCheck.text(d.gear) + "&7) &c→ 피해량 · 치유량 -" + Math.round(pen) + "%");
                 } catch (Throwable ignored) {
                 }
+            }
+            try {
+                String ob = com.ch.rpgcore.stat.Overbalance.line(m);
+                if (ob != null) plugin.msg(m, ob + " &c→ 피해량 · 치유량 감소");
+            } catch (Throwable ignored) {
             }
             byPlayer.put(m.getUniqueId(), r);
             viewing.remove(m.getUniqueId());
