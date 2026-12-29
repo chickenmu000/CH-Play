@@ -72,6 +72,8 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.cosbox.CosBoxService cosBox;
     private com.ch.play.cosbox.ToolSkinService toolSkins;
     private com.ch.play.mail.MailService mail;
+    private com.ch.play.furniture.FurnitureShop furniture;
+    public com.ch.play.furniture.FurnitureShop furniture() { return furniture; }
     public com.ch.play.mail.MailService mail() { return mail; }
     public com.ch.play.cosbox.ToolSkinService toolSkins() { return toolSkins; }
     public com.ch.play.cosbox.CosBoxService cosBox() { return cosBox; }
@@ -161,6 +163,16 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(titlePack, this);
         getCommand("칭호쿠폰").setExecutor(titlePack);
         getCommand("칭호쿠폰").setTabCompleter(titlePack);
+        // 가구 상점
+        furniture = new com.ch.play.furniture.FurnitureShop(this);
+        getServer().getPluginManager().registerEvents(furniture, this);
+        for (String n : new String[]{"가구상점", "가구상점관리"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(furniture);
+                pc.setTabCompleter(furniture);
+            }
+        }
         // 우편함
         mail = new com.ch.play.mail.MailService(this);
         getServer().getPluginManager().registerEvents(mail, this);

@@ -14,6 +14,7 @@ npc-links:
   npc_librarian: "shop:희귀"
   npc_farmer: "shop:요리"
   npc_artist: "cmd:치장상점"
+  npc_lumberjack: "cmd:가구상점"
 
 # 월드에 들어가면 모드 화면 위쪽에 엠블럼 + 이름 (raid 는 항상 제외)
 zone-banner:
