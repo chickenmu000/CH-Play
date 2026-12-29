@@ -306,6 +306,7 @@ public final class CHPlay extends JavaPlugin {
         stationTypes.load();
         recipes = new RecipeRegistry(this);
         recipes.load();
+        com.ch.play.station.GearRecipes.schedule(this);
         food = new FoodService(this);
         food.load();
         FoodListener foodListener = new FoodListener(this);
