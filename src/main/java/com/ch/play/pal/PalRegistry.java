@@ -271,6 +271,11 @@ public final class PalRegistry {
             old.capture = 360;
             saveTypes();
         }
+        // 연습 다람이: 모든 작업 1레벨 (초반에 쓸 펠)
+        if (old != null && old.works.size() < WorkType.values().length) {
+            for (WorkType w : WorkType.values()) old.works.putIfAbsent(w, 1);
+            saveTypes();
+        }
         if (types.containsKey("training_squirrel") || new File(plugin.getDataFolder(), ".training-pal-removed").exists()) return;
         PalType base = types.get("squirrel");
         PalType t = new PalType("training_squirrel");
@@ -282,7 +287,7 @@ public final class PalRegistry {
         t.rarity = 1;
         t.description = "훈련장에서 포획을 연습하는 꼬마 다람쥐";
         t.icon = base != null && base.icon != null ? base.icon.clone() : null;
-        t.works.put(WorkType.parse("채집"), 1);
+        for (WorkType w : WorkType.values()) t.works.put(w, 1);
         RanchDefaults.apply(t);
         types.put(t.id, t);
         saveTypes();
