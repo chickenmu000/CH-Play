@@ -71,6 +71,8 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.life.TitlePack titlePack() { return titlePack; }
     private com.ch.play.cosbox.CosBoxService cosBox;
     private com.ch.play.cosbox.ToolSkinService toolSkins;
+    private com.ch.play.mail.MailService mail;
+    public com.ch.play.mail.MailService mail() { return mail; }
     public com.ch.play.cosbox.ToolSkinService toolSkins() { return toolSkins; }
     public com.ch.play.cosbox.CosBoxService cosBox() { return cosBox; }
 
@@ -159,6 +161,16 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(titlePack, this);
         getCommand("칭호쿠폰").setExecutor(titlePack);
         getCommand("칭호쿠폰").setTabCompleter(titlePack);
+        // 우편함
+        mail = new com.ch.play.mail.MailService(this);
+        getServer().getPluginManager().registerEvents(mail, this);
+        for (String n : new String[]{"우편함", "우편관리"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(mail);
+                pc.setTabCompleter(mail);
+            }
+        }
         // 모루: 합치기 · 이름 바꾸기 금지
         getServer().getPluginManager().registerEvents(new com.ch.play.life.AnvilGuard(this), this);
         // 도구 스킨

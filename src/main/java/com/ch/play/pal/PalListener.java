@@ -78,6 +78,13 @@ public final class PalListener implements Listener, PluginMessageListener {
             });
             return;
         }
+        if (text != null && text.startsWith("mail_")) {
+            String t8 = text;
+            org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
+                if (player.isOnline() && plugin.mail() != null) plugin.mail().onMessage(player, t8);
+            });
+            return;
+        }
         if (text != null && text.startsWith("cb_")) {
             String t9 = text;
             org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
