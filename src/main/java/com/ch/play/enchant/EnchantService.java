@@ -200,6 +200,7 @@ public final class EnchantService implements Listener {
     public boolean enchantable(ItemStack it) {
         if (it == null || it.getType().isAir() || it.getAmount() != 1) return false;
         if (it.getType() == Material.BOOK || it.getType() == Material.ENCHANTED_BOOK) return false;
+        if (plugin.knuckles() != null && plugin.knuckles().of(it) != null) return false; // 너클은 인챈트 안 돼요
         if (CustomEnchants.slotOf(it.getType()) != null) return true;
         for (Enchantment e : Registry.ENCHANTMENT) if (e.canEnchantItem(it)) return true;
         return false;

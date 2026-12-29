@@ -212,4 +212,22 @@ public final class KnuckleService implements Listener {
             plugin.getLogger().warning("knuckles.yml 저장 실패: " + ex.getMessage());
         }
     }
+
+    // ------------------------------------------------------------------ 인챈트 막기
+
+    @org.bukkit.event.EventHandler(ignoreCancelled = true)
+    public void onPrepareEnchant(org.bukkit.event.enchantment.PrepareItemEnchantEvent e) {
+        if (of(e.getItem()) != null) e.setCancelled(true);
+    }
+
+    @org.bukkit.event.EventHandler(ignoreCancelled = true)
+    public void onEnchant(org.bukkit.event.enchantment.EnchantItemEvent e) {
+        if (of(e.getItem()) != null) e.setCancelled(true);
+    }
+
+    @org.bukkit.event.EventHandler
+    public void onAnvil(org.bukkit.event.inventory.PrepareAnvilEvent e) {
+        var inv = e.getInventory();
+        if (of(inv.getItem(0)) != null || of(inv.getItem(1)) != null) e.setResult(null);
+    }
 }
