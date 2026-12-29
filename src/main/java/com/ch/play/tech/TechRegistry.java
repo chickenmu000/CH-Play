@@ -247,6 +247,7 @@ public final class TechRegistry {
         gatherOff = y.getBoolean("_gather-off-v1", false);
         ench1 = y.getBoolean("_enchant-v1", false);
         palGear1 = y.getBoolean("_palgear-v1", false);
+        rope1 = y.getBoolean("_rope-v1", false);
         matAdded = y.getBoolean("_mat-v1", false);
         if (!matAdded) {
             if (entries.values().stream().noneMatch(x -> x.ref.equals("recipe:강철"))) def("recipe:강철", 1, 1);
@@ -347,6 +348,7 @@ public final class TechRegistry {
         if (gatherOff) y.set("_gather-off-v1", true);
         if (ench1) y.set("_enchant-v1", true);
         if (palGear1) y.set("_palgear-v1", true);
+        if (rope1) y.set("_rope-v1", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -468,6 +470,41 @@ public final class TechRegistry {
 
     private boolean palGear1;
 
+    private boolean rope1;
+
+    /** 튼튼한 밧줄 쓰는 곳: 중급 낚시 3 · 목장 3 · 벌목 2, 3등급 너클 1 · 4등급 너클 2 (한 번만) */
+    private void ropeV1() {
+        if (rope1 || !palGear1) return;
+        rope1 = true;
+        boolean rc = false;
+        Map<String, Integer> st = Map.of("station:낚시_중급", 3, "station:목장_중급", 3, "station:벌목_중급", 2);
+        for (var en : st.entrySet()) {
+            for (TechEntry e : entries.values()) {
+                if (!e.ref.equals(en.getKey())) continue;
+                if (e.materials.stream().noneMatch(m -> "sturdy_rope".equals(com.ch.play.station.Materials.idOf(m))))
+                    e.materials.add(com.ch.play.station.Materials.sturdyRope(en.getValue()));
+            }
+            rc |= addRope(en.getKey(), en.getValue());
+        }
+        if (plugin.knuckles() != null) for (var k : plugin.knuckles().all().values()) {
+            if (k.grade == 3) rc |= addRope("knuckle:" + k.id, 1);
+            if (k.grade == 4) rc |= addRope("knuckle:" + k.id, 2);
+        }
+        if (rc) plugin.recipes().save();
+        save();
+    }
+
+    private boolean addRope(String research, int n) {
+        boolean ch = false;
+        for (com.ch.play.station.CraftRecipe r : plugin.recipes().all().values()) {
+            if (!research.equals(r.research)) continue;
+            if (r.ingredients.stream().anyMatch(m -> "sturdy_rope".equals(com.ch.play.station.Materials.idOf(m)))) continue;
+            r.ingredients.add(com.ch.play.station.Materials.sturdyRope(n));
+            ch = true;
+        }
+        return ch;
+    }
+
     /** 등급별: 필요 개척 레벨 · 연구 포인트 · 제작대 등급 */
     private static final int[][] GEAR_TIER = {{1, 1, 1}, {8, 1, 1}, {16, 2, 2}, {25, 2, 2}, {35, 3, 3}};
 
@@ -485,8 +522,8 @@ public final class TechRegistry {
         return switch (g) {
             case 1 -> new ItemStack[]{new ItemStack(Material.IRON_INGOT, 3), new ItemStack(Material.LEATHER, 2)};
             case 2 -> new ItemStack[]{com.ch.play.station.Materials.steel(2), com.ch.play.station.Materials.toughLeather(2)};
-            case 3 -> new ItemStack[]{com.ch.play.station.Materials.metalPlate(2), com.ch.play.station.Materials.toughLeather(3)};
-            case 4 -> new ItemStack[]{com.ch.play.station.Materials.metalPlate(3), com.ch.play.station.Materials.cutGem(2)};
+            case 3 -> new ItemStack[]{com.ch.play.station.Materials.metalPlate(2), com.ch.play.station.Materials.toughLeather(3), com.ch.play.station.Materials.sturdyRope(1)};
+            case 4 -> new ItemStack[]{com.ch.play.station.Materials.metalPlate(3), com.ch.play.station.Materials.cutGem(2), com.ch.play.station.Materials.sturdyRope(2)};
             default -> new ItemStack[]{com.ch.play.station.Materials.manaIngot(2), com.ch.play.station.Materials.ancientWood(2)};
         };
     }
@@ -563,6 +600,7 @@ public final class TechRegistry {
     public void postLoad() {
         campV1();
         palGearV1();
+        ropeV1();
         if (benchAdded && bench2 && bench3 && cook1 && couple1 && bed1 && ranch1 && elev1 && bench4 && gatherOff && ench1) return;
         benchV1();
         benchV2();
