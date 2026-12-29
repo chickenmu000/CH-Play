@@ -74,6 +74,8 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.mail.MailService mail;
     private com.ch.play.furniture.FurnitureShop furniture;
     public com.ch.play.furniture.FurnitureShop furniture() { return furniture; }
+    private com.ch.play.guide.GuideService guide;
+    public com.ch.play.guide.GuideService guide() { return guide; }
     public com.ch.play.mail.MailService mail() { return mail; }
     public com.ch.play.cosbox.ToolSkinService toolSkins() { return toolSkins; }
     public com.ch.play.cosbox.CosBoxService cosBox() { return cosBox; }
@@ -171,6 +173,16 @@ public final class CHPlay extends JavaPlugin {
             if (pc != null) {
                 pc.setExecutor(furniture);
                 pc.setTabCompleter(furniture);
+            }
+        }
+        // 가이드 퀘스트
+        guide = new com.ch.play.guide.GuideService(this);
+        getServer().getPluginManager().registerEvents(guide, this);
+        for (String n : new String[]{"가이드", "가이드관리"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(guide);
+                pc.setTabCompleter(guide);
             }
         }
         // 우편함
@@ -474,6 +486,7 @@ public final class CHPlay extends JavaPlugin {
     @Override
     public void onDisable() {
         if (campfire != null) campfire.shutdown();
+        try { if (guide != null) guide.shutdown(); } catch (Throwable ignored) {}
         if (music != null) music.shutdown();
         if (raids != null) raids.shutdown();
         try { if (trades != null) trades.cancelAll(); } catch (Throwable ignored) {}

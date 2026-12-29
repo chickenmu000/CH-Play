@@ -352,3 +352,15 @@ cosbox:
 anvil:
   block-combine: true
   block-rename: true
+
+# 가이드 퀘스트 (처음 오면 자동 시작 · 목표 위치는 /가이드관리 위치 <단계>)
+guide:
+  enabled: true
+  tutorial-world: tuto
+  wild-world: adventure
+  # 1단계 가이드 펠 (펠 아이디, 비우면 가장 잡기 쉬운 펠)
+  pal: ""
+  kit-spheres: 5
+  bench-ref: "station:제작_하급"
+  title-id: guide_rookie
+  title: "&a[새내기 탈출]"

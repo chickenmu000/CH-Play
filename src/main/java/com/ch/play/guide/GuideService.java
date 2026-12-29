@@ -1,0 +1,650 @@
+package com.ch.play.guide;
+
+import com.ch.play.CHPlay;
+import com.ch.play.Mythic;
+import com.ch.play.Net;
+import com.ch.play.Text;
+import net.kyori.adventure.title.Title;
+import org.bukkit.*;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.io.File;
+import java.time.Duration;
+import java.util.*;
+
+/**
+ * 처음 오면 하는 가이드 퀘스트 (8단계)
+ *  1 훈련장 펠 잡기 · 2 별명 · 3 마을 · 4 야생 가기 · 5 하급 제작대 · 6 스피어 · 너클 만들기 · 7 야생 펠 잡기 · 8 상점에 팔기
+ *  - 단계마다 목표 위치(관리자가 /가이드관리 위치 <단계>)가 있으면 모드 화면에 표시 + 남은 거리
+ *  - 다 하면 칭호 [새내기 탈출]
+ *  서버 → 클라: gd|제목|단계|전체|설명|목표\u001F현재\u001F필요|...  ·  gd (끄기)
+ *              wp|x|y|z|이름  ·  wp (끄기)
+ */
+public final class GuideService implements Listener, TabExecutor {
+
+    record Step(String title, String desc, String[] goals) {}
+
+    static final Step[] STEPS = {
+            new Step("훈련장에서 펠 잡기", "너클로 펠을 때려 체력을 깎고, 스피어를 들고 Q를 꾹 눌러 조준 → Q로 던져요.", new String[]{"펠 1마리 잡기"}),
+            new Step("별명 정하기", "/별명 <한글 별명> 으로 나만의 별명을 정해요.", new String[]{"별명 바꾸기"}),
+            new Step("마을 만들기 · 들어가기", "/마을 생성 <이름> 으로 만들거나, 친구에게 초대받아 /마을 수락 해요.", new String[]{"마을 만들기 또는 가입하기"}),
+            new Step("야생으로 가기", "/스폰 을 입력하고, 앞에 있는 포탈을 타 야생으로 가요.", new String[]{"야생 도착"}),
+            new Step("하급 제작대 만들기", "/연구소 에서 하급 제작대를 연구하고 만들어요.", new String[]{"하급 제작대 만들기"}),
+            new Step("스피어 · 너클 만들기", "/연구소 에서 펠 스피어 · 타격 너클을 연구하고, 하급 제작대에서 만들어요.", new String[]{"펠 스피어 만들기", "타격 너클 만들기"}),
+            new Step("야생에서 펠 잡기", "야생에 돌아다니는 펠을 직접 만든 너클과 스피어로 잡아요.", new String[]{"야생 펠 1마리 잡기"}),
+            new Step("상점에 팔아 보기", "/스폰 의 상점가 판매소에서 아무 물건이나 팔아요.", new String[]{"물건 1개 팔기"}),
+    };
+
+    static final class Prog {
+        int step;          // 0부터. STEPS.length = 끝
+        boolean skipped;
+        boolean kit;
+        final int[] cur = new int[2];
+        String nickBase;
+        int sphereMin = -1, knuckleMin = -1;
+    }
+
+    private final CHPlay plugin;
+    private final File file;
+    private final Map<UUID, Prog> data = new HashMap<>();
+    private final Map<Integer, Location> waypoints = new HashMap<>();
+    private final Map<UUID, UUID> guidePal = new HashMap<>();
+    private final Map<UUID, String> lastSent = new HashMap<>();
+    private final Set<UUID> skipAsk = new HashSet<>();
+    private boolean dirty;
+    private final BukkitTask task;
+
+    public GuideService(CHPlay plugin) {
+        this.plugin = plugin;
+        this.file = new File(plugin.getDataFolder(), "guide.yml");
+        load();
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, 20L);
+    }
+
+    public void shutdown() {
+        task.cancel();
+        for (UUID id : guidePal.values()) {
+            Entity e = Bukkit.getEntity(id);
+            if (e != null) e.remove();
+        }
+        save();
+    }
+
+    // ------------------------------------------------------------------ 저장
+
+    private void load() {
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        ConfigurationSection w = y.getConfigurationSection("waypoints");
+        if (w != null) for (String k : w.getKeys(false)) {
+            try {
+                Location l = w.getLocation(k);
+                if (l != null) waypoints.put(Integer.parseInt(k), l);
+            } catch (Exception ignored) {
+            }
+        }
+        ConfigurationSection ps = y.getConfigurationSection("players");
+        if (ps != null) for (String k : ps.getKeys(false)) {
+            ConfigurationSection c = ps.getConfigurationSection(k);
+            if (c == null) continue;
+            Prog g = new Prog();
+            g.step = c.getInt("step");
+            g.skipped = c.getBoolean("skipped");
+            g.kit = c.getBoolean("kit");
+            g.cur[0] = c.getInt("c0");
+            g.cur[1] = c.getInt("c1");
+            g.nickBase = c.getString("nick");
+            g.sphereMin = c.getInt("smin", -1);
+            g.knuckleMin = c.getInt("kmin", -1);
+            try {
+                data.put(UUID.fromString(k), g);
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+    }
+
+    public void save() {
+        YamlConfiguration y = new YamlConfiguration();
+        for (var e : waypoints.entrySet()) y.set("waypoints." + e.getKey(), e.getValue());
+        for (var e : data.entrySet()) {
+            String k = "players." + e.getKey();
+            Prog g = e.getValue();
+            y.set(k + ".step", g.step);
+            if (g.skipped) y.set(k + ".skipped", true);
+            if (g.kit) y.set(k + ".kit", true);
+            if (g.cur[0] != 0) y.set(k + ".c0", g.cur[0]);
+            if (g.cur[1] != 0) y.set(k + ".c1", g.cur[1]);
+            if (g.nickBase != null) y.set(k + ".nick", g.nickBase);
+            if (g.sphereMin >= 0) y.set(k + ".smin", g.sphereMin);
+            if (g.knuckleMin >= 0) y.set(k + ".kmin", g.knuckleMin);
+        }
+        try {
+            y.save(file);
+        } catch (Exception ex) {
+            plugin.getLogger().warning("guide.yml 저장 실패: " + ex);
+        }
+        dirty = false;
+    }
+
+    // ------------------------------------------------------------------ 진행
+
+    private boolean active(Prog g) {
+        return g != null && !g.skipped && g.step < STEPS.length;
+    }
+
+    private Prog prog(Player p) {
+        return data.get(p.getUniqueId());
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!p.isOnline()) return;
+            Prog g = prog(p);
+            if (g == null) {
+                if (!plugin.getConfig().getBoolean("guide.enabled", true)) return;
+                g = new Prog();
+                data.put(p.getUniqueId(), g);
+                dirty = true;
+                plugin.msg(p, "&e✦ 치킨월드에 오신 걸 환영해요! &f가이드를 따라 하나씩 해 보세요. &8(/가이드 · 건너뛰기: /가이드 건너뛰기)");
+                beginStep(p, g);
+            } else if (active(g)) {
+                lastSent.remove(p.getUniqueId());
+                plugin.msg(p, "&e✦ 가이드 " + (g.step + 1) + "/" + STEPS.length + " &f" + STEPS[g.step].title + " &7- " + STEPS[g.step].desc);
+            }
+        }, 60L);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        UUID id = e.getPlayer().getUniqueId();
+        lastSent.remove(id);
+        skipAsk.remove(id);
+        UUID pal = guidePal.remove(id);
+        if (pal != null) {
+            Entity ent = Bukkit.getEntity(pal);
+            if (ent != null) ent.remove();
+        }
+    }
+
+    /** 단계 시작: 기준값 기억 · 지급 · 바로 끝난 단계면 넘기기 */
+    private void beginStep(Player p, Prog g) {
+        g.cur[0] = 0;
+        g.cur[1] = 0;
+        g.sphereMin = -1;
+        g.knuckleMin = -1;
+        g.nickBase = null;
+        lastSent.remove(p.getUniqueId());
+        dirty = true;
+        if (!active(g)) return;
+        Step s = STEPS[g.step];
+        switch (g.step) {
+            case 0 -> giveKit(p, g);
+            case 1 -> g.nickBase = nick(p.getUniqueId());
+            case 5 -> {
+                g.sphereMin = sphereCount(p);
+                g.knuckleMin = knuckleCount(p);
+            }
+            default -> {
+            }
+        }
+        p.showTitle(Title.title(Text.c("&e가이드 " + (g.step + 1) + "/" + STEPS.length), Text.c("&f" + s.title),
+                Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2200), Duration.ofMillis(500))));
+        p.playSound(p.getLocation(), Sound.UI_TOAST_IN, 0.8f, 1.2f);
+        plugin.msg(p, "&e✦ 가이드 " + (g.step + 1) + "/" + STEPS.length + " &f" + s.title);
+        plugin.msg(p, "&7  " + s.desc + (waypoints.containsKey(g.step + 1) ? " &8(목표 위치가 표시돼요)" : ""));
+        // 이미 해 둔 것이면 바로 다음
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline()) check(p);
+        }, 20L);
+    }
+
+    private void giveKit(Player p, Prog g) {
+        if (g.kit) return;
+        g.kit = true;
+        List<ItemStack> items = new ArrayList<>();
+        var sp = plugin.pals() == null ? null : plugin.pals().spheres().values().stream()
+                .min(Comparator.comparingInt((com.ch.play.pal.PalRegistry.Sphere s) -> s.tier).thenComparingDouble(s -> s.power)).orElse(null);
+        if (sp != null) items.add(plugin.pals().sphereItem(sp, plugin.getConfig().getInt("guide.kit-spheres", 5)));
+        var k = plugin.knuckles() == null ? null : plugin.knuckles().all().values().stream()
+                .min(Comparator.comparingInt(x -> x.grade)).orElse(null);
+        if (k != null) items.add(plugin.knuckles().item(k));
+        for (ItemStack it : items)
+            p.getInventory().addItem(it).values().forEach(x -> p.getWorld().dropItemNaturally(p.getLocation(), x));
+        if (!items.isEmpty()) plugin.msg(p, "&a연습용 스피어와 너클을 받았어요!");
+    }
+
+    private void complete(Player p, Prog g) {
+        int done = g.step;
+        g.step++;
+        dirty = true;
+        removePal(p);
+        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.3f);
+        plugin.msg(p, "&a✔ 가이드 " + (done + 1) + "/" + STEPS.length + " 완료! &f" + STEPS[done].title);
+        if (g.step >= STEPS.length) {
+            finish(p);
+            return;
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline()) beginStep(p, g);
+        }, 40L);
+    }
+
+    private void finish(Player p) {
+        clearHud(p);
+        String id = plugin.getConfig().getString("guide.title-id", "guide_rookie");
+        String disp = plugin.getConfig().getString("guide.title", "&a[새내기 탈출]");
+        boolean got = grantTitle(p, id, disp);
+        p.showTitle(Title.title(Text.c("&6가이드 완료!"), Text.c("&f칭호 " + disp + " &f을(를) 받았어요"),
+                Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(3000), Duration.ofMillis(700))));
+        p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
+        p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 60, 0.5, 0.8, 0.5, 0.4);
+        plugin.msg(p, "&6✦ 가이드를 모두 마쳤어요! " + (got ? "&f칭호 " + disp + " &f를 받았어요. &7(/칭호 에서 달아요)" : "&7(칭호는 이미 있어요)"));
+    }
+
+    // ------------------------------------------------------------------ 이벤트 (다른 기능이 불러요)
+
+    /** 펠을 잡았을 때 */
+    public void onCapture(Player p, World w) {
+        Prog g = prog(p);
+        if (!active(g)) return;
+        boolean tuto = w.getName().equals(plugin.getConfig().getString("guide.tutorial-world", "tuto"));
+        if (g.step == 0 || (g.step == 6 && !tuto)) {
+            g.cur[0] = 1;
+            complete(p, g);
+        }
+    }
+
+    /** 연구소에서 만들었을 때 (ref = 기술 ref) */
+    public void onBuild(Player p, String ref) {
+        Prog g = prog(p);
+        if (active(g) && g.step == 4 && ref.equals(plugin.getConfig().getString("guide.bench-ref", "station:제작_하급"))) {
+            g.cur[0] = 1;
+            complete(p, g);
+        }
+    }
+
+    /** 상점에 팔았을 때 */
+    public void onSell(Player p) {
+        Prog g = prog(p);
+        if (active(g) && g.step == 7) {
+            g.cur[0] = 1;
+            complete(p, g);
+        }
+    }
+
+    // ------------------------------------------------------------------ 1초마다
+
+    private void tick() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            Prog g = prog(p);
+            if (!active(g)) continue;
+            check(p);
+            if (!active(g)) continue;
+            guidePalTick(p, g);
+            sendHud(p, g);
+        }
+        if (dirty) save();
+    }
+
+    /** 지켜보는 단계 확인 */
+    private void check(Player p) {
+        Prog g = prog(p);
+        if (!active(g)) return;
+        switch (g.step) {
+            case 1 -> {
+                String n = nick(p.getUniqueId());
+                if (!n.isEmpty() && !n.equals(g.nickBase == null ? "" : g.nickBase)) complete(p, g);
+            }
+            case 2 -> {
+                if (plugin.villages() != null && plugin.villages().of(p.getUniqueId()) != null) complete(p, g);
+            }
+            case 3 -> {
+                if (p.getWorld().getName().equals(plugin.getConfig().getString("guide.wild-world", "adventure"))) complete(p, g);
+            }
+            case 4 -> {
+                if (builtBench(p)) complete(p, g);
+            }
+            case 5 -> {
+                int s = sphereCount(p), k = knuckleCount(p);
+                if (g.sphereMin < 0 || s < g.sphereMin) g.sphereMin = s;
+                if (g.knuckleMin < 0 || k < g.knuckleMin) g.knuckleMin = k;
+                if (s > g.sphereMin && g.cur[0] == 0) {
+                    g.cur[0] = 1;
+                    dirty = true;
+                    plugin.msg(p, "&a✔ 펠 스피어를 만들었어요!");
+                }
+                if (k > g.knuckleMin && g.cur[1] == 0) {
+                    g.cur[1] = 1;
+                    dirty = true;
+                    plugin.msg(p, "&a✔ 타격 너클을 만들었어요!");
+                }
+                if (g.cur[0] > 0 && g.cur[1] > 0) complete(p, g);
+            }
+            default -> {
+            }
+        }
+    }
+
+    private boolean builtBench(Player p) {
+        if (plugin.tech() == null) return false;
+        String ref = plugin.getConfig().getString("guide.bench-ref", "station:제작_하급");
+        var d = plugin.tech().data(p);
+        for (var e : plugin.tech().entries().values())
+            if (e.ref.equals(ref) && d.built.contains(e.id)) return true;
+        return false;
+    }
+
+    private int sphereCount(Player p) {
+        if (plugin.pals() == null) return 0;
+        int n = 0;
+        for (ItemStack it : p.getInventory().getContents()) if (plugin.pals().sphereOf(it) != null) n += it.getAmount();
+        return n;
+    }
+
+    private int knuckleCount(Player p) {
+        if (plugin.knuckles() == null) return 0;
+        int n = 0;
+        for (ItemStack it : p.getInventory().getContents()) if (plugin.knuckles().of(it) != null) n += it.getAmount();
+        return n;
+    }
+
+    // ------------------------------------------------------------------ 가이드 펠 (1단계)
+
+    private void guidePalTick(Player p, Prog g) {
+        if (g.step != 0) return;
+        Location at = waypoints.get(1);
+        if (at == null || at.getWorld() != p.getWorld() || at.distanceSquared(p.getLocation()) > 40 * 40) return;
+        UUID cur = guidePal.get(p.getUniqueId());
+        Entity e = cur == null ? null : Bukkit.getEntity(cur);
+        if (e != null && e.isValid() && !e.isDead()) return;
+        String mob = guideMob();
+        if (mob == null || !Mythic.available()) return;
+        Entity spawned = Mythic.spawn(mob, at.clone().add(0, 0.2, 0), 1);
+        if (spawned != null) {
+            guidePal.put(p.getUniqueId(), spawned.getUniqueId());
+            spawned.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, spawned.getLocation().add(0, 0.6, 0), 20, 0.4, 0.4, 0.4, 0);
+        }
+    }
+
+    private String guideMob() {
+        if (plugin.pals() == null) return null;
+        String id = plugin.getConfig().getString("guide.pal", "");
+        com.ch.play.pal.PalType t = id.isEmpty() ? null : plugin.pals().type(id);
+        if (t == null) t = plugin.pals().types().values().stream()
+                .filter(x -> !x.mobs().isEmpty())
+                .min(Comparator.comparingInt(com.ch.play.pal.PalType::requiredTier).thenComparingInt(x -> x.rarity)).orElse(null);
+        if (t == null) return null;
+        for (String m : t.mobs()) if (Mythic.exists(m)) return m;
+        return null;
+    }
+
+    private void removePal(Player p) {
+        UUID id = guidePal.remove(p.getUniqueId());
+        if (id == null) return;
+        Entity e = Bukkit.getEntity(id);
+        if (e != null && e.isValid()) e.remove();
+    }
+
+    // ------------------------------------------------------------------ 화면
+
+    private static String c(String s) {
+        return s.replace("|", "/").replace("\u001F", " ").replace("\u001E", " ");
+    }
+
+    private void sendHud(Player p, Prog g) {
+        Step s = STEPS[g.step];
+        Location wp = waypoints.get(g.step + 1);
+        boolean here = wp != null && wp.getWorld() == p.getWorld();
+        if (Net.modded(p)) {
+            StringJoiner j = new StringJoiner("|");
+            j.add("gd").add(c(s.title)).add(String.valueOf(g.step + 1)).add(String.valueOf(STEPS.length)).add(c(s.desc));
+            for (int i = 0; i < s.goals.length; i++) j.add(c(s.goals[i]) + "\u001F" + g.cur[i] + "\u001F1");
+            String msg = j + (here ? "\n" + wpMsg(wp, s) : "\nwp");
+            if (!msg.equals(lastSent.get(p.getUniqueId()))) {
+                lastSent.put(p.getUniqueId(), msg);
+                Net.send(p, j.toString());
+                Net.send(p, here ? wpMsg(wp, s) : "wp");
+            }
+        } else if (here) {
+            double d = wp.distance(p.getLocation());
+            if (d > 3) p.sendActionBar(Text.c("&e가이드 &f" + s.title + " &7· 목표까지 &e" + Math.round(d) + "m " + arrow(p, wp)));
+        }
+    }
+
+    private static String wpMsg(Location wp, Step s) {
+        return "wp|" + String.format(Locale.ROOT, "%.1f|%.1f|%.1f", wp.getX(), wp.getY() + 1.2, wp.getZ()) + "|" + c(s.title);
+    }
+
+    private void clearHud(Player p) {
+        lastSent.remove(p.getUniqueId());
+        if (Net.modded(p)) {
+            Net.send(p, "gd");
+            Net.send(p, "wp");
+        }
+    }
+
+    /** 바라보는 방향 기준 화살표 */
+    private static String arrow(Player p, Location to) {
+        double dx = to.getX() - p.getLocation().getX(), dz = to.getZ() - p.getLocation().getZ();
+        double target = Math.toDegrees(Math.atan2(-dx, dz));
+        double rel = ((target - p.getLocation().getYaw()) % 360 + 540) % 360 - 180;
+        String[] a = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
+        return a[(int) Math.round(((rel + 360) % 360) / 45.0) % 8];
+    }
+
+    // ------------------------------------------------------------------ CH-RPGcore (별명 · 칭호)
+
+    private Object social() {
+        Plugin rpg = Bukkit.getPluginManager().getPlugin("CH-RPGcore");
+        if (rpg == null || !rpg.isEnabled()) return null;
+        try {
+            return rpg.getClass().getMethod("social").invoke(rpg);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private String nick(UUID id) {
+        Object s = social();
+        if (s == null) return "";
+        try {
+            Object r = s.getClass().getMethod("nick", UUID.class).invoke(s, id);
+            return r == null ? "" : r.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private boolean grantTitle(Player p, String id, String disp) {
+        Object s = social();
+        if (s == null) return false;
+        try {
+            Object r = s.getClass().getMethod("grant", UUID.class, String.class, String.class, String.class)
+                    .invoke(s, p.getUniqueId(), id, disp, "가이드 퀘스트를 모두 마쳤어요");
+            return Boolean.TRUE.equals(r);
+        } catch (Throwable e) {
+            plugin.getLogger().warning("가이드 칭호 지급 실패: " + e);
+            return false;
+        }
+    }
+
+    // ------------------------------------------------------------------ 명령어
+
+    @Override
+    public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
+        if (cmd.getName().equals("가이드관리")) return admin(s, a);
+        if (!(s instanceof Player p)) return true;
+        Prog g = prog(p);
+        String sub = a.length > 0 ? a[0] : "";
+        switch (sub) {
+            case "건너뛰기" -> {
+                if (!active(g)) {
+                    plugin.msg(p, "&7진행 중인 가이드가 없어요.");
+                    return true;
+                }
+                if (skipAsk.add(p.getUniqueId())) {
+                    plugin.msg(p, "&e정말 건너뛸까요? &7건너뛰면 칭호를 못 받아요. 한 번 더 &f/가이드 건너뛰기");
+                    Bukkit.getScheduler().runTaskLater(plugin, () -> skipAsk.remove(p.getUniqueId()), 20L * 15);
+                    return true;
+                }
+                skipAsk.remove(p.getUniqueId());
+                g.skipped = true;
+                dirty = true;
+                removePal(p);
+                clearHud(p);
+                plugin.msg(p, "&7가이드를 건너뛰었어요. 다시 하려면 &f/가이드 다시");
+            }
+            case "다시" -> {
+                if (g != null && !g.skipped && g.step >= STEPS.length) {
+                    plugin.msg(p, "&7가이드를 이미 다 마쳤어요.");
+                    return true;
+                }
+                if (g == null) {
+                    g = new Prog();
+                    data.put(p.getUniqueId(), g);
+                }
+                g.skipped = false;
+                beginStep(p, g);
+            }
+            default -> {
+                if (g == null || g.skipped) {
+                    plugin.msg(p, "&7가이드가 꺼져 있어요. &f/가이드 다시 &7로 이어서 할 수 있어요.");
+                } else if (g.step >= STEPS.length) {
+                    plugin.msg(p, "&a가이드를 모두 마쳤어요!");
+                } else {
+                    Step st = STEPS[g.step];
+                    plugin.msg(p, "&e✦ 가이드 " + (g.step + 1) + "/" + STEPS.length + " &f" + st.title);
+                    plugin.msg(p, "&7  " + st.desc);
+                    for (int i = 0; i < st.goals.length; i++)
+                        plugin.msg(p, (g.cur[i] > 0 ? "&a  ✔ " : "&7  · ") + st.goals[i]);
+                    plugin.msg(p, "&8  /가이드 건너뛰기 : 건너뛰기 (칭호 없음)");
+                }
+            }
+        }
+        return true;
+    }
+
+    private boolean admin(CommandSender s, String[] a) {
+        if (!s.hasPermission("chplay.admin")) {
+            plugin.msg(s, "&c권한이 없어요.");
+            return true;
+        }
+        String sub = a.length > 0 ? a[0] : "";
+        switch (sub) {
+            case "위치" -> {
+                if (!(s instanceof Player p) || a.length < 2) {
+                    plugin.msg(s, "&7/가이드관리 위치 <단계 1~" + STEPS.length + "> &8(지금 서 있는 곳)");
+                    return true;
+                }
+                int n = num(a[1]);
+                if (n < 1 || n > STEPS.length) {
+                    plugin.msg(s, "&c단계는 1~" + STEPS.length + " 이에요.");
+                    return true;
+                }
+                waypoints.put(n, p.getLocation().toBlockLocation().add(0.5, 0, 0.5));
+                save();
+                lastSent.clear();
+                plugin.msg(s, "&a" + n + "단계(" + STEPS[n - 1].title + ") 목표 위치를 여기로 정했어요." + (n == 1 ? " &7(가이드 펠이 여기 나와요)" : ""));
+            }
+            case "위치삭제" -> {
+                int n = a.length > 1 ? num(a[1]) : -1;
+                if (waypoints.remove(n) != null) {
+                    save();
+                    lastSent.clear();
+                    for (Player p : Bukkit.getOnlinePlayers()) if (Net.modded(p)) Net.send(p, "wp");
+                    plugin.msg(s, "&a" + n + "단계 목표 위치를 지웠어요.");
+                } else plugin.msg(s, "&7/가이드관리 위치삭제 <단계>");
+            }
+            case "목록" -> {
+                for (int i = 0; i < STEPS.length; i++) {
+                    Location l = waypoints.get(i + 1);
+                    plugin.msg(s, "&e" + (i + 1) + ". &f" + STEPS[i].title + " &7" + (l == null ? "&8(위치 없음)"
+                            : l.getWorld().getName() + " " + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ()));
+                }
+            }
+            case "단계" -> {
+                if (a.length < 3) {
+                    plugin.msg(s, "&7/가이드관리 단계 <닉> <1~" + (STEPS.length + 1) + "> &8(" + (STEPS.length + 1) + " = 완료)");
+                    return true;
+                }
+                Player t = Bukkit.getPlayerExact(a[1]);
+                int n = num(a[2]);
+                if (t == null || n < 1 || n > STEPS.length + 1) {
+                    plugin.msg(s, "&c접속한 플레이어와 1~" + (STEPS.length + 1) + " 단계를 적어 주세요.");
+                    return true;
+                }
+                Prog g = data.computeIfAbsent(t.getUniqueId(), k -> new Prog());
+                g.skipped = false;
+                removePal(t);
+                if (n == STEPS.length + 1) {
+                    g.step = STEPS.length;
+                    dirty = true;
+                    finish(t);
+                } else {
+                    g.step = n - 1;
+                    beginStep(t, g);
+                }
+                plugin.msg(s, "&a" + t.getName() + " 가이드를 " + n + "단계로 옮겼어요.");
+            }
+            case "초기화" -> {
+                if (a.length < 2) {
+                    plugin.msg(s, "&7/가이드관리 초기화 <닉> &8(처음부터 다시 · 연습 도구도 다시 줘요)");
+                    return true;
+                }
+                OfflinePlayer op = Bukkit.getOfflinePlayer(a[1]);
+                data.remove(op.getUniqueId());
+                dirty = true;
+                Player t = op.getPlayer();
+                if (t != null) {
+                    removePal(t);
+                    Prog g = new Prog();
+                    data.put(t.getUniqueId(), g);
+                    beginStep(t, g);
+                }
+                plugin.msg(s, "&a" + a[1] + " 의 가이드를 처음으로 돌렸어요.");
+            }
+            default -> {
+                plugin.msg(s, "&e/가이드관리 위치 <단계> &7- 지금 서 있는 곳을 그 단계 목표로 (1단계 = 가이드 펠 나오는 곳)");
+                plugin.msg(s, "&e/가이드관리 위치삭제 <단계> · 목록");
+                plugin.msg(s, "&e/가이드관리 단계 <닉> <단계> · 초기화 <닉>");
+            }
+        }
+        return true;
+    }
+
+    private static int num(String s) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
+        List<String> out = new ArrayList<>();
+        if (cmd.getName().equals("가이드관리")) {
+            if (a.length == 1) out.addAll(List.of("위치", "위치삭제", "목록", "단계", "초기화"));
+            else if (a.length == 2 && (a[0].equals("위치") || a[0].equals("위치삭제")))
+                for (int i = 1; i <= STEPS.length; i++) out.add(String.valueOf(i));
+            else if (a.length == 2) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
+        } else if (a.length == 1) out.addAll(List.of("건너뛰기", "다시"));
+        String last = a.length == 0 ? "" : a[a.length - 1];
+        out.removeIf(x -> !x.startsWith(last));
+        return out;
+    }
+}

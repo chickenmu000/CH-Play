@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.80.0'
+version: '2.81.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -33,6 +33,13 @@ commands:
   지휘자:
     description: 지휘자가 연주하면 같이 시작 (합주)
     usage: /지휘자 [이름]
+  가이드:
+    description: 가이드 퀘스트 (진행 보기 · 건너뛰기 · 다시)
+    usage: /가이드 [건너뛰기|다시]
+  가이드관리:
+    description: 가이드 퀘스트 관리 (목표 위치 · 단계)
+    permission: chplay.admin
+    usage: /가이드관리 [위치|위치삭제|목록|단계|초기화]
   가구상점:
     description: 가구 상점
     usage: /가구상점

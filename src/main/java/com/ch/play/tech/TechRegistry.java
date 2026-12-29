@@ -75,6 +75,10 @@ public final class TechRegistry {
             com.ch.play.station.CraftRecipe r = plugin.recipes().get(e.ref.substring(7));
             return r == null ? null : r.result.clone();
         }
+        if (e.ref.startsWith("sphere:")) {
+            var sp = plugin.pals() == null ? null : plugin.pals().spheres().get(e.ref.substring(7));
+            return sp == null ? null : plugin.pals().sphereItem(sp, 1);
+        }
         if (e.ref.startsWith("knuckle:")) {
             var k = plugin.knuckles().all().get(e.ref.substring(8));
             return k == null ? null : plugin.knuckles().item(k);
@@ -242,6 +246,7 @@ public final class TechRegistry {
         bench4 = y.getBoolean("_bench-v4", false);
         gatherOff = y.getBoolean("_gather-off-v1", false);
         ench1 = y.getBoolean("_enchant-v1", false);
+        palGear1 = y.getBoolean("_palgear-v1", false);
         matAdded = y.getBoolean("_mat-v1", false);
         if (!matAdded) {
             if (entries.values().stream().noneMatch(x -> x.ref.equals("recipe:강철"))) def("recipe:강철", 1, 1);
@@ -341,6 +346,7 @@ public final class TechRegistry {
         if (bench4) y.set("_bench-v4", true);
         if (gatherOff) y.set("_gather-off-v1", true);
         if (ench1) y.set("_enchant-v1", true);
+        if (palGear1) y.set("_palgear-v1", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
             if (e.ref.equals("item") && e.item != null) y.set(e.id + ".item", e.item);
@@ -387,6 +393,7 @@ public final class TechRegistry {
         if (ref.startsWith("station:")) return ref.substring(8);
         if (ref.startsWith("recipe:")) return ref.substring(7);
         if (ref.startsWith("knuckle:")) return "너클";
+        if (ref.startsWith("sphere:")) return "스피어";
         if (ref.equals("foodbox")) return "음식통";
         if (ref.equals("cooking")) return "조리대";
         if (ref.equals("campfire")) return "모닥불";
@@ -459,6 +466,69 @@ public final class TechRegistry {
 
     private boolean benchAdded;
 
+    private boolean palGear1;
+
+    /** 등급별: 필요 개척 레벨 · 연구 포인트 · 제작대 등급 */
+    private static final int[][] GEAR_TIER = {{1, 1, 1}, {8, 1, 1}, {16, 2, 2}, {25, 2, 2}, {35, 3, 3}};
+
+    private static ItemStack[] sphereMats(int g) {
+        return switch (g) {
+            case 1 -> new ItemStack[]{new ItemStack(Material.COPPER_INGOT, 2), new ItemStack(Material.REDSTONE, 1)};
+            case 2 -> new ItemStack[]{new ItemStack(Material.IRON_INGOT, 2), new ItemStack(Material.REDSTONE, 2), com.ch.play.station.Materials.steel(1)};
+            case 3 -> new ItemStack[]{new ItemStack(Material.GOLD_INGOT, 2), com.ch.play.station.Materials.metalPlate(1), com.ch.play.station.Materials.palCrystal(1)};
+            case 4 -> new ItemStack[]{new ItemStack(Material.DIAMOND, 1), com.ch.play.station.Materials.cutGem(1), com.ch.play.station.Materials.palCrystal(2)};
+            default -> new ItemStack[]{new ItemStack(Material.DIAMOND, 2), com.ch.play.station.Materials.manaIngot(1), com.ch.play.station.Materials.palCrystal(3)};
+        };
+    }
+
+    private static ItemStack[] knuckleMats(int g) {
+        return switch (g) {
+            case 1 -> new ItemStack[]{new ItemStack(Material.IRON_INGOT, 3), new ItemStack(Material.LEATHER, 2)};
+            case 2 -> new ItemStack[]{com.ch.play.station.Materials.steel(2), com.ch.play.station.Materials.toughLeather(2)};
+            case 3 -> new ItemStack[]{com.ch.play.station.Materials.metalPlate(2), com.ch.play.station.Materials.toughLeather(3)};
+            case 4 -> new ItemStack[]{com.ch.play.station.Materials.metalPlate(3), com.ch.play.station.Materials.cutGem(2)};
+            default -> new ItemStack[]{com.ch.play.station.Materials.manaIngot(2), com.ch.play.station.Materials.ancientWood(2)};
+        };
+    }
+
+    /** 펠 스피어 · 타격 너클: 등급마다 연구 + 제작대 레시피 (없는 것만 추가) */
+    private void palGearV1() {
+        if (palGear1 || plugin.pals() == null || plugin.knuckles() == null) return;
+        if (plugin.pals().spheres().isEmpty() || plugin.knuckles().all().isEmpty()) return; // 아직 안 불러왔으면 다음에
+        palGear1 = true;
+        boolean rc = false;
+        for (var sp : plugin.pals().spheres().values()) {
+            int g = Math.max(1, Math.min(5, sp.tier));
+            rc |= gear("sphere:" + sp.id, plugin.pals().sphereItem(sp, 2), g, sphereMats(g), "스피어");
+        }
+        for (var k : plugin.knuckles().all().values()) {
+            int g = Math.max(1, Math.min(5, k.grade));
+            rc |= gear("knuckle:" + k.id, plugin.knuckles().item(k), g, knuckleMats(g), "너클");
+        }
+        if (rc) plugin.recipes().save();
+        save();
+    }
+
+    /** 연구 항목 + 제작대 레시피. 레시피를 새로 만들었으면 true */
+    private boolean gear(String ref, ItemStack result, int g, ItemStack[] mats, String base) {
+        int[] t = GEAR_TIER[g - 1];
+        TechEntry e = entries.values().stream().filter(x -> x.ref.equals(ref)).findFirst().orElse(null);
+        if (e == null) {
+            def(ref, t[0], t[1]);
+        }
+        if (plugin.recipes().all().values().stream().anyMatch(r -> ref.equals(r.research))) return false;
+        String rid = base + g + "등급";
+        int n = 2;
+        while (plugin.recipes().all().containsKey(rid)) rid = base + g + "등급" + n++;
+        com.ch.play.station.CraftRecipe r = new com.ch.play.station.CraftRecipe(rid, result);
+        r.tier = t[2];
+        r.seconds = 20 * g;
+        r.research = ref;
+        for (ItemStack m : mats) r.ingredients.add(m);
+        plugin.recipes().all().put(rid, r);
+        return true;
+    }
+
     private boolean bench2;
 
     /** 제작대 (제작대는 연구소에서 바로 만들어요) */
@@ -492,6 +562,7 @@ public final class TechRegistry {
     /** 다른 기능(낚시 · 너클 · 레시피)이 다 켜진 뒤에 부르는 정리 */
     public void postLoad() {
         campV1();
+        palGearV1();
         if (benchAdded && bench2 && bench3 && cook1 && couple1 && bed1 && ranch1 && elev1 && bench4 && gatherOff && ench1) return;
         benchV1();
         benchV2();
@@ -804,6 +875,8 @@ public final class TechRegistry {
         if (e.ref.equals("remote_stations")) return "/작업장목록 으로 내 작업장 전체 상태(생산품 · 펠 배고픔 · 피로 · 가득 참)를 한 화면에서 봐요";
         if (e.ref.startsWith("buff_food:")) return "조리대에서 공격력 · 마력 · 체력이 오르는 버프 요리를 만들 수 있어요";
         if (e.ref.equals("sort_chest")) return "설치하면 반경 8칸 안의 내 작업장 생산품을 30초마다 이 상자로 옮겨요";
+        if (e.ref.startsWith("sphere:")) return "펠을 잡는 공. 펠의 필요 등급 이상의 스피어로 잡을 수 있어요";
+        if (e.ref.startsWith("knuckle:")) return "야생 펠을 때려 체력을 깎는 너클. 펠 등급보다 낮으면 피해가 25%만 들어가요";
         if (e.ref.equals("foodbox")) return "배고픈 펠이 알아서 음식을 꺼내 먹는 통";
         if (e.ref.equals("guestbook")) return "마을에 놀러 온 사람이 글을 남기는 방명록";
         if (e.ref.equals("expedition")) return "마을에 설치하고 우클릭해서 펠을 원정 보내 재료 · 골드 · 경험치를 모아요";
@@ -875,6 +948,7 @@ public final class TechRegistry {
         p.getInventory().addItem(result).values().forEach(r -> p.getWorld().dropItemNaturally(p.getLocation(), r));
         p.playSound(p.getLocation(), org.bukkit.Sound.BLOCK_ANVIL_USE, 0.4f, 1.4f);
         plugin.msg(p, "&a" + text(name(e)) + " &a을(를) 만들었어요.");
+        if (plugin.guide() != null) plugin.guide().onBuild(p, e.ref);
         if (d.built.add(e.id)) plugin.pioneer().addExp(p, plugin.getConfig().getInt("pioneer.exp.first-build", 50), "처음 만들기");
         else save(p.getUniqueId());
         return null;

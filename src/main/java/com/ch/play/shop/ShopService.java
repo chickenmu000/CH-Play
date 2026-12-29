@@ -469,6 +469,7 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
         plugin.msg(p, name(e.item) + " &7아이템 &e" + amount + "개&7를 판매하여 &6" + won(price) + "G&7을 획득했습니다. &8(잔액: &a"
                 + won((long) plugin.economy().balance(p)) + "G&8)");
         log(p.getName() + " " + Text.plainName(name(e.item)) + " " + amount + "개 판매 " + price + "G (상점 " + shopId + ") " + u);
+        if (plugin.guide() != null) plugin.guide().onSell(p);
         refreshPlayer(p);
     }
 

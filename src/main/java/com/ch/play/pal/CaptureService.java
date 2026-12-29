@@ -364,6 +364,7 @@ public final class CaptureService {
                     plugin.palStorage().get(p.getUniqueId()).add(pal);
                     plugin.palStorage().save(p.getUniqueId());
                     if (p.isOnline()) plugin.pioneer().onCapture(p, t, mobLevel);
+                    if (p.isOnline() && plugin.guide() != null) plugin.guide().onCapture(p, w);
                     // 딸깍! → 별이 팡 터져요
                     w.playSound(l, Sound.BLOCK_IRON_TRAPDOOR_CLOSE, 0.7f, 1.8f);
                     w.playSound(l, Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1.7f);
