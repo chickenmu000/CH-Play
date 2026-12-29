@@ -84,6 +84,8 @@ public final class CaptureService {
 
     /** 체력이 아직 높으면 true */
     public boolean tooHealthy(LivingEntity e) {
+        PalType pt = plugin.pals().byMob(Mythic.type(e));
+        if (pt != null && plugin.getConfig().getStringList("pal.no-hp-gate").contains(pt.id)) return false;
         double max = e.getAttribute(Attribute.MAX_HEALTH) == null ? e.getHealth() : e.getAttribute(Attribute.MAX_HEALTH).getValue();
         return max > 0 && e.getHealth() / max * 100 > hpGate() + 1e-6;
     }

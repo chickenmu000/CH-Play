@@ -143,6 +143,8 @@ pal:
   invincible-worlds: [adventure]
   # 체력을 이 % 이하로 깎아야 잡을 수 있어요 (그 전엔 포획 확률 0%)
   capture-hp-percent: 30
+  # 체력을 안 깎아도 잡을 수 있는 펠 (연습 다람이)
+  no-hp-gate: [training_squirrel]
   # 포획 확률 = pals.yml capture x 스피어 배율 x capture-multiplier x 체력 보너스 x 레벨 보정
   capture-multiplier: 0.5     # 전체 확률 배율 (낮출수록 어려워요)
   capture-low-hp-bonus: 1.0   # 체력이 거의 0이면 최대 x(1 + 이 값)
