@@ -346,3 +346,8 @@ cosbox:
   #  "skin:1": 전설
   # 박스에서 빼기
   exclude: []
+
+# 모루 제한: 도구 · 무기 · 방어구끼리 합치기 금지, 이름 바꾸기 금지 (재료로 고치기는 돼요)
+anvil:
+  block-combine: true
+  block-rename: true

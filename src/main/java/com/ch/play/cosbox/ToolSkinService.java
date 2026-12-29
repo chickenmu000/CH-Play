@@ -129,6 +129,7 @@ public final class ToolSkinService implements Listener, TabExecutor {
         } catch (Throwable ignored) {
         }
         String m = it.getType().name();
+        if (m.endsWith("_SWORD")) return "검";
         if (m.endsWith("_PICKAXE")) return "곡괭이";
         if (m.endsWith("_AXE")) return "도끼";
         if (m.endsWith("_SHOVEL")) return "삽";
@@ -300,7 +301,7 @@ public final class ToolSkinService implements Listener, TabExecutor {
             if (!(s instanceof Player p)) return true;
             Target t = target(p);
             if (t == null) {
-                plugin.msg(p, "&c스킨을 바를 도구를 손에 들어 주세요. &7(곡괭이 · 도끼 · 삽 · 괭이 · 낚싯대 · RPG 무기)");
+                plugin.msg(p, "&c스킨을 바를 도구를 손에 들어 주세요. &7(검 · 곡괭이 · 도끼 · 삽 · 괭이 · 낚싯대 · RPG 무기)");
                 return true;
             }
             p.openInventory(new Gui(p, t).getInventory());

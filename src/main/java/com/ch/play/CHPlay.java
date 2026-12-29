@@ -159,6 +159,8 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(titlePack, this);
         getCommand("칭호쿠폰").setExecutor(titlePack);
         getCommand("칭호쿠폰").setTabCompleter(titlePack);
+        // 모루: 합치기 · 이름 바꾸기 금지
+        getServer().getPluginManager().registerEvents(new com.ch.play.life.AnvilGuard(this), this);
         // 도구 스킨
         toolSkins = new com.ch.play.cosbox.ToolSkinService(this);
         getServer().getPluginManager().registerEvents(toolSkins, this);
