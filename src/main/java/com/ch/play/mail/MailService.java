@@ -146,6 +146,34 @@ public final class MailService implements Listener, TabExecutor {
         } else if (!wasLoaded) cache.remove(to);
     }
 
+    /**
+     * 인벤토리에 넣고, 못 들어간 건 우편함으로 보내요.
+     * @return 우편으로 간 게 있으면 true
+     */
+    public boolean giveOrMail(Player p, String title, ItemStack... items) {
+        List<ItemStack> left = new ArrayList<>();
+        for (ItemStack it : items) {
+            if (it == null || it.getType().isAir()) continue;
+            left.addAll(p.getInventory().addItem(it.clone()).values());
+        }
+        if (left.isEmpty()) return false;
+        send(p.getUniqueId(), "시스템", title, "인벤토리가 꽉 차서 우편으로 보냈어요.", 0, left);
+        plugin.msg(p, "&e인벤토리가 꽉 차서 &f" + title + "&e을(를) 우편함으로 보냈어요. &7(/우편함)");
+        return true;
+    }
+
+    /** 플러그인 어디서나: 우편함이 없으면 바닥에 떨어뜨려요 */
+    public static void give(Player p, String title, ItemStack... items) {
+        CHPlay pl = CHPlay.get();
+        if (pl != null && pl.mail() != null) {
+            pl.mail().giveOrMail(p, title, items);
+            return;
+        }
+        for (ItemStack it : items)
+            if (it != null && !it.getType().isAir())
+                p.getInventory().addItem(it).values().forEach(l -> p.getWorld().dropItemNaturally(p.getLocation(), l));
+    }
+
     public int unread(UUID u) {
         int n = 0;
         for (Mail m : mails(u)) if (!m.read) n++;

@@ -293,7 +293,7 @@ public final class MerchantService implements Listener {
             }
             mine.put(idx, has + 1);
             plugin.daily().progress(p, "merchant", 1);
-            p.getInventory().addItem(w.item.clone()).values().forEach(r -> p.getWorld().dropItemNaturally(p.getLocation(), r));
+            com.ch.play.mail.MailService.give(p, "떠돌이 상인 구매", w.item.clone());
             p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_YES, 0.6f, 1.2f);
             plugin.msg(p, "&a" + com.ch.play.tech.TechRegistry.itemName(w.item) + " &a×" + w.item.getAmount() + " &7을(를) 샀어요.");
             render();

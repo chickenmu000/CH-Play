@@ -22,7 +22,7 @@ public final class AbilityStones {
     public static boolean give(Player p, int n) {
         ItemStack it = item(n);
         if (it == null) return false;
-        p.getInventory().addItem(it).values().forEach(l -> p.getWorld().dropItemNaturally(p.getLocation(), l));
+        com.ch.play.mail.MailService.give(p, "레이드 보상 (어빌리티 스톤)", it);
         return true;
     }
 }

@@ -770,7 +770,7 @@ public final class CosBoxService implements Listener, TabExecutor {
         int n = mode.endsWith("10") ? 10 : 1;
         if (mode.equals("item")) {
             if (!pay(p, b, false, 1)) return;
-            for (ItemStack left : p.getInventory().addItem(boxItem(b, 1)).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
+            com.ch.play.mail.MailService.give(p, "치장 상점 구매", boxItem(b, 1));
             tell(p, "&a" + Text.plainName(b.name) + " 1개를 샀어요. 우클릭하면 열려요.");
             sendView(p, false);
             return;
@@ -901,7 +901,7 @@ public final class CosBoxService implements Listener, TabExecutor {
             return;
         }
         if (!give(p, r)) {
-            for (ItemStack left : p.getInventory().addItem(coupon(1)).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
+            com.ch.play.mail.MailService.give(p, "치장 선택쿠폰", coupon(1));
             tell(p, "&c지급에 실패해서 쿠폰을 돌려드렸어요.");
             return;
         }
@@ -1085,7 +1085,7 @@ public final class CosBoxService implements Listener, TabExecutor {
         }
         if (ct == ClickType.SHIFT_LEFT) {
             if (!pay(p, b, false, 1)) return;
-            for (ItemStack left : p.getInventory().addItem(boxItem(b, 1)).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
+            com.ch.play.mail.MailService.give(p, "치장 상점 구매", boxItem(b, 1));
             plugin.msg(p, "&a" + Text.plainName(b.name) + " 1개를 샀어요.");
             p.openInventory(new Shop(p).getInventory());
             return;
@@ -1167,7 +1167,7 @@ public final class CosBoxService implements Listener, TabExecutor {
                 }
                 int n = 1;
                 if (a.length >= 4) try { n = Integer.parseInt(a[3]); } catch (NumberFormatException ignored) {}
-                for (ItemStack left : to.getInventory().addItem(boxItem(b, n)).values()) to.getWorld().dropItemNaturally(to.getLocation(), left);
+                com.ch.play.mail.MailService.give(to, "치장 랜덤박스", boxItem(b, n));
                 plugin.msg(s, "&a" + to.getName() + "에게 " + Text.plainName(b.name) + " " + n + "개를 줬어요.");
             }
             case "쿠폰" -> {
@@ -1182,7 +1182,7 @@ public final class CosBoxService implements Listener, TabExecutor {
                 }
                 int n = 1;
                 if (a.length >= 3) try { n = Integer.parseInt(a[2]); } catch (NumberFormatException ignored) {}
-                for (ItemStack left : to.getInventory().addItem(coupon(n)).values()) to.getWorld().dropItemNaturally(to.getLocation(), left);
+                com.ch.play.mail.MailService.give(to, "치장 선택쿠폰", coupon(n));
                 plugin.msg(s, "&a" + to.getName() + "에게 치장 선택쿠폰 " + n + "장을 줬어요.");
             }
             case "조각" -> {

@@ -361,7 +361,7 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
             ItemStack s = like.clone();
             int a = Math.min(n, like.getMaxStackSize());
             s.setAmount(a);
-            for (ItemStack left : p.getInventory().addItem(s).values()) p.getWorld().dropItemNaturally(p.getLocation(), left);
+            com.ch.play.mail.MailService.give(p, "상점 구매", s);
             n -= a;
         }
     }
@@ -421,7 +421,6 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
         }
         ItemStack one = e.item.clone();
         one.setAmount(1);
-        if (!room(p, one, amount)) { error(p, "&c인벤토리에 공간이 부족하여 구매가 불가합니다."); return; }
 
         long money = e.buy * amount;
         if (money > 0 && !plugin.economy().withdraw(p, money)) { error(p, "&c소지금이 부족합니다."); return; }

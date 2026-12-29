@@ -1353,7 +1353,7 @@ public final class RaidService implements Listener, TabExecutor {
             for (Reward rw : r.def.rewards) {
                 if (Math.random() * 100 >= rw.chance) continue;
                 ItemStack it = rw.item.clone();
-                p.getInventory().addItem(it).values().forEach(l -> p.getWorld().dropItemNaturally(p.getLocation(), l));
+                com.ch.play.mail.MailService.give(p, "레이드 보상", it);
                 p.sendMessage(Text.c("&6[레이드] &f보상: ").append(it.effectiveName()).append(Text.c(" &7x" + it.getAmount())));
             }
             if (accessories != null) accessories.roll(p, r.def);
@@ -1361,7 +1361,7 @@ public final class RaidService implements Listener, TabExecutor {
             if (stones > 0 && AbilityStones.give(p, stones)) plugin.msg(p, "&6[레이드] &f보상: &d어빌리티 스톤 &7x" + stones);
             if (Math.random() * 100 < shardChance()) {
                 ItemStack sh = com.ch.play.station.Materials.abyssShard(shardCount(r.def));
-                p.getInventory().addItem(sh).values().forEach(l -> p.getWorld().dropItemNaturally(p.getLocation(), l));
+                com.ch.play.mail.MailService.give(p, "레이드 보상 (심연 조각)", sh);
                 plugin.msg(p, "&6[레이드] &f보상: &5심연 조각 &7x" + sh.getAmount());
             }
             plugin.msg(p, "&7오늘 클리어 " + todayCount(m.id) + "/" + dailyMax() + " · 10초 뒤에 돌아가요.");

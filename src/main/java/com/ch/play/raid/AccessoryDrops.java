@@ -83,7 +83,7 @@ final class AccessoryDrops {
 
     private void give(Player p, ItemStack it) {
         if (it == null) return;
-        p.getInventory().addItem(it).values().forEach(l -> p.getWorld().dropItemNaturally(p.getLocation(), l));
+        com.ch.play.mail.MailService.give(p, "레이드 보상 (장신구)", it);
         p.sendMessage(Text.c("&6[레이드] &d장신구 획득! ").append(it.effectiveName()));
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.2f, 1.6f);
     }
