@@ -200,57 +200,194 @@ public final class ToolSkinService implements Listener, TabExecutor {
         target.setItemMeta(m);
     }
 
-    // ------------------------------------------------------------------ 창
+    // ------------------------------------------------------------------ 내 도구 · 내 스킨
 
-    /** 어느 아이템에 바를지: 손 (없으면 장착 무기) */
-    private record Target(ItemStack item, boolean equipped) {}
+    /** 스킨을 바를 수 있는 내 도구 (인벤토리 0~35칸 + 왼손 + 장착 RPG 무기) */
+    record Tool(String ref, String kind, ItemStack item) {}
 
-    private Target target(Player p) {
-        ItemStack hand = p.getInventory().getItemInMainHand();
-        boolean combatCopy = false;
-        try {
-            combatCopy = com.ch.rpgcore.item.RpgItems.isCombatCopy(hand);
-        } catch (Throwable ignored) { }
-        if (!combatCopy && kindOf(hand) != null) return new Target(hand, false);
+    private List<Tool> tools(Player p) {
+        List<Tool> out = new ArrayList<>();
+        ItemStack[] c = p.getInventory().getStorageContents();
+        for (int i = 0; i < c.length; i++) {
+            ItemStack it = c[i];
+            if (it == null || it.getType().isAir()) continue;
+            try {
+                if (com.ch.rpgcore.item.RpgItems.isCombatCopy(it)) continue;
+            } catch (Throwable ignored) { }
+            String k = kindOf(it);
+            if (k != null) out.add(new Tool("inv:" + i, k, it));
+        }
+        ItemStack off = p.getInventory().getItemInOffHand();
+        String ko = kindOf(off);
+        if (ko != null) out.add(new Tool("off", ko, off));
         try {
             ItemStack w = com.ch.rpgcore.CHRPGCore.get().equipment().get(p.getUniqueId(), com.ch.rpgcore.equip.EquipSlot.WEAPON);
-            if (kindOf(w) != null) return new Target(w, true);
+            String kw = kindOf(w);
+            if (kw != null) out.add(0, new Tool("eq", kw, w));
         } catch (Throwable ignored) { }
+        return out;
+    }
+
+    private ItemStack get(Player p, String ref) {
+        if (ref.equals("off")) return p.getInventory().getItemInOffHand();
+        if (ref.equals("eq")) {
+            try {
+                return com.ch.rpgcore.CHRPGCore.get().equipment().get(p.getUniqueId(), com.ch.rpgcore.equip.EquipSlot.WEAPON);
+            } catch (Throwable t) {
+                return null;
+            }
+        }
+        if (ref.startsWith("inv:")) {
+            try {
+                return p.getInventory().getItem(Integer.parseInt(ref.substring(4)));
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
         return null;
     }
 
-    private void putBack(Player p, Target t, ItemStack changed) {
-        if (t.equipped) {
+    private void set(Player p, String ref, ItemStack it) {
+        if (ref.equals("off")) p.getInventory().setItemInOffHand(it);
+        else if (ref.equals("eq")) {
             try {
-                com.ch.rpgcore.CHRPGCore.get().equipment().set(p.getUniqueId(), com.ch.rpgcore.equip.EquipSlot.WEAPON, changed);
+                com.ch.rpgcore.CHRPGCore.get().equipment().set(p.getUniqueId(), com.ch.rpgcore.equip.EquipSlot.WEAPON, it);
             } catch (Throwable ignored) { }
-        } else p.getInventory().setItemInMainHand(changed);
+        } else if (ref.startsWith("inv:")) p.getInventory().setItem(Integer.parseInt(ref.substring(4)), it);
     }
+
+    private List<Skin> owned(Player p) {
+        List<Skin> l = new ArrayList<>();
+        for (Skin s : skins.values()) if (owns(p.getUniqueId(), s.id)) l.add(s);
+        l.sort(Comparator.comparingInt((Skin s) -> KINDS.indexOf(s.kind)).thenComparingInt(s -> -s.grade).thenComparing(s -> s.name));
+        return l;
+    }
+
+    private String skinOf(ItemStack it) {
+        return it != null && it.hasItemMeta() ? it.getItemMeta().getPersistentDataContainer().get(skinKey, PersistentDataType.STRING) : null;
+    }
+
+    /** 바르기 (성공하면 true) */
+    private boolean applyTo(Player p, String ref, String skinId) {
+        ItemStack it = get(p, ref);
+        Skin s = skins.get(skinId);
+        if (it == null || it.getType().isAir() || s == null) {
+            tell(p, "&c도구를 찾지 못했어요. 다시 열어 주세요.");
+            return false;
+        }
+        if (!owns(p.getUniqueId(), skinId)) return false;
+        String k = kindOf(it);
+        if (!s.kind.equals(k)) {
+            tell(p, "&c" + s.name + "&c 은(는) " + s.kind + " 스킨이에요.");
+            return false;
+        }
+        ItemStack c = it.clone();
+        apply(c, s);
+        set(p, ref, c);
+        p.playSound(p.getLocation(), Sound.ITEM_DYE_USE, 0.5f, 1.2f);
+        tell(p, "&a" + s.name + " &a스킨을 발랐어요!");
+        return true;
+    }
+
+    private void resetAt(Player p, String ref) {
+        ItemStack it = get(p, ref);
+        if (it == null || it.getType().isAir() || skinOf(it) == null) return;
+        ItemStack c = it.clone();
+        restore(c);
+        set(p, ref, c);
+        p.playSound(p.getLocation(), Sound.ITEM_BRUSH_BRUSHING_GENERIC, 0.4f, 1.0f);
+        tell(p, "&7원래 모습으로 되돌렸어요.");
+    }
+
+    // ------------------------------------------------------------------ 모드 화면
+    //  서버 → 클라  ts|열기|도구들|스킨들    도구: ref¤종류¤이름¤spec¤바른스킨id   스킨: id¤종류¤이름¤등급¤spec
+    //               ts_msg|글
+    //  클라 → 서버  ts_apply|ref|skin · ts_reset|ref · ts_close
+
+    private static final String L = "¦", F = "¤";
+    private final Set<UUID> modView = new HashSet<>();
+
+    private static String c(String s) {
+        if (s == null) return "";
+        return s.replace("|", "/").replace(L, " ").replace(F, " ");
+    }
+
+    private static String itemName(ItemStack it) {
+        if (it.hasItemMeta() && it.getItemMeta().hasDisplayName())
+            return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(it.getItemMeta().displayName());
+        String n = it.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        return Character.toUpperCase(n.charAt(0)) + n.substring(1);
+    }
+
+    private void sendView(Player p, boolean open) {
+        StringJoiner tj = new StringJoiner(L);
+        for (Tool t : tools(p)) {
+            String cur = skinOf(t.item);
+            tj.add(String.join(F, t.ref, t.kind, c(itemName(t.item)), c(com.ch.play.pal.CaptureService.spec(t.item)), cur == null ? "" : cur));
+        }
+        StringJoiner sj = new StringJoiner(L);
+        for (Skin s : owned(p))
+            sj.add(String.join(F, c(s.id), s.kind, c(s.name), String.valueOf(s.grade), c(com.ch.play.pal.CaptureService.spec(icon(s)))));
+        com.ch.play.Net.send(p, String.join("|", "ts", open ? "1" : "0", tj.toString(), sj.toString()));
+    }
+
+    private void tell(Player p, String msg) {
+        if (modView.contains(p.getUniqueId()) && com.ch.play.Net.modded(p)) com.ch.play.Net.send(p, "ts_msg|" + c(msg));
+        else plugin.msg(p, msg);
+    }
+
+    public void onMessage(Player p, String text) {
+        String[] a = text.split("\\|", -1);
+        switch (a[0]) {
+            case "ts_close" -> modView.remove(p.getUniqueId());
+            case "ts_apply" -> {
+                if (a.length > 2) applyTo(p, a[1], a[2]);
+                sendView(p, false);
+            }
+            case "ts_reset" -> {
+                if (a.length > 1) resetAt(p, a[1]);
+                sendView(p, false);
+            }
+            default -> { }
+        }
+    }
+
+    public void open(Player p) {
+        if (com.ch.play.Net.modded(p)) {
+            modView.add(p.getUniqueId());
+            sendView(p, true);
+            return;
+        }
+        p.openInventory(new Gui(p).getInventory());
+    }
+
+    // ------------------------------------------------------------------ 상자 창 (모드 없을 때): 가진 스킨 전부 → 손에 든 도구에 바르기
 
     final class Gui implements InventoryHolder {
         final Inventory inv;
         final Map<Integer, Skin> slots = new HashMap<>();
-        final String kind;
 
-        Gui(Player p, Target t) {
-            kind = kindOf(t.item);
-            inv = Bukkit.createInventory(this, 54, Text.c("도구 스킨 · " + kind + (t.equipped ? " (장착 무기)" : "")));
-            String cur = t.item.hasItemMeta() ? t.item.getItemMeta().getPersistentDataContainer().get(skinKey, PersistentDataType.STRING) : null;
+        Gui(Player p) {
+            inv = Bukkit.createInventory(this, 54, Text.c("도구 스킨 · 손에 든 도구에 발라요"));
+            ItemStack hand = p.getInventory().getItemInMainHand();
+            String hk = kindOf(hand);
+            String cur = skinOf(hand);
             int i = 0;
-            for (Skin s : skins.values()) {
-                if (!s.kind.equals(kind) || !owns(p.getUniqueId(), s.id) || i >= 45) continue;
-                ItemStack ic = Text.item(Material.PAPER, CosBoxService.GCOL[s.grade] + s.name, List.of(
-                        CosBoxService.GCOL[s.grade] + "[" + CosBoxService.GRADE[s.grade] + "]",
-                        s.id.equals(cur) ? "&a✔ 지금 바른 스킨" : "&e클릭 &f이 스킨 바르기"));
+            for (Skin s : owned(p)) {
+                if (i >= 45) break;
+                boolean fit = s.kind.equals(hk);
                 ItemStack look = icon(s);
+                ItemStack ic = Text.item(Material.PAPER, CosBoxService.GCOL[s.grade] + s.name, List.of(
+                        "&7" + s.kind + " 스킨 · " + CosBoxService.GCOL[s.grade] + CosBoxService.GRADE[s.grade],
+                        s.id.equals(cur) ? "&a✔ 지금 바른 스킨" : fit ? "&e클릭 &f손에 든 " + hk + "에 바르기" : "&8" + s.kind + "을(를) 들면 바를 수 있어요"));
                 look.setItemMeta(ic.getItemMeta());
                 inv.setItem(i, look);
                 slots.put(i++, s);
             }
             ItemStack glass = Text.item(Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
             for (int k = 45; k < 54; k++) inv.setItem(k, glass);
-            inv.setItem(49, Text.item(Material.BARRIER, "&c원래 모습으로", List.of("&7바른 스킨을 지워요", "&8(스킨은 계속 가지고 있어요)")));
-            if (slots.isEmpty()) inv.setItem(22, Text.item(Material.BOOK, "&7가진 " + kind + " 스킨이 없어요", List.of(
+            inv.setItem(49, Text.item(Material.BARRIER, "&c원래 모습으로", List.of("&7손에 든 도구의 스킨을 지워요")));
+            if (slots.isEmpty()) inv.setItem(22, Text.item(Material.BOOK, "&7가진 도구 스킨이 없어요", List.of(
                     "&7치장 상점의 &f도구 스킨 박스&7에서 뽑을 수 있어요", "&8(/치장상점)")));
         }
 
@@ -264,28 +401,18 @@ public final class ToolSkinService implements Listener, TabExecutor {
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p)) return;
         int raw = e.getRawSlot();
-        Target t = target(p);
-        if (t == null || !g.kind.equals(kindOf(t.item))) {
-            p.closeInventory();
-            plugin.msg(p, "&c스킨을 바를 도구를 다시 들어 주세요.");
-            return;
+        String ref = "inv:" + p.getInventory().getHeldItemSlot();
+        if (raw == 49) resetAt(p, ref);
+        else {
+            Skin s = g.slots.get(raw);
+            if (s == null) return;
+            if (kindOf(p.getInventory().getItemInMainHand()) == null) {
+                plugin.msg(p, "&c" + s.kind + "을(를) 손에 들고 다시 열어 주세요.");
+                return;
+            }
+            applyTo(p, ref, s.id);
         }
-        ItemStack it = t.item.clone();
-        if (raw == 49) {
-            restore(it);
-            putBack(p, t, it);
-            plugin.msg(p, "&7원래 모습으로 되돌렸어요.");
-            p.playSound(p.getLocation(), Sound.ITEM_BRUSH_BRUSHING_GENERIC, 0.4f, 1.0f);
-            p.openInventory(new Gui(p, target(p)).getInventory());
-            return;
-        }
-        Skin s = g.slots.get(raw);
-        if (s == null) return;
-        apply(it, s);
-        putBack(p, t, it);
-        plugin.msg(p, "&a" + s.name + " &a스킨을 발랐어요!");
-        p.playSound(p.getLocation(), Sound.ITEM_DYE_USE, 0.5f, 1.2f);
-        p.openInventory(new Gui(p, target(p)).getInventory());
+        p.openInventory(new Gui(p).getInventory());
     }
 
     @EventHandler
@@ -293,18 +420,17 @@ public final class ToolSkinService implements Listener, TabExecutor {
         if (e.getView().getTopInventory().getHolder() instanceof Gui) e.setCancelled(true);
     }
 
+    @EventHandler
+    public void onQuitTs(org.bukkit.event.player.PlayerQuitEvent e) {
+        modView.remove(e.getPlayer().getUniqueId());
+    }
+
     // ------------------------------------------------------------------ 명령어
 
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
         if (cmd.getName().equals("도구스킨")) {
-            if (!(s instanceof Player p)) return true;
-            Target t = target(p);
-            if (t == null) {
-                plugin.msg(p, "&c스킨을 바를 도구를 손에 들어 주세요. &7(검 · 곡괭이 · 도끼 · 삽 · 괭이 · 낚싯대 · RPG 무기)");
-                return true;
-            }
-            p.openInventory(new Gui(p, t).getInventory());
+            if (s instanceof Player p) open(p);
             return true;
         }
         if (!s.hasPermission("chplay.admin")) {
