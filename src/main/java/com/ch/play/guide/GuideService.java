@@ -382,7 +382,7 @@ public final class GuideService implements Listener, TabExecutor {
 
     private String guideMob() {
         if (plugin.pals() == null) return null;
-        String id = plugin.getConfig().getString("guide.pal", "");
+        String id = plugin.getConfig().getString("guide.pal", "training_squirrel");
         com.ch.play.pal.PalType t = id.isEmpty() ? null : plugin.pals().type(id);
         if (t == null) t = plugin.pals().types().values().stream()
                 .filter(x -> !x.mobs().isEmpty())

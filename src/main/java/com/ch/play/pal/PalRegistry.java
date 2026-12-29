@@ -190,6 +190,7 @@ public final class PalRegistry {
             }
             types.put(id, t);
         }
+        ensureTraining();
         if (!ranchV2) {
             ranchV2 = true;
             saveTypes();
@@ -261,6 +262,26 @@ public final class PalRegistry {
         int r = t == null ? 1 : Math.max(1, Math.min(6, t.rarity));
         int min = Math.max(1, Math.min(100, floors.get(r - 1)));
         return min + java.util.concurrent.ThreadLocalRandom.current().nextInt(101 - min);
+    }
+
+    /** 가이드용 연습 펠 (훈련장에서만 나와요) : 없으면 다람이를 바탕으로 만들어요 */
+    private void ensureTraining() {
+        if (types.containsKey("training_squirrel") || new File(plugin.getDataFolder(), ".training-pal-removed").exists()) return;
+        PalType base = types.get("squirrel");
+        PalType t = new PalType("training_squirrel");
+        t.name = "&e연습 다람이";
+        t.mob = "ch_training_squirrel";
+        t.workMob = base != null && !base.workMob.isEmpty() ? base.workMob : "nm_squirrel_brown";
+        t.capture = 60;
+        t.grade = 1;
+        t.rarity = 1;
+        t.description = "훈련장에서 포획을 연습하는 꼬마 다람쥐";
+        t.icon = base != null && base.icon != null ? base.icon.clone() : null;
+        t.works.put(WorkType.parse("채집"), 1);
+        RanchDefaults.apply(t);
+        types.put(t.id, t);
+        saveTypes();
+        plugin.getLogger().info("연습용 펠 '연습 다람이' (training_squirrel) 를 추가했어요.");
     }
 
     public void saveTypes() {
