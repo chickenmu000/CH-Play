@@ -76,6 +76,8 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.furniture.FurnitureShop furniture() { return furniture; }
     private com.ch.play.guide.GuideService guide;
     public com.ch.play.guide.GuideService guide() { return guide; }
+    private com.ch.play.itemdb.ItemDbService itemDb;
+    public com.ch.play.itemdb.ItemDbService itemDb() { return itemDb; }
     public com.ch.play.mail.MailService mail() { return mail; }
     public com.ch.play.cosbox.ToolSkinService toolSkins() { return toolSkins; }
     public com.ch.play.cosbox.CosBoxService cosBox() { return cosBox; }
@@ -174,6 +176,14 @@ public final class CHPlay extends JavaPlugin {
                 pc.setExecutor(furniture);
                 pc.setTabCompleter(furniture);
             }
+        }
+        // 아이템 DB (관리자)
+        itemDb = new com.ch.play.itemdb.ItemDbService(this);
+        getServer().getPluginManager().registerEvents(itemDb, this);
+        PluginCommand idbCmd = getCommand("아이템DB");
+        if (idbCmd != null) {
+            idbCmd.setExecutor(itemDb);
+            idbCmd.setTabCompleter(itemDb);
         }
         // 가이드 퀘스트
         guide = new com.ch.play.guide.GuideService(this);
