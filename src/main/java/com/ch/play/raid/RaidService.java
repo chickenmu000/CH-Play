@@ -352,6 +352,23 @@ public final class RaidService implements Listener, TabExecutor {
             }
             save();
         }
+        if (!y.getBoolean("_hp-v5", false)) {
+            for (Def d : defs.values()) {
+                long[] h = HP_V5.get(d.id);
+                if (h == null) continue;
+                // 바꾸지 않은 기본값일 때만 새 값으로 (직접 바꾼 값은 그대로)
+                if ((long) d.hp == h[0] || (d.id.equals("warden") && (long) d.hp == 771534)) {
+                    d.hp = h[1];
+                    d.lines = 80;
+                }
+                List<String> og = OLD_GIMMICKS.get(d.id);
+                if (og != null && d.gimmicks.equals(og)) {
+                    d.gimmicks.clear();
+                    d.gimmicks.addAll(DEFAULT_GIMMICKS.get(d.id));
+                }
+            }
+            save();
+        }
         if (!y.getBoolean("_gimmick-v4", false)) {
             for (Map.Entry<String, List<String>> en : DEFAULT_GIMMICKS.entrySet()) {
                 Def d = defs.get(en.getKey());
@@ -363,6 +380,23 @@ public final class RaidService implements Listener, TabExecutor {
 
     /** 기본 기믹 (체력 줄 기준 5등분 지점) */
     private static final Map<String, List<String>> DEFAULT_GIMMICKS = Map.of(
+            "wither", List.of("64:trust", "48:totem", "32:chain", "16:order"),
+            "ender_dragon", List.of("64:eyes", "48:bomb", "32:prophet", "16:circuit"),
+            "skeleton", List.of("64:rollcall", "48:mirror", "32:stones", "16:chess"));
+    /** 예전 기본 체력 → 새 기본 체력 (모든 보스 80줄) */
+    private static final Map<String, long[]> HP_V5 = Map.ofEntries(
+            Map.entry("warden", new long[]{200000, 771534}),
+            Map.entry("wither", new long[]{300000, 1340000}),
+            Map.entry("ender_dragon", new long[]{450000, 2400000}),
+            Map.entry("skeleton", new long[]{600000, 4200000}),
+            Map.entry("arachne", new long[]{750000, 7400000}),
+            Map.entry("ember_claw", new long[]{900000, 13000000}),
+            Map.entry("rock_dragon", new long[]{1100000, 22700000}),
+            Map.entry("anubis", new long[]{1300000, 40000000}),
+            Map.entry("kragan", new long[]{1500000, 70000000}),
+            Map.entry("furacas", new long[]{1800000, 122000000}),
+            Map.entry("zeus", new long[]{2200000, 214000000}));
+    private static final Map<String, List<String>> OLD_GIMMICKS = Map.of(
             "wither", List.of("24:trust", "18:totem", "12:chain", "6:order"),
             "ender_dragon", List.of("36:eyes", "27:bomb", "18:prophet", "9:circuit"),
             "skeleton", List.of("48:rollcall", "36:mirror", "24:stones", "12:chess"));
@@ -400,6 +434,7 @@ public final class RaidService implements Listener, TabExecutor {
         y.set("_gimmick-v2", true);
         y.set("_gimmick-v3", true);
         y.set("_gimmick-v4", true);
+        y.set("_hp-v5", true);
         y.set("_gear-v1", true);
         if (portalWorld != null) y.set("portal.world", portalWorld);
         if (portal1 != null) y.set("portal.pos1", List.of(portal1[0], portal1[1], portal1[2]));
@@ -453,17 +488,17 @@ public final class RaidService implements Listener, TabExecutor {
 
     private void defaults() {
         Object[][] l = {
-                {"warden", "깊은 어둠", "mega_warden", "심층의 거신 메가 워든", 200000},
-                {"wither", "멸망의 탑", "toro_wither", "멸망의 위더", 300000},
-                {"ender_dragon", "종말의 둥지", "toro_enderdragon", "종말의 날개 엔더 드래곤", 450000},
-                {"skeleton", "망자의 묘역", "skeleton_boss", "망자의 장군", 600000},
-                {"arachne", "독거미 둥지", "Spider_Queen", "독거미 여왕 아라크네", 750000},
-                {"ember_claw", "불타는 협곡", "mf_ember_claw", "용암 발톱 엠버클로", 900000},
-                {"rock_dragon", "무너진 대지", "rock_dragon", "대지를 삼킨 암석룡", 1100000},
-                {"anubis", "심판의 사막", "lr_anubis", "사막의 심판자 아누비스", 1300000},
-                {"kragan", "피의 전장", "warlord_kragan_the_bloodfury", "피의 분노 전쟁군주 크라간", 1500000},
-                {"furacas", "심연의 문", "furacas", "심연의 군주 푸라카스", 1800000},
-                {"zeus", "천공의 신전", "MSO_Zeus", "천공의 뇌신 제우스", 2200000},
+                {"warden", "깊은 어둠", "mega_warden", "심층의 거신 메가 워든", 771534},
+                {"wither", "멸망의 탑", "toro_wither", "멸망의 위더", 1340000},
+                {"ender_dragon", "종말의 둥지", "toro_enderdragon", "종말의 날개 엔더 드래곤", 2400000},
+                {"skeleton", "망자의 묘역", "skeleton_boss", "망자의 장군", 4200000},
+                {"arachne", "독거미 둥지", "Spider_Queen", "독거미 여왕 아라크네", 7400000},
+                {"ember_claw", "불타는 협곡", "mf_ember_claw", "용암 발톱 엠버클로", 13000000},
+                {"rock_dragon", "무너진 대지", "rock_dragon", "대지를 삼킨 암석룡", 22700000},
+                {"anubis", "심판의 사막", "lr_anubis", "사막의 심판자 아누비스", 40000000},
+                {"kragan", "피의 전장", "warlord_kragan_the_bloodfury", "피의 분노 전쟁군주 크라간", 70000000},
+                {"furacas", "심연의 문", "furacas", "심연의 군주 푸라카스", 122000000},
+                {"zeus", "천공의 신전", "MSO_Zeus", "천공의 뇌신 제우스", 214000000},
         };
         int i = 1;
         for (Object[] r : l) {
@@ -474,7 +509,7 @@ public final class RaidService implements Listener, TabExecutor {
             d.mob = (String) r[2];
             d.boss = (String) r[3];
             d.hp = (Integer) r[4];
-            d.lines = Math.max(1, (int) (d.hp / 10000));
+            d.lines = 80;
             d.level = i * 10;
             d.gold = 5000 + (i - 1) * 2500;
             if (d.id.equals("warden")) {
