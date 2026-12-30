@@ -352,7 +352,7 @@ public final class RaidService implements Listener, TabExecutor {
             }
             save();
         }
-        if (!y.getBoolean("_gimmick-v3", false)) {
+        if (!y.getBoolean("_gimmick-v4", false)) {
             for (Map.Entry<String, List<String>> en : DEFAULT_GIMMICKS.entrySet()) {
                 Def d = defs.get(en.getKey());
                 if (d != null && d.gimmicks.isEmpty()) d.gimmicks.addAll(en.getValue());
@@ -364,7 +364,8 @@ public final class RaidService implements Listener, TabExecutor {
     /** 기본 기믹 (체력 줄 기준 5등분 지점) */
     private static final Map<String, List<String>> DEFAULT_GIMMICKS = Map.of(
             "wither", List.of("24:trust", "18:totem", "12:chain", "6:order"),
-            "ender_dragon", List.of("36:eyes", "27:bomb", "18:prophet", "9:circuit"));
+            "ender_dragon", List.of("36:eyes", "27:bomb", "18:prophet", "9:circuit"),
+            "skeleton", List.of("48:rollcall", "36:mirror", "24:stones", "12:chess"));
 
     /** 기본 권장 장비 (점수 = 등급 × 20 + 강화) */
     private static final Map<String, Integer> GEAR = Map.ofEntries(
@@ -398,6 +399,7 @@ public final class RaidService implements Listener, TabExecutor {
         YamlConfiguration y = new YamlConfiguration();
         y.set("_gimmick-v2", true);
         y.set("_gimmick-v3", true);
+        y.set("_gimmick-v4", true);
         y.set("_gear-v1", true);
         if (portalWorld != null) y.set("portal.world", portalWorld);
         if (portal1 != null) y.set("portal.pos1", List.of(portal1[0], portal1[1], portal1[2]));
@@ -407,7 +409,8 @@ public final class RaidService implements Listener, TabExecutor {
                 "health 는 보스 실제 체력이에요. spigot.yml 의 attribute.maxHealth.max 를 이보다 크게 해 주세요.",
                 "hp-lines: 체력바 줄 수 · time-limit: 초 · gold: 클리어 골드(1인)",
                 "gimmicks: [\"남은줄:기믹\"] silence 숨죽이기 · sonic 음파 피하기 · sensor 스컬크 센서 부수기 · lantern 영혼 등불 지키기",
-                "  · order 세 머리의 명령 · trust 거짓 해골 · totem 토템 숫자 · chain 얽힌 사슬 · eyes 눈 색깔 규칙 · prophet 예언자의 지도 · bomb 숨결 폭탄 · circuit 수정 회로"));
+                "  · order 세 머리의 명령 · trust 거짓 해골 · totem 토템 숫자 · chain 얽힌 사슬 · eyes 눈 색깔 규칙 · prophet 예언자의 지도 · bomb 숨결 폭탄 · circuit 수정 회로",
+                "  · rollcall 망자의 점호 · mirror 거울 무덤 · stones 봉인 비석 · chess 장군의 체스판"));
         for (Def d : defs.values()) {
             String b = "raids." + d.id + ".";
             y.set(b + "order", d.order);
@@ -1088,7 +1091,7 @@ public final class RaidService implements Listener, TabExecutor {
     /** 레이드 보스에는 불이 안 붙어요 */
     @EventHandler(ignoreCancelled = true)
     public void onBossCombust(org.bukkit.event.entity.EntityCombustEvent e) {
-        if (e.getEntity().getScoreboardTags().contains("ch_raidboss")) e.setCancelled(true);
+        if (e.getEntity().getScoreboardTags().contains("ch_raidboss") || e.getEntity().getScoreboardTags().contains("ch_gimmick")) e.setCancelled(true);
     }
 
     /** 보스가 맞은 직후 무적 시간을 바로 풀어서 다음 사람의 공격도 다 들어가게 */

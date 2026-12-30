@@ -60,6 +60,10 @@ final class RaidGimmicks {
             case "prophet" -> new DragonGimmicks.Prophet(plugin, r);
             case "bomb" -> new DragonGimmicks.Bomb(plugin, r);
             case "circuit" -> new DragonGimmicks.Circuit(plugin, r);
+            case "rollcall" -> new SkeletonGimmicks.Rollcall(plugin, r);
+            case "mirror" -> new SkeletonGimmicks.Mirror(plugin, r);
+            case "stones" -> new SkeletonGimmicks.Stones(plugin, r);
+            case "chess" -> new SkeletonGimmicks.Chess(plugin, r);
             default -> null;
         };
     }
