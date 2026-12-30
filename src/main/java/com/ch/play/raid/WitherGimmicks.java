@@ -32,24 +32,80 @@ final class WitherGimmicks {
     static final Material[] WOOL = {Material.RED_WOOL, Material.BLUE_WOOL, Material.LIME_WOOL};
     static final Color[] COL = {Color.RED, Color.fromRGB(60, 110, 255), Color.LIME};
 
-    /** 바꾼 블록 되돌리기 */
+    /**
+     * 바꾼 블록 되돌리기.
+     * 서버가 갑자기 꺼져도 다음에 켤 때 원래대로 돌리려고 바꾼 블록을 파일에도 적어둬요 (raid-blocks.yml)
+     */
     static final class Blocks {
         final Map<Location, BlockData> before = new LinkedHashMap<>();
 
+        /** 모든 기믹이 바꾼 블록 (위치 → 원래 블록) */
+        static final Map<String, String> JOURNAL = new LinkedHashMap<>();
+        static boolean dirty;
+
+        static String key(Location l) {
+            return l.getWorld().getName() + "," + l.getBlockX() + "," + l.getBlockY() + "," + l.getBlockZ();
+        }
+
         void set(Location l, Material m) {
             Block b = l.getBlock();
-            before.putIfAbsent(b.getLocation(), b.getBlockData());
+            Location k = b.getLocation();
+            if (!before.containsKey(k)) {
+                before.put(k, b.getBlockData());
+                JOURNAL.putIfAbsent(key(k), b.getBlockData().getAsString());
+                dirty = true;
+            }
             b.setType(m, false);
         }
 
         void restore(Location l) {
             BlockData d = before.remove(l);
-            if (d != null) l.getBlock().setBlockData(d, false);
+            if (d != null) {
+                l.getBlock().setBlockData(d, false);
+                JOURNAL.remove(key(l));
+                dirty = true;
+            }
         }
 
         void restoreAll() {
-            for (Map.Entry<Location, BlockData> e : before.entrySet()) e.getKey().getBlock().setBlockData(e.getValue(), false);
-            before.clear();
+            for (Location l : new ArrayList<>(before.keySet())) restore(l);
+        }
+
+        static void flush(java.io.File file) {
+            if (!dirty) return;
+            dirty = false;
+            try {
+                if (JOURNAL.isEmpty()) {
+                    if (file.exists()) file.delete();
+                    return;
+                }
+                org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
+                List<String> l = new ArrayList<>();
+                for (Map.Entry<String, String> e : JOURNAL.entrySet()) l.add(e.getKey() + "|" + e.getValue());
+                y.set("blocks", l);
+                y.save(file);
+            } catch (Exception ignored) {
+            }
+        }
+
+        /** 서버 켤 때: 지난번에 못 돌린 블록 되돌리기 */
+        static int recover(java.io.File file) {
+            if (!file.exists()) return 0;
+            int n = 0;
+            org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
+            for (String line : y.getStringList("blocks")) {
+                try {
+                    String[] kv = line.split("\\|", 2);
+                    String[] p = kv[0].split(",");
+                    World w = Bukkit.getWorld(p[0]);
+                    if (w == null) continue;
+                    w.getBlockAt(Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3])).setBlockData(Bukkit.createBlockData(kv[1]), false);
+                    n++;
+                } catch (Exception ignored) {
+                }
+            }
+            file.delete();
+            return n;
         }
     }
 
@@ -109,7 +165,7 @@ final class WitherGimmicks {
                 who.add(p.getUniqueId());
                 int num = i + 1;
                 TextDisplay td = tag(p.getLocation().add(0, 2.3, 0), "&e&l" + num + "번");
-                p.addPassenger(td);
+                td.setTeleportDuration(3);
                 tags.add(td);
             }
             int n = who.size();
@@ -141,6 +197,15 @@ final class WitherGimmicks {
 
         @Override
         public boolean tick(RaidService.Run r, long now) {
+            for (int i = 0; i < who.size(); i++) {
+                Player p = Bukkit.getPlayer(who.get(i));
+                TextDisplay td = tags.get(i);
+                if (p == null || p.isDead() || p.getGameMode() == GameMode.SPECTATOR) {
+                    if (td.isValid()) td.remove();
+                    continue;
+                }
+                if (td.isValid() && td.getWorld() == p.getWorld()) td.teleport(p.getLocation().add(0, 2.3, 0));
+            }
             long t = now - start;
             if (execAt < 0) {
                 int i = (int) ((t - INTRO) / STEP);

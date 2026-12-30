@@ -268,7 +268,11 @@ final class DragonGimmicks {
                         kill(plugin, p, "한 칸에 한 명만 버틸 수 있어요!");
                     }
                 }
-                for (Player p : r.online()) paint(p, cell -> safe.contains(cell) ? lit : Material.AIR.createBlockData());
+                // 무너지는 연출: 사람이 서 있는 칸은 그대로 둬요 (가짜 구멍에 빠져 튕기지 않게)
+                Set<Integer> occupied = new HashSet<>();
+                for (Player p : r.online()) occupied.add(cellOf(p.getLocation()));
+                BlockData hole = Material.AIR.createBlockData();
+                for (Player p : r.online()) paint(p, cell -> safe.contains(cell) ? lit : occupied.contains(cell) ? null : hole);
                 sound(r, Sound.ENTITY_GENERIC_EXPLODE, 0.6f);
             } else if (stage == 3 && t >= INTRO + SEE + MOVE + FALL) {
                 return false;

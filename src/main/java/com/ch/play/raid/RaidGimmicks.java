@@ -68,6 +68,10 @@ final class RaidGimmicks {
             case "pulse" -> new SpiderGimmicks.Pulse(plugin, r);
             case "pair" -> new SpiderGimmicks.Pair(plugin, r);
             case "cocoon" -> new SpiderGimmicks.Cocoon(plugin, r);
+            case "rhythm" -> new EmberGimmicks.Rhythm(plugin, r);
+            case "pipes" -> new EmberGimmicks.Pipes(plugin, r);
+            case "cooling" -> new EmberGimmicks.Cooling(plugin, r);
+            case "ores" -> new EmberGimmicks.Ores(plugin, r);
             default -> null;
         };
     }

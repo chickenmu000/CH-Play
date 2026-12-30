@@ -206,7 +206,15 @@ public final class RaidService implements Listener, TabExecutor {
         }
         data = YamlConfiguration.loadConfiguration(dataFile);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 5L);
+        blockJournal = new File(plugin.getDataFolder(), "raid-blocks.yml");
+        // 서버가 갑자기 꺼져서 기믹 블록이 남아 있으면 되돌려요 (월드가 다 열린 뒤)
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            int n = WitherGimmicks.Blocks.recover(blockJournal);
+            if (n > 0) plugin.getLogger().info("[레이드] 지난번 기믹 블록 " + n + "개를 원래대로 돌렸어요");
+        });
     }
+
+    private File blockJournal;
 
     GearCheck gearCheck;
 
@@ -253,7 +261,14 @@ public final class RaidService implements Listener, TabExecutor {
             } catch (Throwable ignored) {
             }
         }
-        for (Run r : new ArrayList<>(runs.values())) finish(r, false, "서버가 꺼져요", true);
+        for (Run r : new ArrayList<>(runs.values())) {
+            try {
+                finish(r, false, "서버가 꺼져요", true);
+            } catch (Throwable t) {
+                plugin.getLogger().warning("[레이드] 끝내기 오류: " + t);
+            }
+        }
+        if (blockJournal != null) WitherGimmicks.Blocks.flush(blockJournal);
         saveData();
     }
 
@@ -381,7 +396,7 @@ public final class RaidService implements Listener, TabExecutor {
             }
             save();
         }
-        if (!y.getBoolean("_gimmick-v7", false)) {
+        if (!y.getBoolean("_gimmick-v8", false)) {
             for (Map.Entry<String, List<String>> en : DEFAULT_GIMMICKS.entrySet()) {
                 Def d = defs.get(en.getKey());
                 if (d != null && d.gimmicks.isEmpty()) d.gimmicks.addAll(en.getValue());
@@ -402,7 +417,8 @@ public final class RaidService implements Listener, TabExecutor {
             "wither", List.of("64:trust", "48:totem", "32:chain", "16:order"),
             "ender_dragon", List.of("64:eyes", "48:bomb", "32:prophet", "16:circuit"),
             "skeleton", List.of("160:rollcall", "120:mirror", "80:stones", "40:chess"),
-            "arachne", List.of("192:webcut", "144:pulse", "96:pair", "48:cocoon"));
+            "arachne", List.of("192:webcut", "144:pulse", "96:pair", "48:cocoon"),
+            "ember_claw", List.of("232:rhythm", "174:pipes", "116:cooling", "58:ores"));
     /** 망자의 장군부터 체력 줄 수 (200줄 → 마지막 500줄) */
     private static final Map<String, Integer> LINES = Map.of(
             "skeleton", 200, "arachne", 240, "ember_claw", 290, "rock_dragon", 330,
@@ -461,6 +477,7 @@ public final class RaidService implements Listener, TabExecutor {
         y.set("_hp-v5", true);
         y.set("_lines-v6", true);
         y.set("_gimmick-v7", true);
+        y.set("_gimmick-v8", true);
         y.set("_gear-v1", true);
         if (portalWorld != null) y.set("portal.world", portalWorld);
         if (portal1 != null) y.set("portal.pos1", List.of(portal1[0], portal1[1], portal1[2]));
@@ -472,7 +489,8 @@ public final class RaidService implements Listener, TabExecutor {
                 "gimmicks: [\"남은줄:기믹\"] silence 숨죽이기 · sonic 음파 피하기 · sensor 스컬크 센서 부수기 · lantern 영혼 등불 지키기",
                 "  · order 세 머리의 명령 · trust 거짓 해골 · totem 토템 숫자 · chain 얽힌 사슬 · eyes 눈 색깔 규칙 · prophet 예언자의 지도 · bomb 숨결 폭탄 · circuit 수정 회로",
                 "  · rollcall 망자의 점호 · mirror 거울 무덤 · stones 봉인 비석 · chess 장군의 체스판",
-                "  · webcut 거미줄 끊기 · pulse 알 박동 · pair 독 짝맞추기 · cocoon 거미줄 감옥"));
+                "  · webcut 거미줄 끊기 · pulse 알 박동 · pair 독 짝맞추기 · cocoon 거미줄 감옥",
+                "  · rhythm 분출 리듬 · pipes 냉각 파이프 · cooling 식는 돌다리 · ores 광석 녹이기"));
         for (Def d : defs.values()) {
             String b = "raids." + d.id + ".";
             y.set(b + "order", d.order);
@@ -1057,6 +1075,7 @@ public final class RaidService implements Listener, TabExecutor {
 
     private void tick() {
         long now = System.currentTimeMillis();
+        if (blockJournal != null) WitherGimmicks.Blocks.flush(blockJournal);
         for (Run r : new ArrayList<>(runs.values())) {
             if (r.phase == 2) continue;
             if (r.phase == 1) {
@@ -1107,7 +1126,15 @@ public final class RaidService implements Listener, TabExecutor {
             if (!go) {
                 RaidGimmicks.Gimmick g = r.gimmick;
                 r.gimmick = null;
-                g.end(r, false);
+                try {
+                    g.end(r, false);
+                } catch (Throwable t) {
+                    plugin.getLogger().warning("[레이드] 기믹 마무리 오류: " + t);
+                    try {
+                        g.end(r, true);
+                    } catch (Throwable ignored) {
+                    }
+                }
                 b.setInvulnerable(false);
                 if (r.stunUntil <= now) b.setAI(true);
             }
@@ -1136,7 +1163,13 @@ public final class RaidService implements Listener, TabExecutor {
             }
             if (rem > at) continue;
             r.fired.add(i);
-            RaidGimmicks.Gimmick g = RaidGimmicks.create(plugin, s[1].trim(), r);
+            RaidGimmicks.Gimmick g;
+            try {
+                g = RaidGimmicks.create(plugin, s[1].trim(), r);
+            } catch (Throwable t) {
+                plugin.getLogger().warning("[레이드] 기믹 시작 오류 (" + s[1].trim() + "): " + t);
+                g = null;
+            }
             if (g == null) continue;
             b.setInvulnerable(true);
             b.setAI(false);
@@ -1175,7 +1208,12 @@ public final class RaidService implements Listener, TabExecutor {
                 : e.getDamager() instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Player ps ? ps : null;
         if (p == null) return;
         Run r = byPlayer.get(p.getUniqueId());
-        if (r != null && r.gimmick != null) r.gimmick.onAttack(r, p, e.getEntity());
+        if (r == null || r.gimmick == null) return;
+        try {
+            r.gimmick.onAttack(r, p, e.getEntity());
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[레이드] 기믹 공격 오류: " + t);
+        }
     }
 
     /** 기믹 물체 치기 (해골 · 수정 등 생물이 아닌 것) */
@@ -1183,7 +1221,19 @@ public final class RaidService implements Listener, TabExecutor {
     public void onPreAttack(io.papermc.paper.event.player.PrePlayerAttackEntityEvent e) {
         Run r = byPlayer.get(e.getPlayer().getUniqueId());
         if (r == null || r.gimmick == null) return;
-        if (r.gimmick.onPreAttack(r, e.getPlayer(), e.getAttacked())) e.setCancelled(true);
+        try {
+            if (r.gimmick.onPreAttack(r, e.getPlayer(), e.getAttacked())) e.setCancelled(true);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[레이드] 기믹 공격 오류: " + t);
+            e.setCancelled(true);
+        }
+    }
+
+    /** 기믹이 바꾼 블록은 캐거나 부술 수 없어요 (끝나면 원래대로 돌아가요) */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onGimmickBlockBreak(org.bukkit.event.block.BlockBreakEvent e) {
+        if (!WitherGimmicks.Blocks.JOURNAL.isEmpty() && WitherGimmicks.Blocks.JOURNAL.containsKey(WitherGimmicks.Blocks.key(e.getBlock().getLocation())))
+            e.setCancelled(true);
     }
 
     /** 기믹 블록 좌클릭 (스컬크 센서 등) */
@@ -1192,7 +1242,12 @@ public final class RaidService implements Listener, TabExecutor {
         if (e.getAction() != org.bukkit.event.block.Action.LEFT_CLICK_BLOCK || e.getClickedBlock() == null) return;
         Run r = byPlayer.get(e.getPlayer().getUniqueId());
         if (r == null || r.gimmick == null) return;
-        if (r.gimmick.onClickBlock(r, e.getPlayer(), e.getClickedBlock())) e.setCancelled(true);
+        try {
+            if (r.gimmick.onClickBlock(r, e.getPlayer(), e.getClickedBlock())) e.setCancelled(true);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[레이드] 기믹 클릭 오류: " + t);
+            e.setCancelled(true);
+        }
     }
 
     public static String job(Player p) {
@@ -1519,7 +1574,11 @@ public final class RaidService implements Listener, TabExecutor {
 
     private void cleanup(Run r) {
         if (r.gimmick != null) {
-            r.gimmick.end(r, true);
+            try {
+                r.gimmick.end(r, true);
+            } catch (Throwable t) {
+                plugin.getLogger().warning("[레이드] 기믹 정리 오류: " + t);
+            }
             r.gimmick = null;
         }
         if (r.boss != null && r.boss.isValid()) r.boss.remove();
