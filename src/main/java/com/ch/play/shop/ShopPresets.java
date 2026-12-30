@@ -34,7 +34,7 @@ final class ShopPresets {
         res.add(v(Material.STONE, 1, 2048));
         res.add(v(Material.COBBLED_DEEPSLATE, 1, 2048));
         res.add(v(Material.COAL, 4, 1024));
-        res.add(v(Material.COPPER_INGOT, 8, 512));
+        res.add(r(new ItemStack(Material.COPPER_INGOT), 8, 500, 512));
         res.add(v(Material.IRON_INGOT, 30, 512));
         res.add(v(Material.GOLD_INGOT, 45, 256));
         res.add(v(Material.REDSTONE, 3, 1024));
