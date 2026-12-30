@@ -203,10 +203,10 @@ final class DragonGimmicks {
             Player pp = prophet == null ? null : Bukkit.getPlayer(prophet);
             for (Player p : r.alive()) {
                 if (p == pp)
-                    p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&d&l당신이 예언자!"), Text.c("&7안전한 칸을 3초 보여줘요 · &f채팅으로 알려주세요"),
+                    p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&d&l당신이 예언자!"), Text.c(""),
                             net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1800), java.time.Duration.ofMillis(200))));
                 else
-                    p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&5예언자의 지도"), Text.c(pp == null ? "&7안전한 칸을 3초 보여줘요 · 외우세요" : "&d" + pp.getName() + "&7의 말을 듣고 &f안전한 칸&7에 서세요 &8(한 칸에 한 명)"),
+                    p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&5예언자의 지도"), Text.c(pp == null ? "" : "&7예언자: &d" + pp.getName()),
                             net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(2500), java.time.Duration.ofMillis(300))));
             }
             if (pp != null) pp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, (int) ((INTRO + SEE + MOVE + FALL) / 50), 10, false, false, false));
@@ -261,7 +261,7 @@ final class DragonGimmicks {
             } else if (stage == 1 && t >= INTRO + SEE) {
                 stage = 2;
                 for (Player p : r.online()) paint(p, cell -> (cell % N + cell / N) % 2 == 0 ? grid : grid2);
-                title(r, "&e움직이세요!", "&7" + (MOVE / 1000) + "초 뒤 무너져요");
+                title(r, "&e" + (MOVE / 1000) + "초", "");
             } else if (stage == 2 && t >= INTRO + SEE + MOVE) {
                 stage = 3;
                 Map<Integer, Integer> taken = new HashMap<>();
@@ -316,7 +316,7 @@ final class DragonGimmicks {
             List<Player> a = r.alive();
             this.limit = 8000 + 5000L * a.size();
             if (!a.isEmpty()) give(r, a.get(new Random().nextInt(a.size())));
-            title(r, "&5숨결 폭탄 돌리기", "&7모두 한 번씩 들고 &f마지막 사람&7이 드래곤에게! &8(들었던 사람에겐 안 넘어가요)");
+            title(r, "&5숨결 폭탄", "");
             sound(r, Sound.ENTITY_ENDER_DRAGON_SHOOT, 0.8f);
         }
 
@@ -331,9 +331,8 @@ final class DragonGimmicks {
             passAt = System.currentTimeMillis();
             p.setGlowing(true);
             p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 60, 0, false, false, false));
-            int left = remaining(r);
-            p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&d폭탄을 들었어요!"),
-                    Text.c(left > 0 ? "&7아직 안 든 사람 &f" + left + "명&7에게 닿으세요" : "&e드래곤에게 가져가세요!"),
+            p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&d폭탄!"),
+                    Text.c(""),
                     net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1500), java.time.Duration.ofMillis(200))));
         }
 
@@ -366,8 +365,7 @@ final class DragonGimmicks {
             if (left == 0) {
                 Location bl = r.boss != null && r.boss.isValid() ? r.boss.getLocation() : r.def.bossAt;
                 double dist = bl.toVector().subtract(h.getLocation().toVector()).setY(0).length();
-                h.sendActionBar(Text.c("&e드래곤까지 " + String.format("%.0f", Math.max(0, dist - 5)) + "칸"));
-                if (dist < 5.5) {
+                                if (dist < 5.5) {
                     result = 1;
                     return false;
                 }
@@ -457,7 +455,7 @@ final class DragonGimmicks {
                 for (int i = 0; i < N; i++) if (rnd.nextInt(3) == 0) press(i);
             } while (count() < 3);
             refresh();
-            title(r, "&5수정 회로 끄기", "&7수정을 치면 &f연결된 수정도 같이&7 켜지고 꺼져요 · 25초 안에 모두 끄기");
+            title(r, "&5수정 회로", "");
             sound(r, Sound.BLOCK_BEACON_POWER_SELECT, 0.8f);
         }
 
@@ -474,9 +472,7 @@ final class DragonGimmicks {
         private void refresh() {
             for (int i = 0; i < N; i++) {
                 StringBuilder s = new StringBuilder();
-                s.append(on[i] ? "&d&l" : "&8&l").append(NUM[i]).append(on[i] ? " &d켜짐" : " &8꺼짐").append("\n&7같이 바뀜: &f");
-                int[] l = link.get(i);
-                s.append(NUM[l[1]]).append(NUM[l[2]]);
+                s.append(on[i] ? "&d&l" : "&8&l").append(NUM[i]).append(on[i] ? " &d켜짐" : " &8꺼짐");
                 labels.get(i).text(Text.c(s.toString()));
                 EnderCrystal e = cs.get(i);
                 e.setBeamTarget(on[i] ? e.getLocation().add(0, 40, 0) : null);

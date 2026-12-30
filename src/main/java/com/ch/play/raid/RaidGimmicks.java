@@ -112,7 +112,7 @@ final class RaidGimmicks {
         Silence(CHPlay plugin, RaidService.Run r) {
             this.plugin = plugin;
             this.start = System.currentTimeMillis();
-            title(r, "&3숨죽이기", "&7워든이 진동을 들어요 · &f3초 뒤부터 움직이지 마세요");
+            title(r, "&3숨죽이기", "");
             sound(r, Sound.ENTITY_WARDEN_ROAR, 0.8f);
             for (Player p : r.alive())
                 p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, (int) ((PREP + LISTEN) / 50) + 20, 0, false, false, false));
@@ -156,7 +156,7 @@ final class RaidGimmicks {
             for (double i = 0; i < len; i += 0.7)
                 p.getWorld().spawnParticle(Particle.SONIC_BOOM, from.clone().add(d.clone().multiply(i)), 1, 0, 0, 0, 0);
             p.getWorld().playSound(p.getLocation(), Sound.ENTITY_WARDEN_SONIC_BOOM, 0.2f, 1f);
-            kill(plugin, p, "진동을 들켰어요! (웅크리고 천천히 움직이면 괜찮아요)");
+            kill(plugin, p, "진동을 들켰어요!");
         }
 
         @Override
@@ -222,7 +222,7 @@ final class RaidGimmicks {
                 labels.add(td);
             }
             refresh();
-            title(r, "&b영혼 등불 지키기", "&7도깨비불을 때려서 &f내 이름&7이 적힌 등불을 지키세요!");
+            title(r, "&b영혼 등불 지키기", "");
             sound(r, Sound.ENTITY_WARDEN_EMERGE, 1f);
             if (r.boss != null) r.boss.setAI(false);
         }
@@ -340,7 +340,7 @@ final class RaidGimmicks {
 
         Sonic(CHPlay plugin, RaidService.Run r) {
             this.plugin = plugin;
-            title(r, "&3음파 피하기", "&7표식이 찍힌 사람 &f뒤에&7 숨으세요!");
+            title(r, "&3음파 피하기", "");
             sound(r, Sound.ENTITY_WARDEN_ANGRY, 0.8f);
             next(r);
         }
@@ -363,8 +363,8 @@ final class RaidGimmicks {
             lastTarget = target.getUniqueId();
             target.setGlowing(true);
             for (Player p : r.online())
-                p.showTitle(net.kyori.adventure.title.Title.title(Text.c(p == target ? "&c표식: 나!" : "&e" + target.getName() + " &f뒤로!"),
-                        Text.c(p == target ? "&7동료들이 내 뒤에 숨을 수 있게 버티세요" : "&7워든 반대쪽, 바로 뒤에 붙으세요"),
+                p.showTitle(net.kyori.adventure.title.Title.title(Text.c(p == target ? "&c표식: 나!" : "&e표식: " + target.getName()),
+                        Text.c(""),
                         net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(2500), java.time.Duration.ofMillis(300))));
             sound(r, Sound.ENTITY_WARDEN_SONIC_CHARGE, 1f);
         }
@@ -415,7 +415,7 @@ final class RaidGimmicks {
                 double along = rel.dot(dir);
                 double side = rel.clone().subtract(dir.clone().multiply(along)).length();
                 boolean safe = along > 0.2 && along < 6 && side < 1.3;
-                if (!safe) kill(plugin, p, "음파에 맞았어요! (표식 대상 바로 뒤에 숨어야 해요)");
+                if (!safe) kill(plugin, p, "음파에 맞았어요!");
             }
             tg.setVelocity(dir.clone().multiply(0.6).setY(0.3));
         }
@@ -462,7 +462,7 @@ final class RaidGimmicks {
                     e.text(Text.c("&b" + nm + "&f의 센서\n&7좌클릭으로 부수기"));
                 }));
             }
-            title(r, "&3스컬크 센서 부수기", "&7내 이름이 적힌 센서를 20초 안에 부수세요!");
+            title(r, "&3스컬크 센서", "");
             sound(r, Sound.BLOCK_SCULK_SENSOR_CLICKING, 0.8f);
         }
 
@@ -504,7 +504,7 @@ final class RaidGimmicks {
                 for (Map.Entry<Location, UUID> e : owner.entrySet()) {
                     if (broken.contains(e.getKey())) continue;
                     Player p = Bukkit.getPlayer(e.getValue());
-                    if (p != null) kill(plugin, p, "센서가 울렸어요! (내 센서를 시간 안에 부숴야 해요)");
+                    if (p != null) kill(plugin, p, "센서가 울렸어요!");
                 }
                 return false;
             }

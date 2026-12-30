@@ -124,7 +124,7 @@ final class WitherGimmicks {
                 seq.add(new int[]{pi, col});
                 last = new int[]{pi, col};
             }
-            title(r, "&5세 머리의 명령", "&7머리가 외치는 &f번호 → 색&7 순서를 외우세요! 한 번만 알려줘요");
+            title(r, "&5세 머리의 명령", "");
             sound(r, Sound.ENTITY_WITHER_AMBIENT, 0.7f);
         }
 
@@ -156,7 +156,7 @@ final class WitherGimmicks {
                     execAt = now;
                     stepAt = now;
                     for (Player p : r.alive()) prev.put(p.getUniqueId(), padUnder(p));
-                    title(r, "&e이제 순서대로!", "&7자기 차례에 맞는 색 발판에 &f올라서세요 &8(틀리면 즉사)");
+                    title(r, "&e시작!", "");
                     skipDead(r);
                 }
                 return true;
@@ -232,7 +232,7 @@ final class WitherGimmicks {
 
         Trust(CHPlay plugin, RaidService.Run r) {
             this.plugin = plugin;
-            title(r, "&5거짓 해골", "&7믿을 머리의 해골만 &f쳐내세요 &8(믿지 말 머리 해골을 치면 즉사)");
+            title(r, "&5거짓 해골", "");
             sound(r, Sound.ENTITY_WITHER_AMBIENT, 1.2f);
             next(r, System.currentTimeMillis() + 1500);
         }
@@ -241,33 +241,14 @@ final class WitherGimmicks {
             round++;
             roundAt = at;
             trusted.clear();
-            int k = rnd.nextInt(3);
-            boolean believe = rnd.nextBoolean();
-            String msg;
-            if (round == 3) {
-                // 마지막 판: 두 번 꼬기
-                int k2 = (k + 1 + rnd.nextInt(2)) % 3;
-                if (believe) {
-                    for (int i = 0; i < 3; i++) if (i != k && i != k2) trusted.add(i);
-                    msg = CN[k] + "&f도 " + CN[k2] + "&f도 믿지 마라";
-                } else {
-                    trusted.add(k);
-                    trusted.add(k2);
-                    int other = 3 - k - k2;
-                    msg = CN[other] + "&f 말고는 다 믿어라";
-                }
-            } else if (believe) {
-                trusted.add(k);
-                msg = CN[k] + "&f 머리만 믿어라";
-            } else {
-                for (int i = 0; i < 3; i++) if (i != k) trusted.add(i);
-                msg = CN[k] + "&f 머리를 믿지 마라";
-            }
-            String m = msg;
+            // 판마다 거짓말하는 머리가 바뀌어요 (마지막 판은 둘). 아무것도 알려주지 않아요
+            int liar = rnd.nextInt(3);
+            int liar2 = round == ROUNDS ? (liar + 1 + rnd.nextInt(2)) % 3 : liar;
+            for (int i = 0; i < 3; i++) if (i != liar && i != liar2) trusted.add(i);
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 for (Player p : r.online())
-                    p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&f" + round + "판"), Text.c(m),
-                            net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(2300), java.time.Duration.ofMillis(200))));
+                    p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&f" + round + "판"), Text.c(""),
+                            net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1200), java.time.Duration.ofMillis(200))));
                 sound(r, Sound.ENTITY_WITHER_HURT, 0.6f);
             }, Math.max(1, (at - System.currentTimeMillis()) / 50));
             nextSpawn = at + ANNOUNCE;
@@ -326,6 +307,7 @@ final class WitherGimmicks {
                 hit.teleport(nl);
                 s.look().teleport(nl.clone().add(0, 0.2, 0));
                 dust(nl.clone().add(0, 0.3, 0), COL[s.color()], 1);
+                if (trusted.contains(s.color())) nl.getWorld().spawnParticle(Particle.SMOKE, nl.clone().add(0, 0.2, 0), 2, 0.05, 0.05, 0.05, 0);
             }
             if (t >= ANNOUNCE + FIRE && skulls.isEmpty() && t >= ANNOUNCE + FIRE + GAP) {
                 if (round >= ROUNDS || r.alive().isEmpty()) return false;
@@ -352,6 +334,9 @@ final class WitherGimmicks {
                 e.setPersistent(false);
                 e.setResponsive(true);
             });
+            boolean real = trusted.contains(c);
+            if (real) w.playSound(at, Sound.ENTITY_WITHER_SHOOT, 0.2f, 1.1f);
+            else look.setTransformation(new Transformation(new Vector3f(-0.35f, 0.35f, -0.35f), new AxisAngle4f((float) Math.PI, 1, 0, 0), new Vector3f(0.7f, 0.7f, 0.7f), new AxisAngle4f()));
             skulls.put(hit, new Skull(c, target.getUniqueId(), look));
         }
 
@@ -367,7 +352,7 @@ final class WitherGimmicks {
                 p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 0.2f, 1.2f);
                 p.sendActionBar(Text.c("&a막았어요!"));
             } else {
-                kill(plugin, p, "믿으면 안 되는 머리의 해골을 건드렸어요!");
+                kill(plugin, p, "가짜 해골이었어요!");
             }
             return true;
         }
@@ -431,7 +416,7 @@ final class WitherGimmicks {
             int t = 0;
             for (int i = 0; i < k; i++) t += pick.get(i);
             this.target = t;
-            title(r, "&5토템 숫자 맞추기", "&7숫자 합을 정확히 &e" + target + "&7! &f한 사람당 하나만 &8· 넘치면 즉사");
+            title(r, "&5토템 숫자", "&e" + target);
             sound(r, Sound.BLOCK_BEACON_ACTIVATE, 0.7f);
         }
 
@@ -448,7 +433,7 @@ final class WitherGimmicks {
             Integer v = value.get(base);
             if (v == null) return true;
             if (broke.contains(p.getUniqueId())) {
-                p.sendActionBar(Text.c("&c한 사람당 토템 하나만 부술 수 있어요"));
+                p.sendActionBar(Text.c("&c이미 하나 부쉈어요"));
                 return true;
             }
             broke.add(p.getUniqueId());
@@ -477,7 +462,7 @@ final class WitherGimmicks {
                 for (Player p : r.alive())
                     if (!broke.contains(p.getUniqueId())) {
                         anyNone = true;
-                        kill(plugin, p, "합이 모자랐어요! (토템을 안 부순 사람)");
+                        kill(plugin, p, "합이 모자랐어요!");
                     }
                 if (!anyNone) for (Player p : r.alive()) hurt(p, 0.5);
                 return false;
@@ -525,7 +510,7 @@ final class WitherGimmicks {
                 if (q != null) put(q, ground(c, -Math.cos(ang) * 4.5, -Math.sin(ang) * 4.5), c);
                 pairs.add(new UUID[]{p.getUniqueId(), q == null ? null : q.getUniqueId()});
             }
-            title(r, "&5얽힌 사슬", "&712초 안에 꼬인 사슬을 &f풀으세요 &8(길이 6~12칸 · 서로 겹치면 즉사)");
+            title(r, "&5얽힌 사슬", "");
             sound(r, Sound.BLOCK_CHAIN_PLACE, 0.6f);
         }
 
@@ -564,7 +549,7 @@ final class WitherGimmicks {
                     for (double i = 0; i < len; i += 0.6)
                         a.getWorld().spawnParticle(Particle.DUST, a.clone().add(d.clone().multiply(i)).add(0, 1, 0), 1, 0, 0, 0, 0, new Particle.DustOptions(col, 1.1f));
                 }
-                String bar = (len < MIN ? "&c너무 짧아요 " : len > MAX ? "&c너무 길어요 " : "&a길이 OK ") + "&7" + String.format("%.1f", len) + "칸";
+                String bar = "&7사슬 " + String.format("%.1f", len) + "칸";
                 for (UUID id : pr) {
                     Player p = id == null ? null : Bukkit.getPlayer(id);
                     if (p != null) p.sendActionBar(Text.c(bar));
