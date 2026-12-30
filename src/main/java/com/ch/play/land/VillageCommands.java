@@ -56,7 +56,7 @@ public final class VillageCommands implements TabExecutor {
         }
         Plot mine = vs().of(p.getUniqueId());
         if (args.length == 0) {
-            if (mine != null) new VillageGui(plugin, VillageGui.Page.MANAGE, p, mine, null).open(p);
+            if (mine != null && !plugin.villageNet().open(p)) new VillageGui(plugin, VillageGui.Page.MANAGE, p, mine, null).open(p);
             else help(p);
             return true;
         }

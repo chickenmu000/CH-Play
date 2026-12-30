@@ -35,5 +35,6 @@ public final class VillageChatListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         if (plugin.villages() != null) plugin.villages().quitChat(e.getPlayer().getUniqueId());
+        if (plugin.villageNet() != null) plugin.villageNet().close(e.getPlayer().getUniqueId());
     }
 }

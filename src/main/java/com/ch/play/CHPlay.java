@@ -104,6 +104,7 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(bgm, this);
         if (getCommand("브금") != null) getCommand("브금").setExecutor(bgm);
         getServer().getPluginManager().registerEvents(new com.ch.play.bgm.ZoneBanners(this), this);
+        villageNet = new com.ch.play.land.VillageNet(this);
         VillageCommands vc = new VillageCommands(this);
         getServer().getPluginManager().registerEvents(new com.ch.play.land.VillageChatListener(this), this);
         for (String n : new String[]{"마을", "마을목록", "마을관리", "마을채팅"}) {
@@ -578,6 +579,8 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.life.PalBedService beds() { return beds; }
     private com.ch.play.pal.BreedService breeding;
     public com.ch.play.pal.BreedService breeding() { return breeding; }
+    private com.ch.play.land.VillageNet villageNet;
+    public com.ch.play.land.VillageNet villageNet() { return villageNet; }
     public com.ch.play.life.ElevatorService elevators() { return elevators; }
 
     private com.ch.play.enchant.EnchantService enchants;
