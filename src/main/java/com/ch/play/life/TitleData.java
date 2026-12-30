@@ -10,7 +10,7 @@ final class TitleData {
         new T("collector", "펠 수집가", '\uEB00', false, "펠 50마리 포획"),
         new T("hunter", "펠 사냥꾼", '\uEB01', false, "펠 300마리 포획"),
         new T("pal_doctor", "펠 박사", '\uEB02', false, "도감 20종"),
-        new T("pal_master", "펠 마스터", '\uEB03', false, "도감 50종"),
+        new T("pal_master", "펠 마스터", '\uEB03', false, "도감 30종"),
         new T("pioneer", "개척자", '\uEB04', false, "개척 레벨 10"),
         new T("legend_pioneer", "전설의 개척자", '\uEB05', false, "개척 레벨 30"),
         new T("chef", "요리사", '\uEB06', false, "요리 50번"),

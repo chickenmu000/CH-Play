@@ -374,7 +374,15 @@ public final class AchievementService implements TabExecutor {
             a.icon = m == null ? Material.BOOK : m;
             list.put(id, a);
         }
-        if (titlePack()) save();
+        boolean ch = titlePack();
+        // 펠이 34종뿐이라 도감 50종은 못 깨요 → 30종
+        Ach master = list.get("dex_50");
+        if (master != null && master.goal == 50) {
+            master.goal = 30;
+            master.desc = "도감에 펠 30종류";
+            ch = true;
+        }
+        if (ch) save();
     }
 
     /** 픽셀아트 칭호: 새 업적을 넣고, 칭호 표시를 그림으로 바꿔요. 바뀌었으면 true */
@@ -469,7 +477,7 @@ public final class AchievementService implements TabExecutor {
         def("catch_50", "펠 수집가", "펠을 50마리 잡아요", "capture", 50, Material.ENDER_PEARL, "collector", "&a[펠 수집가]", 3000, 300);
         def("catch_300", "펠 사냥꾼", "펠을 300마리 잡아요", "capture", 300, Material.ENDER_EYE, "hunter", "&b[펠 사냥꾼]", 15000, 1000);
         def("dex_20", "펠 박사", "도감에 펠 20종류", "dex", 20, Material.BOOK, "pal_doctor", "&b[펠 박사]", 5000, 500);
-        def("dex_50", "펠 마스터", "도감에 펠 50종류", "dex", 50, Material.ENCHANTED_BOOK, "pal_master", "&d[펠 마스터]", 20000, 2000);
+        def("dex_50", "펠 마스터", "도감에 펠 30종류", "dex", 30, Material.ENCHANTED_BOOK, "pal_master", "&d[펠 마스터]", 20000, 2000);
         def("level_10", "개척자", "개척 레벨 10", "level", 10, Material.COMPASS, "pioneer", "&b[개척자]", 5000, 0);
         def("level_30", "전설의 개척자", "개척 레벨 30", "level", 30, Material.RECOVERY_COMPASS, "legend_pioneer", "&6[전설의 개척자]", 30000, 0);
         def("cook_50", "요리사", "요리를 50번 완성해요", "cook", 50, Material.SMOKER, "chef", "&6[요리사]", 3000, 300);
