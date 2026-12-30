@@ -115,7 +115,7 @@ public final class FoodGui implements InventoryHolder, StationMenu {
         set(45, Text.item(Material.OAK_DOOR, "&7◀ 작업장 관리", List.of()), (p, c) ->
                 Bukkit.getScheduler().runTask(plugin, () -> new StationAdminGui(plugin, StationAdminGui.Page.LIST, null).open(p)));
         set(46, Text.item(Material.CLOCK, "&e배고픔 줄어드는 속도 &f" + Text.money(food().perMinute) + "/분", List.of(
-                "&7일할 때 1분에 줄어드는 배고픔 (100 = 배부름)", "&8근처에 아무도 없으면 1/10", "", "&e클릭: 입력")), (p, c) ->
+                "&7일할 때 1분에 줄어드는 배고픔 (100 = 배부름)", "&8근처에 아무도 없어도 그대로 줄어요", "", "&e클릭: 입력")), (p, c) ->
                 ask(p, "&f1분에 줄어드는 배고픔을 입력하세요. &7(예: 2)", d -> food().perMinute = Math.max(0, d)));
         set(47, Text.item(Material.BOWL, "&e먹기 시작 &f" + Text.money(food().eatBelow) + " 아래", List.of(
                 "&7배고픔이 이 값보다 낮아지면 음식통에서 먹어요", "", "&e클릭: 입력")), (p, c) ->

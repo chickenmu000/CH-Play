@@ -29,7 +29,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * 설치된 작업장 (stations.yml) · 1초마다 생산
  *
  * 속도 = 배치된 펠마다 (1 + (작업 레벨 - 1) × 0.15) 를 더한 값
- * 근처(32칸)에 아무도 없으면 1/10 속도로 계산만 하고, 펠 몹 · 글씨도 치워요.
+ * 근처(32칸)에 아무도 없으면 펠 몹 · 글씨는 치우고 계산만 해요 (속도는 config station.away-speed, 기본 1 = 그대로).
  * 보관함(5칸)이 가득 차면 생산을 멈추고 "가득 찼어요" 를 띄워요.
  */
 public final class StationService {
@@ -471,7 +471,8 @@ public final class StationService {
             // 연구: 작업장 속도 · 펠 컨디션 (작업장 주인 기준)
             double perkSpeed = 1 + 0.05 * com.ch.play.tech.Perks.tier(plugin, st.owner, com.ch.play.tech.Perks.Kind.SPEED);
             double perkCond = Math.max(0, 1 - 0.05 * com.ch.play.tech.Perks.tier(plugin, st.owner, com.ch.play.tech.Perks.Kind.CONDITION));
-            double drain = food.perMinute / 60.0 * (st.active ? 1 : 0.1) * perkCond;
+            double away = st.active ? 1 : awaySpeed();
+            double drain = food.perMinute / 60.0 * away * perkCond;
 
             double rate = 0;
             double luck = 0;
@@ -521,7 +522,7 @@ public final class StationService {
                     hungry = true;
                     continue;
                 }
-                double awake = plugin.fatigue().tick(op, plot, w, working, st.active, inBed, perkCond);
+                double awake = plugin.fatigue().tick(op, plot, w, working, st.active || awayFull(), inBed, perkCond);
                 if (awake <= 0) {
                     sleeping++;
                     continue;
@@ -534,7 +535,7 @@ public final class StationService {
             st.sleeping = sleeping;
             st.luck = st.workers.isEmpty() ? 0 : Math.min(1, luck / st.workers.size());
             rate *= perkSpeed;
-            if (!st.active) rate /= 10.0;
+            rate *= away;
             st.rate = rate;
 
             int seconds = t == null ? 1 : craft ? recipeSeconds(st) : t.seconds();
@@ -588,6 +589,15 @@ public final class StationService {
             plugin.food().cleanup();
             plugin.food().saveIfDirty();
         }
+    }
+
+    /** 근처에 아무도 없을 때 속도 배수 (기본 1 = 그대로 일해요) */
+    public double awaySpeed() {
+        return Math.max(0, Math.min(1, plugin.getConfig().getDouble("station.away-speed", 1.0)));
+    }
+
+    public boolean awayFull() {
+        return awaySpeed() >= 1;
     }
 
     private static boolean playerNear(World w, Station st) {

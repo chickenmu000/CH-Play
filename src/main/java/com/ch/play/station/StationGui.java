@@ -158,7 +158,7 @@ public final class StationGui implements InventoryHolder, StationMenu {
         info.add("&7" + StationType.tierName(t.tier) + " " + t.work.korean + " 작업장");
         info.add("&7배치할 수 있는 펠: &f" + t.work.korean + " " + t.level + "레벨 이상");
         info.add("&7펠: &f" + station.workers.size() + "/" + t.slots);
-        info.add("&7속도: &f×" + Text.money(station.rate()) + (station.active() ? "" : " &8(근처에 아무도 없어서 1/10)"));
+        info.add("&7속도: &f×" + Text.money(station.rate()) + (station.active() || plugin.stations().awayFull() ? "" : " &8(근처에 아무도 없어서 느려요)"));
         info.add("&7" + svc.status(station, t));
         if (craft) {
             info.add("&7재료를 넣어 두면 펠이 계속 만들어요.");

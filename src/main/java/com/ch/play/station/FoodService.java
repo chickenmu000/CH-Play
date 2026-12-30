@@ -536,7 +536,7 @@ public final class FoodService {
                 dishes-only: false
 
                 hunger:
-                  # 일할 때 1분에 줄어드는 배고픔 (근처에 아무도 없으면 1/10)
+                  # 일할 때 1분에 줄어드는 배고픔 (근처에 아무도 없어도 그대로)
                   per-minute: 2
                   # 이 아래로 떨어지면 같은 땅의 음식통에서 하나씩 먹어요
                   eat-below: 60

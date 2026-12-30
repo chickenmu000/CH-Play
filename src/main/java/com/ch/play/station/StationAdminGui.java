@@ -144,7 +144,7 @@ public final class StationAdminGui implements InventoryHolder, StationMenu {
                 "&f3. &7플레이어가 자기 땅에 설치 → 우클릭 → 펠 배치",
                 "",
                 "&7속도 = 펠마다 1 + (작업 레벨 - 1) × 0.15",
-                "&7근처 32칸에 아무도 없으면 1/10 속도")));
+                "&7근처에 아무도 없어도 그대로 일해요 (config station.away-speed)")));
     }
 
     // ------------------------------------------------------------------ EDIT

@@ -136,7 +136,7 @@ public final class StationNet {
         }
         String msg = String.join("|",
                 "st", c(st.key), c(t.name), c(StationType.tierName(t.tier) + " " + (ranch ? "목장" : craft ? "제작대" : t.work.korean + " 작업장")),
-                c(svc.status(st, t)), Text.money(st.rate()), st.active() ? "1" : "0", String.valueOf(pct), st.full() ? "1" : "0",
+                c(svc.status(st, t)), Text.money(st.rate()), (st.active() || svc.awayFull()) ? "1" : "0", String.valueOf(pct), st.full() ? "1" : "0",
                 craft ? "1" : ranch ? "2" : "0", String.valueOf(t.slots), String.valueOf(sec),
                 workers.toString(), store.toString(), info.toString(), recipe, ings, inputs.toString(),
                 c(CaptureService.spec(t.icon(t.name, java.util.List.of()))));
