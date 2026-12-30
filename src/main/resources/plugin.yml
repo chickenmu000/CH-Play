@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.85.2'
+version: '2.86.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -33,6 +33,13 @@ commands:
   지휘자:
     description: 지휘자가 연주하면 같이 시작 (합주)
     usage: /지휘자 [이름]
+  경매장:
+    description: 경매장 (즉시 구매)
+    usage: /경매장 [등록 <가격>|내물건]
+  경매장관리:
+    description: 경매장 관리
+    permission: chplay.admin
+    usage: /경매장관리 [목록|내리기]
   아이템DB:
     description: 치킨월드 아이템 모아 보기 · 받기 (관리자)
     permission: chplay.admin

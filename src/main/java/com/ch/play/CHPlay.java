@@ -78,6 +78,8 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.guide.GuideService guide() { return guide; }
     private com.ch.play.itemdb.ItemDbService itemDb;
     public com.ch.play.itemdb.ItemDbService itemDb() { return itemDb; }
+    private com.ch.play.auction.AuctionService auction;
+    public com.ch.play.auction.AuctionService auction() { return auction; }
     public com.ch.play.mail.MailService mail() { return mail; }
     public com.ch.play.cosbox.ToolSkinService toolSkins() { return toolSkins; }
     public com.ch.play.cosbox.CosBoxService cosBox() { return cosBox; }
@@ -175,6 +177,16 @@ public final class CHPlay extends JavaPlugin {
             if (pc != null) {
                 pc.setExecutor(furniture);
                 pc.setTabCompleter(furniture);
+            }
+        }
+        // 경매장
+        auction = new com.ch.play.auction.AuctionService(this);
+        getServer().getPluginManager().registerEvents(auction, this);
+        for (String n : new String[]{"경매장", "경매장관리"}) {
+            PluginCommand pc = getCommand(n);
+            if (pc != null) {
+                pc.setExecutor(auction);
+                pc.setTabCompleter(auction);
             }
         }
         // 아이템 DB (관리자)
@@ -500,6 +512,7 @@ public final class CHPlay extends JavaPlugin {
     public void onDisable() {
         if (campfire != null) campfire.shutdown();
         try { if (guide != null) guide.shutdown(); } catch (Throwable ignored) {}
+        try { if (auction != null) auction.shutdown(); } catch (Throwable ignored) {}
         if (music != null) music.shutdown();
         if (raids != null) raids.shutdown();
         try { if (trades != null) trades.cancelAll(); } catch (Throwable ignored) {}

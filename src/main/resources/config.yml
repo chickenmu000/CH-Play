@@ -377,3 +377,12 @@ guide:
   bench-ref: "station:제작_하급"
   title-id: guide_rookie
   title: "&a[새내기 탈출]"
+
+# 경매장 (즉시 구매)
+auction:
+  fee: 0.05            # 팔리면 판매자가 내는 수수료 (5%)
+  max-listings: 10     # 한 사람이 한 번에 올릴 수 있는 수
+  hours: 48            # 판매 기간 (끝나면 우편함으로 돌려줘요)
+  min-price: 1
+  max-price: 1000000000
+  blocked-materials: []  # 못 올리는 아이템 재료 (예: [BEDROCK])
