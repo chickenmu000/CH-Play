@@ -803,12 +803,28 @@ public final class RaidService implements Listener, TabExecutor {
         else if (busy != null) note = "다른 파티가 도전 중이에요 (" + (Math.max(0, busy.endAt - System.currentTimeMillis()) / 60000 + 1) + "분 이내)";
         else if (d.arena == null || d.bossAt == null) note = "아직 준비 중인 레이드예요";
         else if (mem.size() < minParty()) note = "파티원이 " + minParty() + "명 이상이어야 해요 · /파티 초대 <이름>";
+        else if (bards(mem) > 1) note = "바드는 파티에 한 명만 입장할 수 있어요";
         else if (!leader) note = "파티장만 입장할 수 있어요";
         else note = "";
         Net.send(p, "raid_open|" + d.id + "|" + clean(d.stage) + "|" + clean(d.boss) + "|" + d.level + "|" + (leader ? 1 : 0)
                 + "|" + todayCount(p.getUniqueId()) + "|" + dailyMax() + "|" + ms + "|" + rw + "|" + clean(note) + "|" + d.time
                 + "|" + page + "|" + all.size() + "|" + (locked ? 1 : 0) + "|" + clean(lockText) + gearFields(p, d));
         viewing.put(p.getUniqueId(), d.id);
+    }
+
+    /** 파티에서 바드(힐링 스태프를 낀 사람) 수 */
+    private int bards(List<UUID> members) {
+        int n = 0;
+        try {
+            com.ch.rpgcore.CHRPGCore core = com.ch.rpgcore.CHRPGCore.get();
+            if (core == null) return 0;
+            for (UUID u : members) {
+                Player m = Bukkit.getPlayer(u);
+                if (m != null && core.job(m) == com.ch.rpgcore.equip.WeaponType.HARP) n++;
+            }
+        } catch (Throwable ignored) {
+        }
+        return n;
     }
 
     private String gearFields(Player p, Def d) {
@@ -871,6 +887,10 @@ public final class RaidService implements Listener, TabExecutor {
         }
         if (!party.leader().equals(p.getUniqueId())) {
             deny(p, "파티장만 입장할 수 있어요.");
+            return;
+        }
+        if (bards(party.members()) > 1) {
+            deny(p, "바드는 파티에 한 명만 입장할 수 있어요.");
             return;
         }
         List<Player> ps = new ArrayList<>();
