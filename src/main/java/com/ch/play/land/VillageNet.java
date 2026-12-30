@@ -16,10 +16,14 @@ import java.util.*;
  *  vg|열기|마을이름|이장이름|인원|최대|크기|공개(1/0)|이번주♥|누적♥|내 직책|내 관리권한(비트)|방문자 권한(비트)|주민 행...|직책 행...
  *    주민 행: uuid¤이름¤직책¤직책 이름¤색¤접속(1/0)¤알바 남은 시간(분, -1)   (¦ 로 이어요)
  *    직책 행: 직책¤이름¤기본 이름¤인원¤땅 권한(비트)¤관리 권한(비트)¤아이콘 spec    (¦)
+ *    + 업그레이드: 땅단계|땅최대|지금크기|다음크기(0=최대)|돈|재료 · 인원단계|인원최대|지금인원|다음인원|돈|재료
+ *      |내돈(-1=돈 없음)|단계합|해금(색,글,효과,시간)|이름색|입장글|입장효과|시간|색목록|효과목록|시간목록
+ *      재료 행: spec¤이름¤필요¤가진 (¦) · 목록 행: 키¤이름 (¦)
  *  vg_msg|글  ·  vg_close
  * 클라 → 서버
  *  vg_role|uuid|직책|일수 · vg_kick|uuid · vg_transfer|uuid · vg_open · vg_visitor|권한 · vg_rp|직책|권한 · vg_rd|직책|관리권한
  *  vg_rname|직책|이름 · vg_rdefault|직책 · vg_spawn · vg_go · vg_invite|닉 · vg_rename|이름 · vg_leave · vg_close
+ *  vg_up|SIZE/MEMBERS (두 번) · vg_deco|color/message/effect/time|값 (빈칸 = 끄기)
  */
 public final class VillageNet {
 
@@ -87,8 +91,41 @@ public final class VillageNet {
         }
         String size = v.sizeX() + "x" + v.sizeZ();
         Net.send(p, String.join("|", "vg", first ? "1" : "0", c(v.name), c(v.ownerName), String.valueOf(v.trusted.size() + 1),
-                String.valueOf(vs().maxMembers() + 1), size, v.open ? "1" : "0", String.valueOf(vs().weekLikes(v)), String.valueOf(v.likes),
-                my.name(), String.valueOf(bits(v.dutiesOf(my))), String.valueOf(bits(v.visitor)), mem.toString(), roles.toString()));
+                String.valueOf(vs().maxMembers(v) + 1), size, v.open ? "1" : "0", String.valueOf(vs().weekLikes(v)), String.valueOf(v.likes),
+                my.name(), String.valueOf(bits(v.dutiesOf(my))), String.valueOf(bits(v.visitor)), mem.toString(), roles.toString(),
+                upgradeFields(p, v)));
+    }
+
+    private String upgradeFields(Player p, Plot v) {
+        VillageUpgrades up = plugin.villageUpgrades();
+        List<String> f = new ArrayList<>();
+        for (VillageUpgrades.Kind k : VillageUpgrades.Kind.values()) {
+            var st = up.next(v, k);
+            f.add(String.valueOf(up.level(v, k)));
+            f.add(String.valueOf(up.steps(k).size()));
+            f.add(String.valueOf(k == VillageUpgrades.Kind.SIZE ? v.sizeX() : up.people(v)));
+            f.add(String.valueOf(st == null ? 0 : st.value()));
+            f.add(String.valueOf(st == null ? 0 : st.money()));
+            StringJoiner items = new StringJoiner(L);
+            if (st != null) for (Map.Entry<String, Integer> en : st.items().entrySet())
+                items.add(String.join(F, c(CaptureService.spec(VillageUpgrades.itemOf(en.getKey()))), c(VillageUpgrades.itemName(en.getKey())),
+                        String.valueOf(en.getValue()), String.valueOf(VillageUpgrades.count(p, en.getKey()))));
+            f.add(items.toString());
+        }
+        boolean eco = plugin.economy() != null && plugin.economy().ok();
+        f.add(eco ? String.valueOf((long) Math.floor(plugin.economy().balance(p))) : "-1");
+        f.add(String.valueOf(up.total(v)));
+        f.add(up.unlockAt("color") + "," + up.unlockAt("message") + "," + up.unlockAt("effect") + "," + up.unlockAt("time"));
+        f.add(c(v.nameColor));
+        f.add(c(v.enterMsg));
+        f.add(c(v.enterFx));
+        f.add(c(v.timeLock));
+        for (Map<String, String> m : List.of(VillageUpgrades.COLORS, VillageUpgrades.EFFECTS, VillageUpgrades.TIMES)) {
+            StringJoiner j = new StringJoiner(L);
+            for (Map.Entry<String, String> en : m.entrySet()) j.add(en.getKey() + F + en.getValue());
+            f.add(j.toString());
+        }
+        return String.join("|", f);
     }
 
     private void tell(Player p, String m) {
@@ -241,6 +278,23 @@ public final class VillageNet {
                 return;
             }
             case "vg_invite" -> vs().invite(p, arg1.trim());
+            case "vg_up" -> {
+                VillageUpgrades.Kind k = VillageUpgrades.Kind.parse(arg1);
+                VillageUpgrades up = plugin.villageUpgrades();
+                var st = k == null ? null : up.next(v, k);
+                if (k == null || st == null) tell(p, "&7이미 마지막 단계예요.");
+                else if (!v.duty(me, VillageRole.Duty.SETTINGS)) tell(p, "&c'마을 설정' 권한이 있어야 해요.");
+                else if (!confirm(p, "up" + k)) tell(p, "&e한 번 더 누르면 " + k.korean + "! " + VillageCommands.cost(st));
+                else {
+                    String err = up.upgrade(p, v, k);
+                    tell(p, err == null ? "&a" + k.korean + " 완료!" : "&c" + err);
+                }
+            }
+            case "vg_deco" -> {
+                String err = plugin.villageUpgrades().decorate(p, v, arg1, arg2);
+                if (err != null) tell(p, "&c" + err);
+                else tell(p, "&a꾸미기를 바꿨어요.");
+            }
             case "vg_rename" -> {
                 String n = arg1.trim();
                 String bad = VillageService.checkName(n);

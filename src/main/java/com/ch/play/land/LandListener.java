@@ -367,13 +367,17 @@ public final class LandListener implements Listener {
         int id = plot == null ? -1 : plot.id;
         Integer prev = lastPlot.put(p.getUniqueId(), id);
         if (prev != null && prev == id) return;
+        if (plugin.villageUpgrades() != null) {
+            Plot before = prev == null || prev < 0 ? null : plots().get(prev);
+            plugin.villageUpgrades().moved(p, plot, before == null || !before.village || before != plot);
+        }
         if (plot == null) {
             if (prev != null && prev != -1) p.sendActionBar(Text.c("&7거주구역 땅을 벗어났어요"));
             return;
         }
         if (plot.village) {
             boolean mine = plot.member(p.getUniqueId());
-            p.sendActionBar(Text.c((mine ? "&a" : "&f") + plot.name + " &7마을 &8(촌장 " + plot.ownerName + ")" + (mine ? "" : " &7- 방문 중")));
+            p.sendActionBar(Text.c(plot.colored(mine ? "&a" : "&f") + " &7마을 &8(촌장 " + plot.ownerName + ")" + (mine ? "" : " &7- 방문 중")));
             return;
         }
         if (!plot.owned()) {

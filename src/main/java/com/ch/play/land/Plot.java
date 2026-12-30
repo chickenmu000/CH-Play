@@ -16,7 +16,8 @@ public final class Plot {
 
     public final int id;
     public final String world;
-    public final int minX, minZ, maxX, maxZ;
+    /** 마을 땅 넓히기 때 바뀌어요 (PlotManager.resize) */
+    public int minX, minZ, maxX, maxZ;
     public double price;
 
     public UUID owner;
@@ -52,6 +53,17 @@ public final class Plot {
     /** 직책별 땅 권한 · 관리 권한 (없으면 기본값) */
     public final java.util.Map<VillageRole, java.util.EnumSet<Perm>> rolePerms = new java.util.EnumMap<>(VillageRole.class);
     public final java.util.Map<VillageRole, java.util.EnumSet<VillageRole.Duty>> roleDuties = new java.util.EnumMap<>(VillageRole.class);
+    // ---- 마을 업그레이드 · 꾸미기 (VillageUpgrades)
+    /** 땅 단계 · 인원 단계 (1부터, 0 = 아직 안 정함 → 처음 볼 때 지금 크기 · 인원에 맞춰요) */
+    public int sizeLv, memberLv;
+    /** 이름 색 (색 코드 한 글자, 빈칸 = 기본) · 입장 글 · 입장 효과 · 시간 고정 */
+    public String nameColor = "", enterMsg = "", enterFx = "", timeLock = "";
+
+    /** 색 붙인 마을 이름 (& 코드) */
+    public String colored(String def) {
+        return (nameColor == null || nameColor.isEmpty() ? def : "&" + nameColor) + name;
+    }
+
     /** 알바 끝나는 시각 */
     public final java.util.Map<UUID, Long> partUntil = new java.util.HashMap<>();
 

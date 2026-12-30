@@ -1,6 +1,7 @@
 package com.ch.play.land;
 
 import com.ch.play.CHPlay;
+import com.ch.play.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -164,6 +165,64 @@ public final class VillageCommands implements TabExecutor {
                 plugin.plots().save();
                 plugin.msg(p, "&a마을 이름: &f" + n);
             }
+            case "업그레이드", "발전" -> {
+                VillageUpgrades up = plugin.villageUpgrades();
+                if (mine == null) {
+                    plugin.msg(p, "&7마을이 없어요.");
+                    return true;
+                }
+                VillageUpgrades.Kind k = args.length > 1 ? VillageUpgrades.Kind.parse(args[1]) : null;
+                if (k == null) {
+                    for (VillageUpgrades.Kind kk : VillageUpgrades.Kind.values()) {
+                        var st = up.next(mine, kk);
+                        int lv = up.level(mine, kk), max = up.steps(kk).size();
+                        String cur = kk == VillageUpgrades.Kind.SIZE ? mine.sizeX() + "x" + mine.sizeZ() : up.people(mine) + "명";
+                        plugin.msg(p, "&e" + kk.korean + " &f" + lv + "/" + max + "단계 &7(" + cur + ")"
+                                + (st == null ? " &a최대" : " &7→ 다음 &f" + (kk == VillageUpgrades.Kind.SIZE ? st.value() + "x" + st.value() : st.value() + "명") + " &7: " + cost(st)));
+                    }
+                    plugin.msg(p, "&7/마을 업그레이드 땅 &8· &7/마을 업그레이드 인원 &8(10초 안에 두 번)");
+                    return true;
+                }
+                String key = "up" + k;
+                Long at = upArmed.get(p.getUniqueId() + key);
+                if (at == null || System.currentTimeMillis() - at > 10_000) {
+                    var st = up.next(mine, k);
+                    if (st == null) {
+                        plugin.msg(p, "&7이미 마지막 단계예요.");
+                        return true;
+                    }
+                    upArmed.put(p.getUniqueId() + key, System.currentTimeMillis());
+                    plugin.msg(p, "&e" + k.korean + ": " + cost(st) + " &f를 내요. 10초 안에 한 번 더 입력하세요.");
+                    return true;
+                }
+                upArmed.remove(p.getUniqueId() + key);
+                String err = up.upgrade(p, mine, k);
+                if (err != null) plugin.msg(p, "&c" + err);
+            }
+            case "꾸미기" -> {
+                VillageUpgrades up = plugin.villageUpgrades();
+                if (mine == null) {
+                    plugin.msg(p, "&7마을이 없어요.");
+                    return true;
+                }
+                if (args.length < 2) {
+                    plugin.msg(p, "&d마을 꾸미기 &7(업그레이드 단계 합 " + up.total(mine) + ")");
+                    plugin.msg(p, lockLine(mine, "color") + " &f/마을 꾸미기 색 <" + String.join("/", VillageUpgrades.COLORS.values()) + "/끄기>");
+                    plugin.msg(p, lockLine(mine, "message") + " &f/마을 꾸미기 입장글 <글/끄기>");
+                    plugin.msg(p, lockLine(mine, "effect") + " &f/마을 꾸미기 효과 <" + String.join("/", VillageUpgrades.EFFECTS.values()) + "/끄기>");
+                    plugin.msg(p, lockLine(mine, "time") + " &f/마을 꾸미기 시간 <" + String.join("/", VillageUpgrades.TIMES.values()) + "/끄기>");
+                    return true;
+                }
+                String what = switch (args[1]) {
+                    case "색", "이름색" -> "color";
+                    case "입장글", "글", "메시지" -> "message";
+                    case "효과", "입장효과" -> "effect";
+                    case "시간" -> "time";
+                    default -> "";
+                };
+                String err = up.decorate(p, mine, what, rest(args, 2));
+                if (err != null) plugin.msg(p, "&c" + err);
+            }
             case "정보" -> {
                 Plot v = vs().at(p.getLocation());
                 if (v == null) v = mine;
@@ -205,12 +264,13 @@ public final class VillageCommands implements TabExecutor {
 
     private void help(Player p) {
         plugin.msg(p, "&a마을 &7명령어");
-        plugin.msg(p, "&f/마을 생성 <이름> &7- 100x100 평지 마을 만들기");
+        plugin.msg(p, "&f/마을 생성 <이름> &7- 평지 마을 만들기");
         plugin.msg(p, "&f/마을 &7- 관리 창 (주민 · 권한) &8| &f/마을 이동");
         plugin.msg(p, "&f/마을 초대 <닉> &7· &f추방 <닉> &7· &f수락 &7· &f거절 &7· &f나가기");
         plugin.msg(p, "&f/마을 직책 <닉> <직책> [알바 일수] &7· &f이장넘기기 <닉>");
         plugin.msg(p, "&f/마을채팅 &7- 마을 채팅 켜기 · 끄기 &8| &f/마을채팅 <말> &7- 한 번만");
         plugin.msg(p, "&f/마을 스폰설정 &7· &f공개 &7· &f이름 <새이름> &7· &f정보 &7· &f삭제");
+        plugin.msg(p, "&f/마을 업그레이드 [땅|인원] &7- 땅 넓히기 · 인원 늘리기 &8| &f/마을 꾸미기");
         plugin.msg(p, "&f/마을목록 &7- 모든 마을 보기 · 방문 · 우클릭 좋아요");
         plugin.msg(p, "&f/마을 좋아요 &7- 지금 있는 마을에 ♥ (마을마다 하루 한 번)");
     }
@@ -242,11 +302,36 @@ public final class VillageCommands implements TabExecutor {
     }
 
     @Override
+    private final Map<String, Long> upArmed = new HashMap<>();
+
+    public static String cost(VillageUpgrades.Step st) {
+        List<String> parts = new ArrayList<>();
+        if (st.money() > 0) parts.add("&6" + Text.money(st.money()) + "원");
+        for (Map.Entry<String, Integer> en : st.items().entrySet()) parts.add("&f" + VillageUpgrades.itemName(en.getKey()) + " " + en.getValue());
+        return parts.isEmpty() ? "&a무료" : String.join(" &7+ ", parts);
+    }
+
+    private String lockLine(Plot v, String d) {
+        VillageUpgrades up = plugin.villageUpgrades();
+        return up.unlocked(v, d) ? "&a✔ " + VillageUpgrades.decoName(d) : "&8[잠김] " + VillageUpgrades.decoName(d) + " (" + up.unlockAt(d) + ")";
+    }
+
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         switch (command.getName()) {
             case "마을" -> {
-                if (args.length == 1) out.addAll(List.of("생성", "이동", "좋아요", "초대", "수락", "거절", "추방", "나가기", "직책", "이장넘기기", "채팅", "스폰설정", "공개", "이름", "정보", "삭제"));
+                if (args.length == 1) out.addAll(List.of("생성", "이동", "좋아요", "초대", "수락", "거절", "추방", "나가기", "직책", "이장넘기기", "채팅", "스폰설정", "공개", "이름", "정보", "삭제", "업그레이드", "꾸미기"));
+                else if (args.length == 2 && args[0].equals("업그레이드")) out.addAll(List.of("땅", "인원"));
+                else if (args.length == 2 && args[0].equals("꾸미기")) out.addAll(List.of("색", "입장글", "효과", "시간"));
+                else if (args.length == 3 && args[0].equals("꾸미기")) {
+                    switch (args[1]) {
+                        case "색" -> out.addAll(VillageUpgrades.COLORS.values());
+                        case "효과" -> out.addAll(VillageUpgrades.EFFECTS.values());
+                        case "시간" -> out.addAll(VillageUpgrades.TIMES.values());
+                        default -> { }
+                    }
+                    out.add("끄기");
+                }
                 else if (args.length == 2 && List.of("초대", "추방", "직책", "이장넘기기").contains(args[0])) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
                 else if (args.length == 3 && args[0].equals("직책") && sender instanceof Player pp) {
                     Plot mv = vs().of(pp.getUniqueId());

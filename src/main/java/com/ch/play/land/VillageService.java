@@ -156,6 +156,8 @@ public final class VillageService {
         v.height = c.height > 0 ? c.height : null;
         v.visitor = EnumSet.of(Perm.DOOR);
         v.created = System.currentTimeMillis();
+        v.sizeLv = 1;
+        v.memberLv = 1;
         pm.save();
         plugin.msg(p, "&a마을 &f" + name + " &a을(를) 만드는 중이에요...");
         Plot made = v;
@@ -208,7 +210,16 @@ public final class VillageService {
 
     // ------------------------------------------------------------------ 주민
 
-    public int maxMembers() { return cfg().maxMembers; }
+    /** 새 마을(1단계)의 주민 수 (이장 빼고) */
+    public int maxMembers() {
+        var st = plugin.villageUpgrades().steps(VillageUpgrades.Kind.MEMBERS);
+        return Math.max(1, st.get(0).value() - 1);
+    }
+
+    /** 이 마을의 주민 수 한도 (이장 빼고) */
+    public int maxMembers(Plot v) {
+        return Math.max(1, plugin.villageUpgrades().people(v) - 1);
+    }
 
     public void invite(Player owner, String targetName) {
         Plot v = of(owner.getUniqueId());
@@ -222,8 +233,8 @@ public final class VillageService {
             return;
         }
         if (t == owner) return;
-        if (v.trusted.size() >= maxMembers()) {
-            plugin.msg(owner, "&c주민은 " + maxMembers() + "명까지예요.");
+        if (v.trusted.size() >= maxMembers(v)) {
+            plugin.msg(owner, "&c마을 인원은 " + (maxMembers(v) + 1) + "명까지예요. &7(인원 늘리기 업그레이드로 늘려요)");
             return;
         }
         if (of(t.getUniqueId()) != null) {
@@ -254,7 +265,7 @@ public final class VillageService {
             plugin.msg(p, "&c이미 다른 마을에 있어요.");
             return;
         }
-        if (v.trusted.size() >= maxMembers()) {
+        if (v.trusted.size() >= maxMembers(v)) {
             plugin.msg(p, "&c마을 주민이 꽉 찼어요.");
             return;
         }

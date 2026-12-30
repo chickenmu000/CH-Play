@@ -48,6 +48,22 @@ public final class PlotManager {
         return false;
     }
 
+    /** 다른 땅과 겹치는지 (자기 자신 빼고) */
+    public boolean overlapsOther(Plot self, String world, int x1, int z1, int x2, int z2) {
+        for (Plot p : plots.values()) if (p != self && p.overlaps(world, x1, z1, x2, z2)) return true;
+        return false;
+    }
+
+    /** 땅 크기 바꾸기 (마을 넓히기) */
+    public void resize(Plot p, int x1, int z1, int x2, int z2) {
+        p.minX = Math.min(x1, x2);
+        p.maxX = Math.max(x1, x2);
+        p.minZ = Math.min(z1, z2);
+        p.maxZ = Math.max(z1, z2);
+        rebuildIndex();
+        save();
+    }
+
     public Plot create(String world, int x1, int z1, int x2, int z2, double price) {
         Plot p = new Plot(nextId++, world, x1, z1, x2, z2, price);
         plots.put(p.id, p);
@@ -125,6 +141,12 @@ public final class PlotManager {
                 p.likes = s.getInt("likes", 0);
                 p.weekLikes = s.getInt("week-likes", 0);
                 p.week = s.getString("week", "");
+                p.sizeLv = s.getInt("size-lv", 0);
+                p.memberLv = s.getInt("member-lv", 0);
+                p.nameColor = s.getString("name-color", "");
+                p.enterMsg = s.getString("enter-msg", "");
+                p.enterFx = s.getString("enter-fx", "");
+                p.timeLock = s.getString("time-lock", "");
                 if (s.isList("visitor")) p.visitor = Perm.parse(s.getStringList("visitor"));
                 ConfigurationSection pm = s.getConfigurationSection("perms");
                 if (pm != null) for (String k2 : pm.getKeys(false)) {
@@ -211,6 +233,12 @@ public final class PlotManager {
                 if (p.likes > 0) y.set(b + "likes", p.likes);
                 if (p.weekLikes > 0) y.set(b + "week-likes", p.weekLikes);
                 if (!p.week.isEmpty()) y.set(b + "week", p.week);
+                if (p.sizeLv > 0) y.set(b + "size-lv", p.sizeLv);
+                if (p.memberLv > 0) y.set(b + "member-lv", p.memberLv);
+                if (!p.nameColor.isEmpty()) y.set(b + "name-color", p.nameColor);
+                if (!p.enterMsg.isEmpty()) y.set(b + "enter-msg", p.enterMsg);
+                if (!p.enterFx.isEmpty()) y.set(b + "enter-fx", p.enterFx);
+                if (!p.timeLock.isEmpty()) y.set(b + "time-lock", p.timeLock);
             }
             List<String> vis = new ArrayList<>();
             for (Perm pr : p.visitor) vis.add(pr.name());

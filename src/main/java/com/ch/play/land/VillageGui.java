@@ -24,7 +24,7 @@ import java.util.function.BiConsumer;
  */
 public final class VillageGui implements InventoryHolder, StationMenu {
 
-    public enum Page { LIST, MANAGE, PERMS, ROLES, ROLE_EDIT, ASSIGN }
+    public enum Page { LIST, MANAGE, PERMS, ROLES, ROLE_EDIT, ASSIGN, UPGRADE }
 
     private final CHPlay plugin;
     private final Page page;
@@ -61,8 +61,9 @@ public final class VillageGui implements InventoryHolder, StationMenu {
             case ROLES -> "&8직책 관리 - " + village.name;
             case ROLE_EDIT -> "&8직책 권한";
             case ASSIGN -> "&8직책 주기 - " + name(target);
+            case UPGRADE -> "&8마을 발전 - " + village.name;
         };
-        this.inventory = Bukkit.createInventory(this, page == Page.PERMS || page == Page.ASSIGN ? 27 : page == Page.ROLES || page == Page.ROLE_EDIT ? 36 : 54, Text.c(title));
+        this.inventory = Bukkit.createInventory(this, page == Page.PERMS || page == Page.ASSIGN || page == Page.UPGRADE ? 27 : page == Page.ROLES || page == Page.ROLE_EDIT ? 36 : 54, Text.c(title));
         render();
     }
 
@@ -128,6 +129,7 @@ public final class VillageGui implements InventoryHolder, StationMenu {
             case ROLES -> renderRoles();
             case ROLE_EDIT -> renderRoleEdit();
             case ASSIGN -> renderAssign();
+            case UPGRADE -> renderUpgrade();
         }
     }
 
@@ -175,7 +177,7 @@ public final class VillageGui implements InventoryHolder, StationMenu {
         if (mine != null) {
             set(49, Text.item(Material.OAK_DOOR, "&a내 마을 관리", List.of("&7" + mine.name)), (p, c) -> go(p, new VillageGui(plugin, Page.MANAGE, p, mine, null)));
         } else {
-            inventory.setItem(49, Text.item(Material.OAK_SAPLING, "&e마을 만들기", List.of("&f/마을 생성 <이름>", "&7" + vs().maxMembers() + "명까지 같이 살 수 있어요")));
+            inventory.setItem(49, Text.item(Material.OAK_SAPLING, "&e마을 만들기", List.of("&f/마을 생성 <이름>", "&7" + (vs().maxMembers() + 1) + "명까지 같이 살 수 있어요 &8(업그레이드로 늘려요)")));
         }
     }
 
@@ -186,7 +188,7 @@ public final class VillageGui implements InventoryHolder, StationMenu {
         SimpleDateFormat df = new SimpleDateFormat("yyyy.MM.dd");
         inventory.setItem(4, Text.item(Material.OAK_SAPLING, "&a" + v.name, List.of(
                 "&7" + v.roleName(VillageRole.CHIEF) + ": &f" + v.ownerName,
-                "&7주민: &f" + (v.trusted.size() + 1) + "/" + (vs().maxMembers() + 1) + "명",
+                "&7주민: &f" + (v.trusted.size() + 1) + "/" + (vs().maxMembers(v) + 1) + "명",
                 "&7크기: &f" + v.sizeX() + "x" + v.sizeZ() + (plugin.land().buildHeight(v) >= 100000 ? " &7· &f높이 제한 없음" : " &7· 지면에서 &f" + plugin.land().buildHeight(v) + "칸&7까지"),
                 "&7만든 날: &f" + df.format(new Date(v.created)))));
 
@@ -238,6 +240,9 @@ public final class VillageGui implements InventoryHolder, StationMenu {
             });
         }
 
+        set(2, Text.item(Material.EXPERIENCE_BOTTLE, "&a마을 발전", List.of("&7땅 넓히기 · 인원 늘리기 · 꾸미기",
+                "&7땅 &f" + plugin.villageUpgrades().level(v, VillageUpgrades.Kind.SIZE) + "단계 &7· 인원 &f" + plugin.villageUpgrades().level(v, VillageUpgrades.Kind.MEMBERS) + "단계")),
+                (p, c) -> go(p, new VillageGui(plugin, Page.UPGRADE, p, v, null)));
         set(48, Text.item(Material.NAME_TAG, "&e직책 관리", List.of("&7직책별 권한 보기", owner() ? "&e이장: 권한 · 이름 바꾸기" : "")),
                 (p, c) -> go(p, new VillageGui(plugin, Page.ROLES, p, v, null)));
         set(45, Text.item(Material.MAP, "&7마을 목록", List.of()), (p, c) -> go(p, new VillageGui(plugin, Page.LIST, p, null, null)));
@@ -455,6 +460,64 @@ public final class VillageGui implements InventoryHolder, StationMenu {
                 }
             });
         }
+        set(18, Text.item(Material.OAK_DOOR, "&7◀ 뒤로", List.of()), (p, c) -> go(p, new VillageGui(plugin, Page.MANAGE, p, v, null)));
+    }
+
+    // ------------------------------------------------------------------ UPGRADE
+
+    private String upArmed;
+    private long upArmedAt;
+
+    private void renderUpgrade() {
+        Plot v = village;
+        VillageUpgrades up = plugin.villageUpgrades();
+        boolean can = duty(VillageRole.Duty.SETTINGS);
+        int[] slots = {11, 15};
+        Material[] icons = {Material.GRASS_BLOCK, Material.PLAYER_HEAD};
+        VillageUpgrades.Kind[] kinds = VillageUpgrades.Kind.values();
+        for (int i = 0; i < kinds.length; i++) {
+            VillageUpgrades.Kind k = kinds[i];
+            var st = up.next(v, k);
+            int lv = up.level(v, k), max = up.steps(k).size();
+            boolean size = k == VillageUpgrades.Kind.SIZE;
+            List<String> lore = new ArrayList<>();
+            lore.add("&7지금: &f" + (size ? v.sizeX() + "x" + v.sizeZ() : up.people(v) + "명") + " &7(" + lv + "/" + max + "단계)");
+            if (st == null) lore.add("&a최대 단계예요!");
+            else {
+                lore.add("&7다음: &e" + (size ? st.value() + "x" + st.value() : st.value() + "명"));
+                lore.add("");
+                lore.add("&7비용");
+                if (st.money() > 0) {
+                    boolean ok = plugin.economy() != null && plugin.economy().ok() && plugin.economy().balance(viewer) >= st.money();
+                    lore.add((ok ? "&a✔ " : "&c✘ ") + "&6" + Text.money(st.money()) + "원");
+                }
+                for (Map.Entry<String, Integer> en : st.items().entrySet()) {
+                    int have = VillageUpgrades.count(viewer, en.getKey());
+                    lore.add((have >= en.getValue() ? "&a✔ " : "&c✘ ") + "&f" + VillageUpgrades.itemName(en.getKey()) + " &7" + have + "/" + en.getValue());
+                }
+                lore.add("");
+                boolean armed = k.name().equals(upArmed) && System.currentTimeMillis() - upArmedAt < 4000;
+                lore.add(!can ? "&8'마을 설정' 권한이 필요해요" : armed ? "&e&l한 번 더 누르면 업그레이드!" : "&e클릭: 업그레이드");
+            }
+            set(slots[i], Text.item(icons[i], "&a" + k.korean, lore), st == null || !can ? null : (p, c) -> {
+                if (k.name().equals(upArmed) && System.currentTimeMillis() - upArmedAt < 4000) {
+                    upArmed = null;
+                    String err = up.upgrade(p, v, k);
+                    if (err != null) plugin.msg(p, "&c" + err);
+                } else {
+                    upArmed = k.name();
+                    upArmedAt = System.currentTimeMillis();
+                }
+                render();
+            });
+        }
+        List<String> dl = new ArrayList<>();
+        dl.add("&7업그레이드 단계 합: &f" + up.total(v));
+        for (String d : List.of("color", "message", "effect", "time"))
+            dl.add((up.unlocked(v, d) ? "&a✔ " : "&8[잠김] ") + VillageUpgrades.decoName(d) + " &8(" + up.unlockAt(d) + ")");
+        dl.add("");
+        dl.add("&f/마을 꾸미기 &7로 설정해요");
+        set(13, Text.item(Material.PINK_TULIP, "&d마을 꾸미기", dl), null);
         set(18, Text.item(Material.OAK_DOOR, "&7◀ 뒤로", List.of()), (p, c) -> go(p, new VillageGui(plugin, Page.MANAGE, p, v, null)));
     }
 }

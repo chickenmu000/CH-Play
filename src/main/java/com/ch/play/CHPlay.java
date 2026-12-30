@@ -92,6 +92,7 @@ public final class CHPlay extends JavaPlugin {
         copies.load();
         getServer().getPluginManager().registerEvents(copies, this);
         getServer().getPluginManager().registerEvents(new Facing(), this);
+        villageUpgrades = new com.ch.play.land.VillageUpgrades(this);
         villages = new VillageService(this);
         if ("chplay_villages".equals(getConfig().getString("village.world")) && villages.all().isEmpty()) {
             getConfig().set("village.world", "town");
@@ -553,6 +554,8 @@ public final class CHPlay extends JavaPlugin {
     public PlotManager plots() { return plots; }
     public WorldCopies copies() { return copies; }
     public VillageService villages() { return villages; }
+    private com.ch.play.land.VillageUpgrades villageUpgrades;
+    public com.ch.play.land.VillageUpgrades villageUpgrades() { return villageUpgrades; }
 
     /** Multiverse 등에서 -g CH-Play 로 마을 월드(하늘 월드)를 만들 때 */
     @Override

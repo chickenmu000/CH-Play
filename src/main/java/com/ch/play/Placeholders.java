@@ -36,7 +36,7 @@ public final class Placeholders extends PlaceholderExpansion {
         if (op == null) return "";
         Plot v = plugin.villages().of(op.getUniqueId());
         switch (id) {
-            case "village": return v == null ? "" : Text.plainName(v.name);
+            case "village": return v == null ? "" : (v.nameColor == null || v.nameColor.isEmpty() ? "" : "&" + v.nameColor) + Text.plainName(v.name);
             case "has_village": return v == null ? "false" : "true";
             case "pop": return plugin.popularity() == null ? "0" : String.valueOf(plugin.popularity().score(op.getUniqueId()));
             case "pop_tag": return plugin.popularity() == null ? "" : plugin.popularity().tag(op.getUniqueId());

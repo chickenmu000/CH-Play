@@ -116,8 +116,29 @@ village:
   ground-y: 64
   # 지면에서 쌓을 수 있는 칸 수 (0 = 제한 없음, 월드 꼭대기까지)
   max-height: 0
-  # 촌장 말고 주민 수
+  # (안 써요: 인원은 upgrades.members 1단계부터)
   max-members: 10
+  # 마을 업그레이드 (땅 넓히기 · 인원 늘리기). '마을 설정' 권한이 있는 직책이 해요. 누른 사람이 돈 · 재료를 내요.
+  #  재료 키: hard_plank(단단한 판자) steel(강철) sturdy_rope(튼튼한 밧줄) ... 또는 바닐라 아이템 (DIAMOND 등)
+  upgrades:
+    size:                     # value = 가로 x 세로 (1단계는 위의 size 로 고정)
+      - {value: 100}
+      - {value: 130, money: 50000, items: {hard_plank: 32}}
+      - {value: 160, money: 150000, items: {hard_plank: 64, steel: 16}}
+      - {value: 200, money: 400000, items: {steel: 32, sturdy_rope: 16}}
+      - {value: 250, money: 1000000, items: {steel: 64, sturdy_rope: 32}}
+    members:                  # value = 최대 인원 (이장 포함)
+      - {value: 5}
+      - {value: 7, money: 30000, items: {hard_plank: 16}}
+      - {value: 10, money: 100000, items: {steel: 8}}
+      - {value: 12, money: 300000, items: {steel: 16}}
+      - {value: 15, money: 800000, items: {steel: 32}}
+  # 꾸미기 해금: 두 업그레이드 단계 합 (1단계 빼고, 최대 8)
+  decorate-unlock:
+    color: 2
+    message: 4
+    effect: 6
+    time: 8
   # 지면 블록
   top-block: GRASS_BLOCK
   # 마을 월드에 오면 서바이벌, 다른 월드로 가면 어드벤처 (관리자의 크리에이티브 · 관전은 그대로)
