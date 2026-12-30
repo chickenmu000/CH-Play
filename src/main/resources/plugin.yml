@@ -1,11 +1,15 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '3.3.1'
+version: '3.4.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  간판:
+    description: 안내 간판 (떠 있는 글씨 · {지점} 거리 표시)
+    usage: /간판 [설치|수정|이동|삭제|목록|근처|고정|크기|높이|배경|그림자|지점]
+    permission: chplay.admin
   브금:
     description: 배경음악 켜기 · 끄기
     usage: /브금 [켜기|끄기]

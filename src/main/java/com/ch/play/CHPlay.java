@@ -83,6 +83,8 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.cosbox.CosBoxService cosBox() { return cosBox; }
 
     @Override
+    private com.ch.play.life.SignService signs;
+
     public void onEnable() {
         instance = this;
         saveDefaultConfig();
@@ -323,6 +325,14 @@ public final class CHPlay extends JavaPlugin {
         knuckles = new KnuckleService(this);
         knuckles.load();
         getServer().getPluginManager().registerEvents(knuckles, this);
+        signs = new com.ch.play.life.SignService(this);
+        signs.load();
+        signs.start();
+        getServer().getPluginManager().registerEvents(signs, this);
+        if (getCommand("간판") != null) {
+            getCommand("간판").setExecutor(signs);
+            getCommand("간판").setTabCompleter(signs);
+        }
         palListener = new PalListener(this);
         getServer().getPluginManager().registerEvents(palListener, this);
         channel = Net.channel();
@@ -529,6 +539,7 @@ public final class CHPlay extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        try { if (signs != null) signs.shutdown(); } catch (Throwable ignored) {}
         if (campfire != null) campfire.shutdown();
         try { if (guide != null) guide.shutdown(); } catch (Throwable ignored) {}
         try { if (popularity != null) popularity.save(); } catch (Throwable ignored) {}
