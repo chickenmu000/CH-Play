@@ -103,8 +103,8 @@ public final class ItemDbService implements Listener, TabExecutor {
         add.accept("생활", MusicService::sample);
         var art = Bukkit.getPluginManager().getPlugin("CH-ArtMap");
         if (art != null && art.isEnabled()) {
-            add.accept("생활", () -> (ItemStack) art.getClass().getMethod("easelItem", int.class).invoke(art, 1));
-            add.accept("생활", () -> (ItemStack) art.getClass().getMethod("blankCanvas", int.class).invoke(art, 1));
+            add.accept("생활", () -> reflect(art, "easelItem"));
+            add.accept("생활", () -> reflect(art, "blankCanvas"));
         }
         if (plugin.campfire() != null) add.accept("생활", () -> plugin.campfire().item(1));
         add.accept("생활", () -> com.ch.play.life.CampfireService.marshmallow(1));
@@ -123,6 +123,14 @@ public final class ItemDbService implements Listener, TabExecutor {
         if (plugin.meteor() != null) add.accept("보상", () -> plugin.meteor().star(1));
         add.accept("보상", () -> com.ch.play.raid.AbilityStones.item(1));
         return out;
+    }
+
+    private static ItemStack reflect(Object o, String m) {
+        try {
+            return (ItemStack) o.getClass().getMethod(m, int.class).invoke(o, 1);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private List<Entry> list(String cat, String query) {
