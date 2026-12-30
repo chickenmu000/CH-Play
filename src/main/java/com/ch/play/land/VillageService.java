@@ -414,9 +414,10 @@ public final class VillageService {
             return;
         }
         VillageRole r = v.roleOf(p.getUniqueId());
-        String nick = p.getName();
-        net.kyori.adventure.text.Component line = Text.c("&2[마을] " + r.color + "[" + v.roleName(r) + "] &f" + nick + "&7: ")
-                .append(net.kyori.adventure.text.Component.text(msg));
+        net.kyori.adventure.text.Component line = Text.c("&2[마을] " + r.color + "[" + v.roleName(r) + "] ")
+                .append(plugin.playerMenu().chatName(p, "&f"))
+                .append(Text.c("&7: "))
+                .append(net.kyori.adventure.text.Component.text(msg, net.kyori.adventure.text.format.NamedTextColor.WHITE));
         for (Player o : Bukkit.getOnlinePlayers()) if (v.member(o.getUniqueId())) o.sendMessage(line);
         Bukkit.getConsoleSender().sendMessage(line);
     }

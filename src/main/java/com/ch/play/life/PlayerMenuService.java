@@ -68,6 +68,20 @@ public final class PlayerMenuService implements Listener, TabExecutor {
 
     private String nick(Player p) { return strip(call("nick", p.getUniqueId())); }
 
+    private static final net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer AMP =
+            net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.builder().character('&').hexColors().useUnusualXRepeatedCharacterHexFormat().build();
+
+    /** 채팅용 이름: 칭호 + 별명(마크닉), 마우스를 올리면 정보 (마을 · 파티 채팅) */
+    public net.kyori.adventure.text.Component chatName(Player p, String nameColor) {
+        String title = call("titleOf", p.getUniqueId());
+        String n = nick(p);
+        net.kyori.adventure.text.Component name = AMP.deserialize(nameColor + (n.isEmpty() ? p.getName() : n))
+                .append(n.isEmpty() ? net.kyori.adventure.text.Component.empty() : AMP.deserialize("&7(" + p.getName() + ")"));
+        String hv = "&f" + (n.isEmpty() ? p.getName() : n + " &7(" + p.getName() + ")") + (title.isEmpty() ? "" : "\n&7칭호: " + title);
+        name = name.hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(AMP.deserialize(hv)));
+        return (title.isEmpty() ? net.kyori.adventure.text.Component.empty() : AMP.deserialize(title + " ")).append(name);
+    }
+
     TradeService trade;
 
     public void setTrade(TradeService t) { this.trade = t; }

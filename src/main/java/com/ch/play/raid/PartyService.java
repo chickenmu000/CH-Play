@@ -138,8 +138,10 @@ public final class PartyService implements Listener, TabExecutor {
             plugin.msg(p, "&7파티가 없어서 파티 채팅을 껐어요.");
             return;
         }
-        Component line = Text.c("&6[파티] " + (party.leader.equals(p.getUniqueId()) ? "&e★" : "") + "&f" + p.getName() + "&7: ")
-                .append(Component.text(msg));
+        Component line = Text.c("&6[파티] " + (party.leader.equals(p.getUniqueId()) ? "&e★ " : ""))
+                .append(plugin.playerMenu().chatName(p, "&f"))
+                .append(Text.c("&7: "))
+                .append(Component.text(msg, net.kyori.adventure.text.format.NamedTextColor.WHITE));
         for (Player o : party.online()) o.sendMessage(line);
         Bukkit.getConsoleSender().sendMessage(line);
     }
