@@ -135,6 +135,8 @@ public final class CHPlay extends JavaPlugin {
         beds = new com.ch.play.life.PalBedService(this);
         beds.load();
         getServer().getPluginManager().registerEvents(beds, this);
+        breeding = new com.ch.play.pal.BreedService(this);
+        getServer().getPluginManager().registerEvents(breeding, this);
         elevators = new com.ch.play.life.ElevatorService(this);
         getServer().getPluginManager().registerEvents(elevators, this);
         portal = new com.ch.play.travel.PortalService(this);
@@ -339,6 +341,7 @@ public final class CHPlay extends JavaPlugin {
                         || (cooking != null && cooking.furniture(p, ent, br))
                         || (campfire != null && campfire.furniture(p, ent, br))
                         || (beds != null && beds.furniture(p, ent, br))
+                        || (breeding != null && breeding.furniture(p, ent, br))
                         || (enchants != null && enchants.furniture(p, ent, br))));
         PluginCommand sc = getCommand("작업장관리");
         if (sc != null) {
@@ -504,6 +507,7 @@ public final class CHPlay extends JavaPlugin {
     public void onDisable() {
         if (campfire != null) campfire.shutdown();
         try { if (guide != null) guide.shutdown(); } catch (Throwable ignored) {}
+        try { if (breeding != null) breeding.shutdown(); } catch (Throwable ignored) {}
         if (music != null) music.shutdown();
         if (raids != null) raids.shutdown();
         try { if (trades != null) trades.cancelAll(); } catch (Throwable ignored) {}
@@ -572,6 +576,8 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.life.MeteorService meteor() { return meteor; }
     public com.ch.play.pal.FatigueService fatigue() { return fatigue; }
     public com.ch.play.life.PalBedService beds() { return beds; }
+    private com.ch.play.pal.BreedService breeding;
+    public com.ch.play.pal.BreedService breeding() { return breeding; }
     public com.ch.play.life.ElevatorService elevators() { return elevators; }
 
     private com.ch.play.enchant.EnchantService enchants;

@@ -87,6 +87,7 @@ public final class TechRegistry {
         if (e.ref.equals("couple_ring")) return plugin.couples() == null ? null : plugin.couples().ring("couple");
         if (e.ref.equals("wedding_ring")) return plugin.couples() == null ? null : plugin.couples().ring("wedding");
         if (e.ref.equals("pal_bed")) return plugin.beds() == null ? null : plugin.beds().item(1);
+        if (e.ref.equals("pal_breeder")) return plugin.breeding() == null ? null : plugin.breeding().item(1);
         if (e.ref.equals("elevator")) return plugin.elevators() == null ? null : plugin.elevators().item(1);
         if (e.ref.equals("enchant_table")) return plugin.enchants() == null ? null : plugin.enchants().item(1);
         if (e.ref.equals("cooking")) return plugin.cooking() == null ? null : plugin.cooking().item(1);
@@ -247,6 +248,7 @@ public final class TechRegistry {
         gatherOff = y.getBoolean("_gather-off-v1", false);
         ench1 = y.getBoolean("_enchant-v1", false);
         palGear1 = y.getBoolean("_palgear-v1", false);
+        breeder1 = y.getBoolean("_breeder-v1", false);
         rope1 = y.getBoolean("_rope-v1", false);
         matAdded = y.getBoolean("_mat-v1", false);
         if (!matAdded) {
@@ -348,6 +350,7 @@ public final class TechRegistry {
         if (gatherOff) y.set("_gather-off-v1", true);
         if (ench1) y.set("_enchant-v1", true);
         if (palGear1) y.set("_palgear-v1", true);
+        if (breeder1) y.set("_breeder-v1", true);
         if (rope1) y.set("_rope-v1", true);
         for (TechEntry e : entries.values()) {
             y.set(e.id + ".ref", e.ref);
@@ -400,6 +403,7 @@ public final class TechRegistry {
         if (ref.equals("cooking")) return "조리대";
         if (ref.equals("campfire")) return "모닥불";
         if (ref.equals("pal_bed")) return "펠침대";
+        if (ref.equals("pal_breeder")) return "펠교배장";
         if (ref.equals("elevator")) return "엘리베이터";
         if (ref.equals("enchant_table")) return "인챈트테이블";
         if (ref.equals("couple_ring")) return "커플링";
@@ -469,6 +473,7 @@ public final class TechRegistry {
     private boolean benchAdded;
 
     private boolean palGear1;
+    private boolean breeder1;
 
     private boolean rope1;
 
@@ -600,6 +605,19 @@ public final class TechRegistry {
     public void postLoad() {
         campV1();
         palGearV1();
+        if (!breeder1) {
+            breeder1 = true;
+            if (entries.values().stream().noneMatch(x -> x.ref.equals("pal_breeder"))) {
+                def("pal_breeder", 10, 2);
+                TechEntry e = entries.values().stream().filter(x -> x.ref.equals("pal_breeder")).findFirst().orElse(null);
+                if (e != null) {
+                    e.materials.add(com.ch.play.station.Materials.hardPlank(16));
+                    e.materials.add(com.ch.play.station.Materials.steel(8));
+                    e.materials.add(com.ch.play.station.Materials.goldenWheat(16));
+                }
+            }
+            save();
+        }
         ropeV1();
         if (benchAdded && bench2 && bench3 && cook1 && couple1 && bed1 && ranch1 && elev1 && bench4 && gatherOff && ench1) return;
         benchV1();
@@ -915,6 +933,7 @@ public final class TechRegistry {
         if (e.ref.equals("sort_chest")) return "설치하면 반경 8칸 안의 내 작업장 생산품을 30초마다 이 상자로 옮겨요";
         if (e.ref.startsWith("sphere:")) return "펠을 잡는 공. 펠의 필요 등급 이상의 스피어로 잡을 수 있어요";
         if (e.ref.startsWith("knuckle:")) return "야생 펠을 때려 체력을 깎는 너클. 펠 등급보다 낮으면 피해가 25%만 들어가요";
+        if (e.ref.equals("pal_breeder")) return "같은 종류 펠 두 마리로 알을 얻어요. 새끼는 부모 특성을 물려받아요";
         if (e.ref.equals("foodbox")) return "배고픈 펠이 알아서 음식을 꺼내 먹는 통";
         if (e.ref.equals("guestbook")) return "마을에 놀러 온 사람이 글을 남기는 방명록";
         if (e.ref.equals("expedition")) return "마을에 설치하고 우클릭해서 펠을 원정 보내 재료 · 골드 · 경험치를 모아요";

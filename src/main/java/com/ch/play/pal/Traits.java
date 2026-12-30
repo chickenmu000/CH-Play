@@ -17,6 +17,10 @@ import java.util.concurrent.ThreadLocalRandom;
  *   mount   탑승 속도 % 
  *   pet     쓰다듬기 효과 시간 %
  *   food    요리 효과 %
+ *   job     한 가지 작업 종류 (벌목 · 채광 · 농사 · 낚시 · 제작 · 목장)  jobwork 그 작업 속도 %
+ *   night   밤에 작업 속도 %  ·  day 낮에 작업 속도 %
+ *   affinity 친밀도 오르는 양 %
+ *   breed   교배 시간 % (-40 = 40% 빨라요)  ·  inherit 특성을 물려줄 확률 +%p
  *   weight  뽑힐 가중치 (클수록 잘 나와요)
  *   grade   1 흔함 · 2 고급 · 3 희귀 · 4 영웅 · 5 전설 (-1 = 나쁜 특성)
  */
@@ -29,6 +33,8 @@ public final class Traits {
         public int grade = 1;
         public double weight = 10;
         public double work, hunger, luck, mount, pet, food, fatigue;
+        public String job = "";
+        public double jobWork, night, day, affinity, breed, inherit;
 
         Trait(String id) {
             this.id = id;
@@ -67,6 +73,12 @@ public final class Traits {
             add(l, "쓰다듬기 시간", pet);
             add(l, "요리 효과", food);
             add(l, "피로", fatigue);
+            if (!job.isEmpty()) add(l, job + " 속도", jobWork);
+            add(l, "밤 작업", night);
+            add(l, "낮 작업", day);
+            add(l, "친밀도", affinity);
+            add(l, "교배 시간", breed);
+            if (inherit != 0) l.add("특성 물려주기 +" + (int) inherit + "%p");
             return String.join(", ", l);
         }
 
@@ -102,6 +114,12 @@ public final class Traits {
         return out;
     }
 
+    /** 돌연변이: 이미 있는 것 말고 하나 */
+    public String rollOne(List<String> except) {
+        Trait t = pick(except);
+        return t == null ? null : t.id;
+    }
+
     private Trait pick(List<String> except) {
         double total = 0;
         for (Trait t : traits.values()) if (!except.contains(t.id)) total += Math.max(0, t.weight);
@@ -134,6 +152,18 @@ public final class Traits {
     public double pet(OwnedPal p) { return Math.max(0.1, 1 + sum(p, t -> t.pet) / 100.0); }
     public double food(OwnedPal p) { return Math.max(0, 1 + sum(p, t -> t.food) / 100.0); }
     public double fatigue(OwnedPal p) { return Math.max(0.1, 1 + sum(p, t -> t.fatigue) / 100.0); }
+    public double affinity(OwnedPal p) { return Math.max(0, 1 + sum(p, t -> t.affinity) / 100.0); }
+    public double breed(OwnedPal p) { return Math.max(0.1, 1 + sum(p, t -> t.breed) / 100.0); }
+    public double inherit(OwnedPal p) { return sum(p, t -> t.inherit); }
+
+    /** 작업장 속도: 기본 + 그 작업 종류 + 밤/낮 */
+    public double workAt(OwnedPal p, WorkType work, org.bukkit.World w) {
+        if (p == null || p.traits.isEmpty()) return 1;
+        boolean night = w != null && (w.getTime() % 24000) >= 13000 && (w.getTime() % 24000) < 23000;
+        String job = work == null ? "" : work.korean;
+        double s = sum(p, t -> t.work + (!t.job.isEmpty() && t.job.equals(job) ? t.jobWork : 0) + (night ? t.night : t.day));
+        return Math.max(0.1, 1 + s / 100.0);
+    }
 
     /** "&a부지런함 &b장인" 같은 글자 (없으면 "") */
     public String text(OwnedPal p) {
@@ -169,6 +199,7 @@ public final class Traits {
         }
         YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
         fatigueV1 = y.getBoolean("_fatigue-v1", false);
+        breedV1 = y.getBoolean("_breed-v1", false);
         oneChance = y.getDouble("chance.one", 60);
         twoChance = y.getDouble("chance.two", 20);
         ConfigurationSection root = y.getConfigurationSection("traits");
@@ -187,15 +218,58 @@ public final class Traits {
             t.pet = s.getDouble("pet", 0);
             t.food = s.getDouble("food", 0);
             t.fatigue = s.getDouble("fatigue", 0);
+            t.job = s.getString("job", "");
+            t.jobWork = s.getDouble("jobwork", 0);
+            t.night = s.getDouble("night", 0);
+            t.day = s.getDouble("day", 0);
+            t.affinity = s.getDouble("affinity", 0);
+            t.breed = s.getDouble("breed", 0);
+            t.inherit = s.getDouble("inherit", 0);
             traits.put(id, t);
         }
         if (!fatigueV1) {
             fatigueAdd();
             save();
         }
+        if (!breedV1) {
+            breedAdd();
+            save();
+        }
     }
 
     private boolean fatigueV1;
+    private boolean breedV1;
+
+    /** 교배 업데이트: 새 특성 15개 */
+    private void breedAdd() {
+        breedV1 = true;
+        String[][] jobs = {{"lumberjack", "나무꾼", "벌목", "나무만 보면 신나요"}, {"miner", "광부", "채광", "반짝이는 돌을 좋아해요"},
+                {"farmer", "농사꾼", "농사", "흙냄새가 좋아요"}, {"angler", "어부", "낚시", "물고기 박사"},
+                {"chef", "요리사", "제작", "손끝이 야무져요"}, {"shepherd", "목동", "목장", "동물 친구가 많아요"}};
+        for (String[] j : jobs) {
+            if (traits.containsKey(j[0])) continue;
+            Trait t = def(j[0], j[1], 2, 7, j[3]);
+            t.job = j[2];
+            t.jobWork = 40;
+        }
+        if (!traits.containsKey("night_owl")) def("night_owl", "올빼미", 2, 7, "밤이 되면 눈이 반짝").night = 35;
+        if (!traits.containsKey("sunflower")) def("sunflower", "해바라기", 2, 7, "해가 뜨면 힘이 나요").day = 35;
+        if (!traits.containsKey("friendly")) def("friendly", "붙임성", 2, 8, "금방 친해져요").affinity = 100;
+        if (!traits.containsKey("fertile")) def("fertile", "다산", 3, 4, "알을 금방 낳아요").breed = -40;
+        if (!traits.containsKey("superior_gene")) def("superior_gene", "우월한 유전자", 4, 1.5, "좋은 점을 꼭 물려줘요").inherit = 25;
+        if (!traits.containsKey("meticulous")) {
+            Trait t = def("meticulous", "꼼꼼이", 3, 4, "무리하지 않고 꾸준히");
+            t.fatigue = -15;
+            t.hunger = -15;
+        }
+        if (!traits.containsKey("coward")) def("coward", "겁쟁이", -1, 6, "작은 소리에도 깜짝 놀라요").work = -15;
+        if (!traits.containsKey("slacker")) {
+            Trait t = def("slacker", "게으름뱅이", -1, 5, "일은 천천히, 쉬는 건 확실히");
+            t.work = -25;
+            t.fatigue = -30;
+        }
+        if (!traits.containsKey("lucky_star")) def("lucky_star", "행운의 별", 5, 0.5, "별이 내려준 행운").luck = 30;
+    }
 
     /** 피로 특성 추가 */
     private void fatigueAdd() {
@@ -220,6 +294,7 @@ public final class Traits {
                 "pet 쓰다듬기 시간% · food 요리 효과% · fatigue 피로 쌓이는 양% · weight 뽑힐 가중치 · grade 1흔함 2고급 3희귀 4영웅 5전설 -1나쁨",
                 "바꾼 뒤 /펠관리 리로드"));
         if (fatigueV1) y.set("_fatigue-v1", true);
+        if (breedV1) y.set("_breed-v1", true);
         y.set("chance.one", oneChance);
         y.set("chance.two", twoChance);
         for (Trait t : traits.values()) {
@@ -235,6 +310,13 @@ public final class Traits {
             if (t.pet != 0) y.set(b + "pet", t.pet);
             if (t.food != 0) y.set(b + "food", t.food);
             if (t.fatigue != 0) y.set(b + "fatigue", t.fatigue);
+            if (!t.job.isEmpty()) y.set(b + "job", t.job);
+            if (t.jobWork != 0) y.set(b + "jobwork", t.jobWork);
+            if (t.night != 0) y.set(b + "night", t.night);
+            if (t.day != 0) y.set(b + "day", t.day);
+            if (t.affinity != 0) y.set(b + "affinity", t.affinity);
+            if (t.breed != 0) y.set(b + "breed", t.breed);
+            if (t.inherit != 0) y.set(b + "inherit", t.inherit);
         }
         try {
             plugin.getDataFolder().mkdirs();
@@ -292,5 +374,6 @@ public final class Traits {
         t = def("clumsy", "덤벙이", -1, 7, "자주 넘어져요");
         t.mount = -20; t.work = -5;
         fatigueAdd();
+        breedAdd();
     }
 }

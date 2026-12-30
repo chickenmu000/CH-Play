@@ -75,7 +75,7 @@ public final class CompanionService implements Listener {
 
     private void addAffinity(Player owner, OwnedPal p, int n) {
         int before = affinityLevel(p);
-        p.affinity = Math.min(1000, p.affinity + n);
+        p.affinity = Math.min(1000, p.affinity + (int) Math.max(1, Math.round(n * plugin.traits().affinity(p))));
         int after = affinityLevel(p);
         if (after > before) {
             owner.playSound(owner.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);

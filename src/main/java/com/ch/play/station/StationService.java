@@ -527,7 +527,7 @@ public final class StationService {
                     continue;
                 }
                 st.producing.add(wk.type());
-                rate += awake * speed(lv) * plugin.pets().boost(wk.pal()) * plugin.traits().work(op) * plugin.cooking().buff(wk.pal()) * plugin.companions().workBonus(op);
+                rate += awake * speed(lv) * plugin.pets().boost(wk.pal()) * plugin.traits().workAt(op, t.work, w) * plugin.cooking().buff(wk.pal()) * plugin.companions().workBonus(op);
                 luck += plugin.traits().luck(op);
             }
             st.hungry = hungry;
