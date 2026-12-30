@@ -301,7 +301,6 @@ public final class VillageCommands implements TabExecutor {
         }
     }
 
-    @Override
     private final Map<String, Long> upArmed = new HashMap<>();
 
     public static String cost(VillageUpgrades.Step st) {
@@ -316,6 +315,7 @@ public final class VillageCommands implements TabExecutor {
         return up.unlocked(v, d) ? "&a✔ " + VillageUpgrades.decoName(d) : "&8[잠김] " + VillageUpgrades.decoName(d) + " (" + up.unlockAt(d) + ")";
     }
 
+    @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         switch (command.getName()) {
