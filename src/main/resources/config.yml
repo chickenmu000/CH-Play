@@ -133,6 +133,8 @@ village:
       - {value: 10, money: 100000, items: {steel: 8}}
       - {value: 12, money: 300000, items: {steel: 16}}
       - {value: 15, money: 800000, items: {steel: 32}}
+  # 알바 직책 최대 인원 (마을마다)
+  max-parttime: 1
   # 꾸미기 해금: 두 업그레이드 단계 합 (1단계 빼고, 최대 8)
   decorate-unlock:
     color: 2

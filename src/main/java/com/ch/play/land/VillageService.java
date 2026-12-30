@@ -324,6 +324,11 @@ public final class VillageService {
         VillageRole me = v.roleOf(actor.getUniqueId());
         if (!me.above(v.roleOf(target))) return "나보다 낮은 직책만 바꿀 수 있어요.";
         if (!me.above(role)) return "나보다 낮은 직책만 줄 수 있어요.";
+        if (role == VillageRole.PARTTIME && v.roleOf(target) != VillageRole.PARTTIME) {
+            int max = plugin.getConfig().getInt("village.max-parttime", 1);
+            long now = v.trusted.stream().filter(u -> v.roleOf(u) == VillageRole.PARTTIME).count();
+            if (now >= max) return v.roleName(VillageRole.PARTTIME) + "은(는) 마을에 " + max + "명까지예요.";
+        }
         v.roles.put(target, role);
         String extra = "";
         if (role == VillageRole.PARTTIME) {
