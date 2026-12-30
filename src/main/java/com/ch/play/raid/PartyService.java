@@ -109,13 +109,70 @@ public final class PartyService implements Listener, TabExecutor {
         return n == null ? "?" : n;
     }
 
+    // ------------------------------------------------------------------ 파티 채팅
+
+    private final Set<UUID> chatOn = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    public void quitChat(UUID u) {
+        chatOn.remove(u);
+    }
+
+    public void toggleChat(Player p) {
+        if (byPlayer.get(p.getUniqueId()) == null) {
+            plugin.msg(p, "&7파티가 없어요. &f/파티 초대 <닉>");
+            return;
+        }
+        if (chatOn.remove(p.getUniqueId())) plugin.msg(p, "&7파티 채팅을 껐어요. 이제 전체 채팅이에요.");
+        else {
+            chatOn.add(p.getUniqueId());
+            if (plugin.villages() != null) plugin.villages().quitChat(p.getUniqueId());
+            plugin.msg(p, "&6파티 채팅을 켰어요. &7이제 채팅이 파티원에게만 가요. (끄기: /파티채팅)");
+        }
+    }
+
+    /** 파티원에게만 보내기 (메인 스레드) */
+    public void partyChat(Player p, String msg) {
+        Party party = byPlayer.get(p.getUniqueId());
+        if (party == null) {
+            chatOn.remove(p.getUniqueId());
+            plugin.msg(p, "&7파티가 없어서 파티 채팅을 껐어요.");
+            return;
+        }
+        Component line = Text.c("&6[파티] " + (party.leader.equals(p.getUniqueId()) ? "&e★" : "") + "&f" + p.getName() + "&7: ")
+                .append(Component.text(msg));
+        for (Player o : party.online()) o.sendMessage(line);
+        Bukkit.getConsoleSender().sendMessage(line);
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.LOW, ignoreCancelled = true)
+    public void onChat(io.papermc.paper.event.player.AsyncChatEvent e) {
+        Player p = e.getPlayer();
+        if (!chatOn.contains(p.getUniqueId())) return;
+        String msg = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(e.message());
+        e.setCancelled(true);
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (p.isOnline()) partyChat(p, msg);
+        });
+    }
+
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
         if (!(s instanceof Player p)) return true;
         UUID me = p.getUniqueId();
         Party party = byPlayer.get(me);
+        if (cmd.getName().equals("파티채팅")) {
+            if (a.length == 0) toggleChat(p);
+            else if (party == null) plugin.msg(p, "&7파티가 없어요.");
+            else partyChat(p, String.join(" ", a));
+            return true;
+        }
         String sub = a.length == 0 ? "" : a[0];
         switch (sub) {
+            case "채팅" -> {
+                if (a.length < 2) toggleChat(p);
+                else if (party == null) plugin.msg(p, "&7파티가 없어요.");
+                else partyChat(p, String.join(" ", Arrays.copyOfRange(a, 1, a.length)));
+            }
             case "초대" -> {
                 if (a.length < 2) {
                     plugin.msg(p, "&7/파티 초대 <이름>");
@@ -261,6 +318,7 @@ public final class PartyService implements Listener, TabExecutor {
 
     /** 파티에서 빼기 (파티장이 나가면 다음 사람이 파티장, 1명 남으면 해산) */
     public void leave(UUID id) {
+        chatOn.remove(id);
         Party party = byPlayer.remove(id);
         if (party == null) return;
         party.members.remove(id);
@@ -270,6 +328,7 @@ public final class PartyService implements Listener, TabExecutor {
         if (party.members.size() <= 1) {
             for (UUID u : party.members) {
                 byPlayer.remove(u);
+                chatOn.remove(u);
                 Player p = Bukkit.getPlayer(u);
                 if (p != null) {
                     plugin.msg(p, "&7파티원이 없어서 파티가 해산됐어요.");
@@ -298,7 +357,7 @@ public final class PartyService implements Listener, TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> out = new ArrayList<>();
-        if (a.length == 1) out.addAll(List.of("초대", "수락", "거절", "나가기", "추방", "위임"));
+        if (a.length == 1) out.addAll(List.of("초대", "수락", "거절", "나가기", "추방", "위임", "채팅"));
         else if (a.length == 2) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         return out;
     }

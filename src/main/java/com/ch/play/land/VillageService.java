@@ -384,6 +384,7 @@ public final class VillageService {
         if (chatOn.remove(p.getUniqueId())) plugin.msg(p, "&7마을 채팅을 껐어요. 이제 전체 채팅이에요.");
         else {
             chatOn.add(p.getUniqueId());
+            if (plugin.party() != null) plugin.party().quitChat(p.getUniqueId());
             plugin.msg(p, "&a마을 채팅을 켰어요. &7이제 채팅이 마을 사람에게만 가요. (끄기: /마을채팅)");
         }
     }
