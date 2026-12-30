@@ -381,6 +381,13 @@ public final class RaidService implements Listener, TabExecutor {
             }
             save();
         }
+        if (!y.getBoolean("_gimmick-v7", false)) {
+            for (Map.Entry<String, List<String>> en : DEFAULT_GIMMICKS.entrySet()) {
+                Def d = defs.get(en.getKey());
+                if (d != null && d.gimmicks.isEmpty()) d.gimmicks.addAll(en.getValue());
+            }
+            save();
+        }
         if (!y.getBoolean("_gimmick-v4", false)) {
             for (Map.Entry<String, List<String>> en : DEFAULT_GIMMICKS.entrySet()) {
                 Def d = defs.get(en.getKey());
@@ -394,7 +401,8 @@ public final class RaidService implements Listener, TabExecutor {
     private static final Map<String, List<String>> DEFAULT_GIMMICKS = Map.of(
             "wither", List.of("64:trust", "48:totem", "32:chain", "16:order"),
             "ender_dragon", List.of("64:eyes", "48:bomb", "32:prophet", "16:circuit"),
-            "skeleton", List.of("160:rollcall", "120:mirror", "80:stones", "40:chess"));
+            "skeleton", List.of("160:rollcall", "120:mirror", "80:stones", "40:chess"),
+            "arachne", List.of("192:webcut", "144:pulse", "96:pair", "48:cocoon"));
     /** 망자의 장군부터 체력 줄 수 (200줄 → 마지막 500줄) */
     private static final Map<String, Integer> LINES = Map.of(
             "skeleton", 200, "arachne", 240, "ember_claw", 290, "rock_dragon", 330,
@@ -452,6 +460,7 @@ public final class RaidService implements Listener, TabExecutor {
         y.set("_gimmick-v4", true);
         y.set("_hp-v5", true);
         y.set("_lines-v6", true);
+        y.set("_gimmick-v7", true);
         y.set("_gear-v1", true);
         if (portalWorld != null) y.set("portal.world", portalWorld);
         if (portal1 != null) y.set("portal.pos1", List.of(portal1[0], portal1[1], portal1[2]));
@@ -462,7 +471,8 @@ public final class RaidService implements Listener, TabExecutor {
                 "hp-lines: 체력바 줄 수 · time-limit: 초 · gold: 클리어 골드(1인)",
                 "gimmicks: [\"남은줄:기믹\"] silence 숨죽이기 · sonic 음파 피하기 · sensor 스컬크 센서 부수기 · lantern 영혼 등불 지키기",
                 "  · order 세 머리의 명령 · trust 거짓 해골 · totem 토템 숫자 · chain 얽힌 사슬 · eyes 눈 색깔 규칙 · prophet 예언자의 지도 · bomb 숨결 폭탄 · circuit 수정 회로",
-                "  · rollcall 망자의 점호 · mirror 거울 무덤 · stones 봉인 비석 · chess 장군의 체스판"));
+                "  · rollcall 망자의 점호 · mirror 거울 무덤 · stones 봉인 비석 · chess 장군의 체스판",
+                "  · webcut 거미줄 끊기 · pulse 알 박동 · pair 독 짝맞추기 · cocoon 거미줄 감옥"));
         for (Def d : defs.values()) {
             String b = "raids." + d.id + ".";
             y.set(b + "order", d.order);

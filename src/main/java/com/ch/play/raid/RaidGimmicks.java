@@ -64,6 +64,10 @@ final class RaidGimmicks {
             case "mirror" -> new SkeletonGimmicks.Mirror(plugin, r);
             case "stones" -> new SkeletonGimmicks.Stones(plugin, r);
             case "chess" -> new SkeletonGimmicks.Chess(plugin, r);
+            case "webcut" -> new SpiderGimmicks.WebCut(plugin, r);
+            case "pulse" -> new SpiderGimmicks.Pulse(plugin, r);
+            case "pair" -> new SpiderGimmicks.Pair(plugin, r);
+            case "cocoon" -> new SpiderGimmicks.Cocoon(plugin, r);
             default -> null;
         };
     }
