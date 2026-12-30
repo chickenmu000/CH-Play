@@ -297,7 +297,9 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
     static String name(ItemStack it) {
         ItemMeta m = it.getItemMeta();
         if (m != null && m.hasDisplayName()) return AMP.serialize(m.displayName());
-        return "&f" + PlainTextComponentSerializer.plainText().serialize(Component.translatable(it.getType().translationKey()));
+        if (m != null && m.hasItemName()) return "&f" + AMP.serialize(m.itemName());
+        // 바닐라 아이템: 한국어 이름 (서버는 영어라 번역 키를 글로 바꾸면 영어가 돼요)
+        return "&f" + com.ch.play.Ko.name(it.getType());
     }
 
     private static Component nameC(ItemStack it) {

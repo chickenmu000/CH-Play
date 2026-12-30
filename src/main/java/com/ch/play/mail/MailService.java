@@ -284,8 +284,7 @@ public final class MailService implements Listener, TabExecutor {
     }
 
     private static String prettyName(Material m) {
-        String s = m.name().toLowerCase(Locale.ROOT).replace('_', ' ');
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+        return com.ch.play.Ko.name(m);
     }
 
     public void onMessage(Player p, String text) {

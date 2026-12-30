@@ -153,7 +153,7 @@ public final class ItemDbService implements Listener, TabExecutor {
         ItemMeta m = it.getItemMeta();
         if (m != null && m.hasDisplayName()) return PlainTextComponentSerializer.plainText().serialize(m.displayName());
         if (m != null && m.hasItemName()) return PlainTextComponentSerializer.plainText().serialize(m.itemName());
-        return it.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        return com.ch.play.Ko.name(it.getType());
     }
 
     // ------------------------------------------------------------------ 받기

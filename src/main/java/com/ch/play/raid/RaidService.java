@@ -787,8 +787,7 @@ public final class RaidService implements Listener, TabExecutor {
         }
         for (Reward r : d.rewards) {
             if (rw.length() > 1500) break;
-            rw.add(spec(r.item) + "~" + clean(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
-                    .serialize(r.item.effectiveName())) + (r.item.getAmount() > 1 ? " x" + r.item.getAmount() : "") + "~" + pct(r.chance));
+            rw.add(spec(r.item) + "~" + clean(com.ch.play.Ko.name(r.item)) + (r.item.getAmount() > 1 ? " x" + r.item.getAmount() : "") + "~" + pct(r.chance));
         }
         // 잠김: 앞 단계를 (파티장이) 안 깼으면
         UUID lead = party == null ? p.getUniqueId() : party.leader();

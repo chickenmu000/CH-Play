@@ -56,6 +56,8 @@ public final class Ko {
         if (it == null) return "";
         if (it.hasItemMeta() && it.getItemMeta().hasDisplayName())
             return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(it.getItemMeta().displayName());
+        if (it.hasItemMeta() && it.getItemMeta().hasItemName())
+            return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(it.getItemMeta().itemName());
         return name(it.getType());
     }
 }
