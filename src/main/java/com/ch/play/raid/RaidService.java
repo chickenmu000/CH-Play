@@ -1625,7 +1625,7 @@ public final class RaidService implements Listener, TabExecutor {
             plugin.msg(s, "&e체력 · 줄 · 레벨 · 골드 · 시간 · 순서 <ID> <숫자>");
             plugin.msg(s, "&e이름 <ID> <보스이름> · 단계 <ID> <단계이름> · 몹 <ID> <MM몹>");
             plugin.msg(s, "&e보상추가 <ID> <확률%> &7(손에 든 장비) · &e보상목록 <ID> · 보상삭제 <ID> <번호>");
-            plugin.msg(s, "&e종료 <ID> &7(강제 실패) · &e횟수초기화 <플레이어>");
+            plugin.msg(s, "&e종료 <ID> &7(강제 실패) · &e횟수초기화 <플레이어> · &e기믹 <ID> <기믹> &7(시험 발동)");
             return true;
         }
         Player p = s instanceof Player pp ? pp : null;
@@ -1722,6 +1722,29 @@ public final class RaidService implements Listener, TabExecutor {
                         return true;
                     }
                     d.rewards.remove(n);
+                }
+                case "기믹" -> {
+                    // 시험용: 진행 중인 레이드에서 기믹 하나를 바로 발동
+                    Run r = runs.get(id);
+                    String g = rest.trim().toLowerCase(java.util.Locale.ROOT);
+                    if (r == null || r.phase != 1 || r.boss == null || !r.boss.isValid()) plugin.msg(s, "&7전투 중인 레이드가 아니에요.");
+                    else if (r.gimmick != null) plugin.msg(s, "&7이미 기믹이 진행 중이에요.");
+                    else {
+                        RaidGimmicks.Gimmick gm = null;
+                        try {
+                            gm = RaidGimmicks.create(plugin, g, r);
+                        } catch (Throwable t) {
+                            plugin.getLogger().warning("[레이드] 기믹 시작 오류 (" + g + "): " + t);
+                        }
+                        if (gm == null) plugin.msg(s, "&c모르는 기믹이에요: &f" + g + " &7(" + String.join(", ", RaidGimmicks.NAMES) + ")");
+                        else {
+                            r.boss.setInvulnerable(true);
+                            r.boss.setAI(false);
+                            r.gimmick = gm;
+                            plugin.msg(s, "&a기믹을 발동했어요: &f" + g);
+                        }
+                    }
+                    return true;
                 }
                 case "종료" -> {
                     Run r = runs.get(id);

@@ -46,6 +46,10 @@ final class RaidGimmicks {
 
     private RaidGimmicks() {}
 
+    static final List<String> NAMES = List.of("silence", "sonic", "sensor", "lantern", "trust", "totem", "chain", "order",
+            "eyes", "bomb", "prophet", "circuit", "rollcall", "mirror", "stones", "chess",
+            "webcut", "pulse", "pair", "cocoon", "rhythm", "pipes", "cooling", "ores");
+
     static Gimmick create(CHPlay plugin, String type, RaidService.Run r) {
         return switch (type.toLowerCase(Locale.ROOT)) {
             case "silence" -> new Silence(plugin, r);
