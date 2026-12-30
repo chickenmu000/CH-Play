@@ -384,6 +384,15 @@ public final class RaidService implements Listener, TabExecutor {
             }
             save();
         }
+        if (!y.getBoolean("_hp-v6", false)) {
+            for (Def d : defs.values()) {
+                long[] h = HP_V6.get(d.id);
+                if (h != null && (long) d.hp == h[0]) d.hp = h[1]; // 직접 바꾼 체력은 그대로
+                Integer t = TIME.get(d.id);
+                if (t != null && d.time == 900) d.time = t;       // 직접 바꾼 시간은 그대로
+            }
+            save();
+        }
         if (!y.getBoolean("_lines-v6", false)) {
             for (Def d : defs.values()) {
                 Integer l = LINES.get(d.id);
@@ -428,6 +437,22 @@ public final class RaidService implements Listener, TabExecutor {
     private static final Map<String, Integer> LINES = Map.of(
             "skeleton", 200, "arachne", 240, "ember_claw", 290, "rock_dragon", 330,
             "anubis", 370, "kragan", 410, "furacas", 460, "zeus", 500);
+    /** 보스별 제한 시간 (초) · 후반일수록 길게 (최대 40분) */
+    private static final Map<String, Integer> TIME = Map.ofEntries(
+            Map.entry("warden", 900), Map.entry("wither", 1020), Map.entry("ender_dragon", 1200), Map.entry("skeleton", 1320),
+            Map.entry("arachne", 1500), Map.entry("ember_claw", 1620), Map.entry("rock_dragon", 1800), Map.entry("anubis", 1920),
+            Map.entry("kragan", 2100), Map.entry("furacas", 2280), Map.entry("zeus", 2400));
+    /** 감정(약 1.4배)을 넣고 시간 안에 잡히게 줄인 후반 체력: 예전 기본값 → 새 값 */
+    private static final Map<String, long[]> HP_V6 = Map.ofEntries(
+            Map.entry("skeleton", new long[]{4200000, 4040000}),
+            Map.entry("arachne", new long[]{7400000, 6070000}),
+            Map.entry("ember_claw", new long[]{13000000, 8230000}),
+            Map.entry("rock_dragon", new long[]{22700000, 12240000}),
+            Map.entry("anubis", new long[]{40000000, 18260000}),
+            Map.entry("kragan", new long[]{70000000, 31530000}),
+            Map.entry("furacas", new long[]{122000000, 47910000}),
+            Map.entry("zeus", new long[]{214000000, 72020000}));
+
     /** 예전 기본 체력 → 새 기본 체력 (모든 보스 80줄) */
     private static final Map<String, long[]> HP_V5 = Map.ofEntries(
             Map.entry("warden", new long[]{200000, 771534}),
@@ -492,6 +517,7 @@ public final class RaidService implements Listener, TabExecutor {
         y.set("_gimmick-v4", true);
         y.set("_hp-v5", true);
         y.set("_lines-v6", true);
+        y.set("_hp-v6", true);
         y.set("_gimmick-v7", true);
         y.set("_gimmick-v8", true);
         y.set("_gimmick-v9", true);
@@ -560,14 +586,14 @@ public final class RaidService implements Listener, TabExecutor {
                 {"warden", "깊은 어둠", "mega_warden", "심층의 거신 메가 워든", 771534},
                 {"wither", "멸망의 탑", "toro_wither", "멸망의 위더", 1340000},
                 {"ender_dragon", "종말의 둥지", "toro_enderdragon", "종말의 날개 엔더 드래곤", 2400000},
-                {"skeleton", "망자의 묘역", "skeleton_boss", "망자의 장군", 4200000},
-                {"arachne", "독거미 둥지", "Spider_Queen", "독거미 여왕 아라크네", 7400000},
-                {"ember_claw", "불타는 협곡", "mf_ember_claw", "용암 발톱 엠버클로", 13000000},
-                {"rock_dragon", "무너진 대지", "rock_dragon", "대지를 삼킨 암석룡", 22700000},
-                {"anubis", "심판의 사막", "lr_anubis", "사막의 심판자 아누비스", 40000000},
-                {"kragan", "피의 전장", "warlord_kragan_the_bloodfury", "피의 분노 전쟁군주 크라간", 70000000},
-                {"furacas", "심연의 문", "furacas", "심연의 군주 푸라카스", 122000000},
-                {"zeus", "천공의 신전", "MSO_Zeus", "천공의 뇌신 제우스", 214000000},
+                {"skeleton", "망자의 묘역", "skeleton_boss", "망자의 장군", 4040000},
+                {"arachne", "독거미 둥지", "Spider_Queen", "독거미 여왕 아라크네", 6070000},
+                {"ember_claw", "불타는 협곡", "mf_ember_claw", "용암 발톱 엠버클로", 8230000},
+                {"rock_dragon", "무너진 대지", "rock_dragon", "대지를 삼킨 암석룡", 12240000},
+                {"anubis", "심판의 사막", "lr_anubis", "사막의 심판자 아누비스", 18260000},
+                {"kragan", "피의 전장", "warlord_kragan_the_bloodfury", "피의 분노 전쟁군주 크라간", 31530000},
+                {"furacas", "심연의 문", "furacas", "심연의 군주 푸라카스", 47910000},
+                {"zeus", "천공의 신전", "MSO_Zeus", "천공의 뇌신 제우스", 72020000},
         };
         int i = 1;
         for (Object[] r : l) {
@@ -580,6 +606,7 @@ public final class RaidService implements Listener, TabExecutor {
             d.hp = (Integer) r[4];
             d.lines = LINES.getOrDefault(d.id, 80);
             d.level = i * 10;
+            d.time = TIME.getOrDefault(d.id, 900);
             d.gold = 5000 + (i - 1) * 2500;
             if (d.id.equals("warden")) {
                 d.hp = 771534;
