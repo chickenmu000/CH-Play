@@ -400,6 +400,7 @@ guide:
   bench-ref: "station:제작_하급"
   title-id: guide_rookie
   title: "&a[새내기 탈출]"
+  research-points-per-step: 1   # 단계 하나 끝낼 때마다 연구 포인트
 
 
 # 펠 교배장 (연구소 · 개척 Lv 10)

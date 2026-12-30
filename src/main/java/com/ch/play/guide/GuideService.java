@@ -238,6 +238,14 @@ public final class GuideService implements Listener, TabExecutor {
         removePal(p);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.3f);
         say(p, "&a✔ 가이드 " + (done + 1) + "/" + STEPS.length + " 완료! &f" + STEPS[done].title);
+        int rp = plugin.getConfig().getInt("guide.research-points-per-step", 1);
+        if (rp > 0 && plugin.tech() != null) {
+            var d = plugin.tech().data(p);
+            d.points += rp;
+            plugin.tech().save(p.getUniqueId());
+            if (plugin.pioneer() != null) plugin.pioneer().sendHud(p);
+            say(p, "&e연구 포인트 +" + rp + " &7(지금 " + d.points + ") &8- /연구소");
+        }
         if (g.step >= STEPS.length) {
             g.waiting = false;
             finish(p);
