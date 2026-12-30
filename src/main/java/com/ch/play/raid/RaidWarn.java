@@ -47,7 +47,7 @@ import java.util.Random;
  *
  *  원거리 · 반복 옵션
  *  - far=8     : @self 로 쓰면 보스에서 8칸보다 먼 사람마다 깔아요 (없으면 가장 먼 1명)
- *  - repeat=3;gap=10 : 0.5초 간격으로 3번 (대상을 따라가요) · stay=true 면 첫 자리에 다시
+ *  - waves=3;gap=10 : 0.5초 간격으로 3번 (대상을 따라가요) · stay=true 면 첫 자리에 다시
  *  - grow=1.6  : 반복할수록 커져서 마지막은 1.6배
  *  - pull=1.2  : 맞은 사람을 보스 쪽으로 끌어와요
  *  레이드 기믹 중이거나 보스가 쓰러져 있으면 장판이 나오지 않아요.
@@ -114,7 +114,7 @@ public final class RaidWarn implements Listener {
             flat = c.getDouble(new String[]{"flat", "f"}, 100);
             vr = c.getDouble(new String[]{"vradius", "vr"}, 3);
             far = c.getDouble(new String[]{"far"}, 0);
-            repeat = Math.max(1, Math.min(10, c.getInteger(new String[]{"repeat", "rep"}, 1)));
+            repeat = Math.max(1, Math.min(10, c.getInteger(new String[]{"waves", "times"}, 1))); // repeat 는 MythicMobs 가 따로 써서 이름이 달라요
             gap = Math.max(1, c.getInteger(new String[]{"gap"}, 10));
             grow = c.getDouble(new String[]{"grow"}, 1);
             pull = c.getDouble(new String[]{"pull"}, 0);
