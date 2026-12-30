@@ -396,7 +396,7 @@ public final class RaidService implements Listener, TabExecutor {
             }
             save();
         }
-        if (!y.getBoolean("_gimmick-v10", false)) {
+        if (!y.getBoolean("_gimmick-v11", false)) {
             for (Map.Entry<String, List<String>> en : DEFAULT_GIMMICKS.entrySet()) {
                 Def d = defs.get(en.getKey());
                 if (d != null && d.gimmicks.isEmpty()) d.gimmicks.addAll(en.getValue());
@@ -421,7 +421,9 @@ public final class RaidService implements Listener, TabExecutor {
             "ember_claw", List.of("232:rhythm", "174:pipes", "116:cooling", "58:ores"),
             "rock_dragon", List.of("264:shell", "198:scale", "132:quake", "66:mosaic"),
             "anubis", List.of("296:hourglass", "222:glyphs", "148:sphinx", "74:mummies"),
-            "kragan", List.of("328:warmap", "246:arrows", "164:anger", "82:offering"));
+            "kragan", List.of("328:warmap", "246:arrows", "164:anger", "82:offering"),
+            "furacas", List.of("368:portals", "276:shadows", "184:lock", "92:echo"),
+            "zeus", List.of("400:bolt", "300:stars", "200:thunder", "100:stairs"));
     /** 망자의 장군부터 체력 줄 수 (200줄 → 마지막 500줄) */
     private static final Map<String, Integer> LINES = Map.of(
             "skeleton", 200, "arachne", 240, "ember_claw", 290, "rock_dragon", 330,
@@ -483,6 +485,7 @@ public final class RaidService implements Listener, TabExecutor {
         y.set("_gimmick-v8", true);
         y.set("_gimmick-v9", true);
         y.set("_gimmick-v10", true);
+        y.set("_gimmick-v11", true);
         y.set("_gear-v1", true);
         if (portalWorld != null) y.set("portal.world", portalWorld);
         if (portal1 != null) y.set("portal.pos1", List.of(portal1[0], portal1[1], portal1[2]));
@@ -498,7 +501,9 @@ public final class RaidService implements Listener, TabExecutor {
                 "  · rhythm 분출 리듬 · pipes 냉각 파이프 · cooling 식는 돌다리 · ores 광석 녹이기",
                 "  · shell 땅굴 야바위 · scale 돌 저울 · quake 지진 예측 · mosaic 암석 모자이크",
                 "  · hourglass 모래시계 · glyphs 상형문자 · sphinx 스핑크스 수열 · mummies 미라 행렬",
-                "  · warmap 전쟁 지도 · arrows 화살비 · anger 분노 조절 · offering 피의 제물"));
+                "  · warmap 전쟁 지도 · arrows 화살비 · anger 분노 조절 · offering 피의 제물",
+                "  · portals 심연의 문 · shadows 과거의 그림자 · lock 심연의 자물쇠 · echo 심연의 메아리",
+                "  · bolt 번개 사슬 · stars 신탁의 별자리 · thunder 천둥 세기 · stairs 올림포스의 계단"));
         for (Def d : defs.values()) {
             String b = "raids." + d.id + ".";
             y.set(b + "order", d.order);

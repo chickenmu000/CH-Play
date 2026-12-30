@@ -51,7 +51,8 @@ final class RaidGimmicks {
             "webcut", "pulse", "pair", "cocoon", "rhythm", "pipes", "cooling", "ores",
             "shell", "scale", "quake", "mosaic",
             "hourglass", "glyphs", "sphinx", "mummies",
-            "warmap", "arrows", "anger", "offering");
+            "warmap", "arrows", "anger", "offering",
+            "portals", "shadows", "lock", "echo", "bolt", "stars", "thunder", "stairs");
 
     static Gimmick create(CHPlay plugin, String type, RaidService.Run r) {
         return switch (type.toLowerCase(Locale.ROOT)) {
@@ -91,6 +92,14 @@ final class RaidGimmicks {
             case "arrows" -> new KraganGimmicks.Arrows(plugin, r);
             case "anger" -> new KraganGimmicks.Anger(plugin, r);
             case "offering" -> new KraganGimmicks.Offering(plugin, r);
+            case "portals" -> new FuracasGimmicks.Portals(plugin, r);
+            case "shadows" -> new FuracasGimmicks.Shadows(plugin, r);
+            case "lock" -> new FuracasGimmicks.Lock(plugin, r);
+            case "echo" -> new FuracasGimmicks.Echo(plugin, r);
+            case "bolt" -> new ZeusGimmicks.Bolt(plugin, r);
+            case "stars" -> new ZeusGimmicks.Stars(plugin, r);
+            case "thunder" -> new ZeusGimmicks.Thunder(plugin, r);
+            case "stairs" -> new ZeusGimmicks.Stairs(plugin, r);
             default -> null;
         };
     }
