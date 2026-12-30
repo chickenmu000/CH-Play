@@ -49,7 +49,8 @@ final class RaidGimmicks {
     static final List<String> NAMES = List.of("silence", "sonic", "sensor", "lantern", "trust", "totem", "chain", "order",
             "eyes", "bomb", "prophet", "circuit", "rollcall", "mirror", "stones", "chess",
             "webcut", "pulse", "pair", "cocoon", "rhythm", "pipes", "cooling", "ores",
-            "shell", "scale", "quake", "mosaic");
+            "shell", "scale", "quake", "mosaic",
+            "hourglass", "glyphs", "sphinx", "mummies");
 
     static Gimmick create(CHPlay plugin, String type, RaidService.Run r) {
         return switch (type.toLowerCase(Locale.ROOT)) {
@@ -81,6 +82,10 @@ final class RaidGimmicks {
             case "scale" -> new RockGimmicks.Scale(plugin, r);
             case "quake" -> new RockGimmicks.Quake(plugin, r);
             case "mosaic" -> new RockGimmicks.Mosaic(plugin, r);
+            case "hourglass" -> new AnubisGimmicks.Hourglass(plugin, r);
+            case "glyphs" -> new AnubisGimmicks.Glyphs(plugin, r);
+            case "sphinx" -> new AnubisGimmicks.Sphinx(plugin, r);
+            case "mummies" -> new AnubisGimmicks.Mummies(plugin, r);
             default -> null;
         };
     }
