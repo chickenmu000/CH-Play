@@ -50,7 +50,8 @@ final class RaidGimmicks {
             "eyes", "bomb", "prophet", "circuit", "rollcall", "mirror", "stones", "chess",
             "webcut", "pulse", "pair", "cocoon", "rhythm", "pipes", "cooling", "ores",
             "shell", "scale", "quake", "mosaic",
-            "hourglass", "glyphs", "sphinx", "mummies");
+            "hourglass", "glyphs", "sphinx", "mummies",
+            "warmap", "arrows", "anger", "offering");
 
     static Gimmick create(CHPlay plugin, String type, RaidService.Run r) {
         return switch (type.toLowerCase(Locale.ROOT)) {
@@ -86,6 +87,10 @@ final class RaidGimmicks {
             case "glyphs" -> new AnubisGimmicks.Glyphs(plugin, r);
             case "sphinx" -> new AnubisGimmicks.Sphinx(plugin, r);
             case "mummies" -> new AnubisGimmicks.Mummies(plugin, r);
+            case "warmap" -> new KraganGimmicks.WarMap(plugin, r);
+            case "arrows" -> new KraganGimmicks.Arrows(plugin, r);
+            case "anger" -> new KraganGimmicks.Anger(plugin, r);
+            case "offering" -> new KraganGimmicks.Offering(plugin, r);
             default -> null;
         };
     }

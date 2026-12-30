@@ -420,7 +420,8 @@ public final class RaidService implements Listener, TabExecutor {
             "arachne", List.of("192:webcut", "144:pulse", "96:pair", "48:cocoon"),
             "ember_claw", List.of("232:rhythm", "174:pipes", "116:cooling", "58:ores"),
             "rock_dragon", List.of("264:shell", "198:scale", "132:quake", "66:mosaic"),
-            "anubis", List.of("296:hourglass", "222:glyphs", "148:sphinx", "74:mummies"));
+            "anubis", List.of("296:hourglass", "222:glyphs", "148:sphinx", "74:mummies"),
+            "kragan", List.of("328:warmap", "246:arrows", "164:anger", "82:offering"));
     /** 망자의 장군부터 체력 줄 수 (200줄 → 마지막 500줄) */
     private static final Map<String, Integer> LINES = Map.of(
             "skeleton", 200, "arachne", 240, "ember_claw", 290, "rock_dragon", 330,
@@ -496,7 +497,8 @@ public final class RaidService implements Listener, TabExecutor {
                 "  · webcut 거미줄 끊기 · pulse 알 박동 · pair 독 짝맞추기 · cocoon 거미줄 감옥",
                 "  · rhythm 분출 리듬 · pipes 냉각 파이프 · cooling 식는 돌다리 · ores 광석 녹이기",
                 "  · shell 땅굴 야바위 · scale 돌 저울 · quake 지진 예측 · mosaic 암석 모자이크",
-                "  · hourglass 모래시계 · glyphs 상형문자 · sphinx 스핑크스 수열 · mummies 미라 행렬"));
+                "  · hourglass 모래시계 · glyphs 상형문자 · sphinx 스핑크스 수열 · mummies 미라 행렬",
+                "  · warmap 전쟁 지도 · arrows 화살비 · anger 분노 조절 · offering 피의 제물"));
         for (Def d : defs.values()) {
             String b = "raids." + d.id + ".";
             y.set(b + "order", d.order);
