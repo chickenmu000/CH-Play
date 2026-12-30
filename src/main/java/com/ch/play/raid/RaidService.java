@@ -369,6 +369,18 @@ public final class RaidService implements Listener, TabExecutor {
             }
             save();
         }
+        if (!y.getBoolean("_lines-v6", false)) {
+            for (Def d : defs.values()) {
+                Integer l = LINES.get(d.id);
+                if (l != null && d.lines == 80) d.lines = l;
+            }
+            Def sk = defs.get("skeleton");
+            if (sk != null && sk.gimmicks.equals(List.of("64:rollcall", "48:mirror", "32:stones", "16:chess"))) {
+                sk.gimmicks.clear();
+                sk.gimmicks.addAll(DEFAULT_GIMMICKS.get("skeleton"));
+            }
+            save();
+        }
         if (!y.getBoolean("_gimmick-v4", false)) {
             for (Map.Entry<String, List<String>> en : DEFAULT_GIMMICKS.entrySet()) {
                 Def d = defs.get(en.getKey());
@@ -382,7 +394,11 @@ public final class RaidService implements Listener, TabExecutor {
     private static final Map<String, List<String>> DEFAULT_GIMMICKS = Map.of(
             "wither", List.of("64:trust", "48:totem", "32:chain", "16:order"),
             "ender_dragon", List.of("64:eyes", "48:bomb", "32:prophet", "16:circuit"),
-            "skeleton", List.of("64:rollcall", "48:mirror", "32:stones", "16:chess"));
+            "skeleton", List.of("160:rollcall", "120:mirror", "80:stones", "40:chess"));
+    /** 망자의 장군부터 체력 줄 수 (200줄 → 마지막 500줄) */
+    private static final Map<String, Integer> LINES = Map.of(
+            "skeleton", 200, "arachne", 240, "ember_claw", 290, "rock_dragon", 330,
+            "anubis", 370, "kragan", 410, "furacas", 460, "zeus", 500);
     /** 예전 기본 체력 → 새 기본 체력 (모든 보스 80줄) */
     private static final Map<String, long[]> HP_V5 = Map.ofEntries(
             Map.entry("warden", new long[]{200000, 771534}),
@@ -435,6 +451,7 @@ public final class RaidService implements Listener, TabExecutor {
         y.set("_gimmick-v3", true);
         y.set("_gimmick-v4", true);
         y.set("_hp-v5", true);
+        y.set("_lines-v6", true);
         y.set("_gear-v1", true);
         if (portalWorld != null) y.set("portal.world", portalWorld);
         if (portal1 != null) y.set("portal.pos1", List.of(portal1[0], portal1[1], portal1[2]));
@@ -509,7 +526,7 @@ public final class RaidService implements Listener, TabExecutor {
             d.mob = (String) r[2];
             d.boss = (String) r[3];
             d.hp = (Integer) r[4];
-            d.lines = 80;
+            d.lines = LINES.getOrDefault(d.id, 80);
             d.level = i * 10;
             d.gold = 5000 + (i - 1) * 2500;
             if (d.id.equals("warden")) {
