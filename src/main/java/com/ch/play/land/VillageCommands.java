@@ -18,6 +18,13 @@ public final class VillageCommands implements TabExecutor {
 
     private final CHPlay plugin;
     private final Map<UUID, Long> deleteArmed = new HashMap<>();
+    private final Map<UUID, Long> transferArmed = new HashMap<>();
+
+    /** 기본 이름(이장, 부이장...) 또는 이장이 바꾼 이름으로 찾기 */
+    static VillageRole roleByName(Plot v, String s) {
+        for (VillageRole r : VillageRole.values()) if (v.roleName(r).replace(" ", "").equalsIgnoreCase(s.replace(" ", ""))) return r;
+        return VillageRole.parse(s);
+    }
 
     public VillageCommands(CHPlay plugin) {
         this.plugin = plugin;
@@ -37,6 +44,12 @@ public final class VillageCommands implements TabExecutor {
             return true;
         }
         if (!(sender instanceof Player p)) return true;
+        if (cmd.equals("마을채팅")) {
+            if (args.length == 0) vs().toggleChat(p);
+            else if (vs().of(p.getUniqueId()) == null) plugin.msg(p, "&7마을이 없어요.");
+            else vs().villageChat(p, String.join(" ", args));
+            return true;
+        }
         if (cmd.equals("마을목록")) {
             new VillageGui(plugin, VillageGui.Page.LIST, p, null, null).open(p);
             return true;
@@ -73,9 +86,47 @@ public final class VillageCommands implements TabExecutor {
                 else vs().kick(p, args[1]);
             }
             case "나가기" -> vs().leave(p);
-            case "스폰설정" -> {
+            case "직책" -> {
+                if (mine == null) {
+                    plugin.msg(p, "&7마을이 없어요.");
+                } else if (args.length < 3) {
+                    StringBuilder sb = new StringBuilder();
+                    for (VillageRole r : VillageRole.values()) if (r != VillageRole.CHIEF) sb.append(mine.roleName(r)).append(" ");
+                    plugin.msg(p, "&7/마을 직책 <닉> <직책> [알바 일수] &8(" + sb.toString().trim() + ")");
+                } else {
+                    VillageRole r = roleByName(mine, args[2]);
+                    int days = 3;
+                    try { if (args.length > 3) days = Integer.parseInt(args[3]); } catch (NumberFormatException ignored) { }
+                    String err = r == null ? "그런 직책이 없어요." : vs().setRole(p, mine, vs().memberByName(mine, args[1]), r, days);
+                    if (err != null) plugin.msg(p, "&c" + err);
+                }
+            }
+            case "이장넘기기", "위임" -> {
                 if (mine == null || !p.getUniqueId().equals(mine.owner)) {
-                    plugin.msg(p, "&c촌장만 할 수 있어요.");
+                    plugin.msg(p, "&c이장만 넘길 수 있어요.");
+                } else if (args.length < 2) {
+                    plugin.msg(p, "&7/마을 이장넘기기 <닉> &8(10초 안에 두 번)");
+                } else {
+                    UUID t = vs().memberByName(mine, args[1]);
+                    Long at = transferArmed.get(p.getUniqueId());
+                    if (t != null && (at == null || System.currentTimeMillis() - at > 10_000)) {
+                        transferArmed.put(p.getUniqueId(), System.currentTimeMillis());
+                        plugin.msg(p, "&e정말 " + args[1] + "님에게 이장을 넘길까요? &f10초 안에 한 번 더 입력하세요.");
+                    } else {
+                        transferArmed.remove(p.getUniqueId());
+                        String err = vs().transfer(p, mine, t);
+                        if (err != null) plugin.msg(p, "&c" + err);
+                    }
+                }
+            }
+            case "채팅" -> {
+                if (args.length < 2) vs().toggleChat(p);
+                else if (mine == null) plugin.msg(p, "&7마을이 없어요.");
+                else vs().villageChat(p, rest(args, 1));
+            }
+            case "스폰설정" -> {
+                if (mine == null || !mine.duty(p.getUniqueId(), VillageRole.Duty.SETTINGS)) {
+                    plugin.msg(p, "&c마을 설정 권한이 없어요.");
                 } else if (!mine.contains(p.getLocation())) {
                     plugin.msg(p, "&c마을 안에서 해 주세요.");
                 } else {
@@ -85,8 +136,8 @@ public final class VillageCommands implements TabExecutor {
                 }
             }
             case "공개" -> {
-                if (mine == null || !p.getUniqueId().equals(mine.owner)) {
-                    plugin.msg(p, "&c촌장만 할 수 있어요.");
+                if (mine == null || !mine.duty(p.getUniqueId(), VillageRole.Duty.SETTINGS)) {
+                    plugin.msg(p, "&c마을 설정 권한이 없어요.");
                 } else {
                     mine.open = !mine.open;
                     plugin.plots().save();
@@ -95,8 +146,8 @@ public final class VillageCommands implements TabExecutor {
             }
             case "이름" -> {
                 String n = rest(args, 1);
-                if (mine == null || !p.getUniqueId().equals(mine.owner)) {
-                    plugin.msg(p, "&c촌장만 할 수 있어요.");
+                if (mine == null || !mine.duty(p.getUniqueId(), VillageRole.Duty.SETTINGS)) {
+                    plugin.msg(p, "&c마을 설정 권한이 없어요.");
                     return true;
                 }
                 String bad = VillageService.checkName(n);
@@ -121,13 +172,19 @@ public final class VillageCommands implements TabExecutor {
                     return true;
                 }
                 List<String> names = new ArrayList<>();
-                for (UUID u : v.trusted) names.add(Optional.ofNullable(Bukkit.getOfflinePlayer(u).getName()).orElse("?"));
-                plugin.msg(p, "&a" + v.name + " &7· 촌장 &f" + v.ownerName + " &7· " + (v.open ? "&a방문 가능" : "&c방문 막힘"));
+                List<UUID> sorted = new ArrayList<>(v.trusted);
+                Plot vv = v;
+                sorted.sort(Comparator.comparingInt(u -> vv.roleOf(u).rank()));
+                for (UUID u : sorted) {
+                    VillageRole r = v.roleOf(u);
+                    names.add(r.color + "[" + v.roleName(r) + "] &f" + Optional.ofNullable(Bukkit.getOfflinePlayer(u).getName()).orElse("?"));
+                }
+                plugin.msg(p, "&a" + v.name + " &7· " + VillageRole.CHIEF.color + v.roleName(VillageRole.CHIEF) + " &f" + v.ownerName + " &7· " + (v.open ? "&a방문 가능" : "&c방문 막힘"));
                 plugin.msg(p, "&7주민: &f" + (names.isEmpty() ? "없음" : String.join(", ", names)));
             }
             case "삭제" -> {
                 if (mine == null || !p.getUniqueId().equals(mine.owner)) {
-                    plugin.msg(p, "&c촌장만 지울 수 있어요.");
+                    plugin.msg(p, "&c이장만 지울 수 있어요.");
                     return true;
                 }
                 Long at = deleteArmed.get(p.getUniqueId());
@@ -151,6 +208,8 @@ public final class VillageCommands implements TabExecutor {
         plugin.msg(p, "&f/마을 생성 <이름> &7- 100x100 평지 마을 만들기");
         plugin.msg(p, "&f/마을 &7- 관리 창 (주민 · 권한) &8| &f/마을 이동");
         plugin.msg(p, "&f/마을 초대 <닉> &7· &f추방 <닉> &7· &f수락 &7· &f거절 &7· &f나가기");
+        plugin.msg(p, "&f/마을 직책 <닉> <직책> [알바 일수] &7· &f이장넘기기 <닉>");
+        plugin.msg(p, "&f/마을채팅 &7- 마을 채팅 켜기 · 끄기 &8| &f/마을채팅 <말> &7- 한 번만");
         plugin.msg(p, "&f/마을 스폰설정 &7· &f공개 &7· &f이름 <새이름> &7· &f정보 &7· &f삭제");
         plugin.msg(p, "&f/마을목록 &7- 모든 마을 보기 · 방문 · 우클릭 좋아요");
         plugin.msg(p, "&f/마을 좋아요 &7- 지금 있는 마을에 ♥ (마을마다 하루 한 번)");
@@ -187,8 +246,12 @@ public final class VillageCommands implements TabExecutor {
         List<String> out = new ArrayList<>();
         switch (command.getName()) {
             case "마을" -> {
-                if (args.length == 1) out.addAll(List.of("생성", "이동", "좋아요", "초대", "수락", "거절", "추방", "나가기", "스폰설정", "공개", "이름", "정보", "삭제"));
-                else if (args.length == 2 && (args[0].equals("초대") || args[0].equals("추방"))) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+                if (args.length == 1) out.addAll(List.of("생성", "이동", "좋아요", "초대", "수락", "거절", "추방", "나가기", "직책", "이장넘기기", "채팅", "스폰설정", "공개", "이름", "정보", "삭제"));
+                else if (args.length == 2 && List.of("초대", "추방", "직책", "이장넘기기").contains(args[0])) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
+                else if (args.length == 3 && args[0].equals("직책") && sender instanceof Player pp) {
+                    Plot mv = vs().of(pp.getUniqueId());
+                    for (VillageRole r : VillageRole.values()) if (r != VillageRole.CHIEF) out.add(mv == null ? r.korean : mv.roleName(r).replace(" ", ""));
+                }
             }
             case "마을관리" -> {
                 if (args.length == 1) out.addAll(List.of("이동", "삭제"));

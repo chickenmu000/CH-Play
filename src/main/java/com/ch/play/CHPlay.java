@@ -105,7 +105,8 @@ public final class CHPlay extends JavaPlugin {
         if (getCommand("브금") != null) getCommand("브금").setExecutor(bgm);
         getServer().getPluginManager().registerEvents(new com.ch.play.bgm.ZoneBanners(this), this);
         VillageCommands vc = new VillageCommands(this);
-        for (String n : new String[]{"마을", "마을목록", "마을관리"}) {
+        getServer().getPluginManager().registerEvents(new com.ch.play.land.VillageChatListener(this), this);
+        for (String n : new String[]{"마을", "마을목록", "마을관리", "마을채팅"}) {
             PluginCommand pc = getCommand(n);
             if (pc != null) {
                 pc.setExecutor(vc);

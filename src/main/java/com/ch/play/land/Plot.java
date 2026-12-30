@@ -44,11 +44,54 @@ public final class Plot {
     /** 방문자 권한 */
     public java.util.EnumSet<Perm> visitor = java.util.EnumSet.noneOf(Perm.class);
 
+    // ---- 마을 직책
+    /** 주민 직책 (없으면 마을원) */
+    public final java.util.Map<UUID, VillageRole> roles = new java.util.HashMap<>();
+    /** 이장이 바꾼 직책 이름 */
+    public final java.util.Map<VillageRole, String> roleNames = new java.util.EnumMap<>(VillageRole.class);
+    /** 직책별 땅 권한 · 관리 권한 (없으면 기본값) */
+    public final java.util.Map<VillageRole, java.util.EnumSet<Perm>> rolePerms = new java.util.EnumMap<>(VillageRole.class);
+    public final java.util.Map<VillageRole, java.util.EnumSet<VillageRole.Duty>> roleDuties = new java.util.EnumMap<>(VillageRole.class);
+    /** 알바 끝나는 시각 */
+    public final java.util.Map<UUID, Long> partUntil = new java.util.HashMap<>();
+
+    public VillageRole roleOf(UUID id) {
+        if (id == null) return null;
+        if (id.equals(owner)) return VillageRole.CHIEF;
+        if (!trusted.contains(id)) return null;
+        VillageRole r = roles.getOrDefault(id, VillageRole.MEMBER);
+        return r == VillageRole.CHIEF ? VillageRole.VICE : r;
+    }
+
+    public String roleName(VillageRole r) {
+        String n = roleNames.get(r);
+        return n == null || n.isBlank() ? r.korean : n;
+    }
+
+    public java.util.EnumSet<Perm> permsOf(VillageRole r) {
+        if (r == VillageRole.CHIEF) return Perm.all();
+        return rolePerms.computeIfAbsent(r, k -> k.defaultPerms());
+    }
+
+    public java.util.EnumSet<VillageRole.Duty> dutiesOf(VillageRole r) {
+        if (r == VillageRole.CHIEF) return java.util.EnumSet.allOf(VillageRole.Duty.class);
+        return roleDuties.computeIfAbsent(r, k -> k.defaultDuties());
+    }
+
+    /** 마을 관리 권한이 있는지 */
+    public boolean duty(UUID id, VillageRole.Duty d) {
+        VillageRole r = roleOf(id);
+        return r != null && dutiesOf(r).contains(d);
+    }
+
     /** 이 사람이 여기서 이 일을 할 수 있는지 */
     public boolean can(UUID id, Perm perm) {
         if (id == null || owner == null) return false;
         if (id.equals(owner)) return true;
-        if (trusted.contains(id)) return perms.getOrDefault(id, Perm.all()).contains(perm);
+        if (trusted.contains(id)) {
+            if (village) return permsOf(roleOf(id)).contains(perm);
+            return perms.getOrDefault(id, Perm.all()).contains(perm);
+        }
         return visitor.contains(perm);
     }
 

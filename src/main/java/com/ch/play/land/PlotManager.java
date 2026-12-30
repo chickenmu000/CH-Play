@@ -133,6 +133,36 @@ public final class PlotManager {
                     } catch (IllegalArgumentException ignored) {
                     }
                 }
+                ConfigurationSection rs = s.getConfigurationSection("roles");
+                if (rs != null) for (String k2 : rs.getKeys(false)) {
+                    try {
+                        VillageRole r = VillageRole.parse(rs.getString(k2));
+                        if (r != null) p.roles.put(UUID.fromString(k2), r);
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+                ConfigurationSection rn = s.getConfigurationSection("role-names");
+                if (rn != null) for (String k2 : rn.getKeys(false)) {
+                    VillageRole r = VillageRole.parse(k2);
+                    if (r != null) p.roleNames.put(r, rn.getString(k2, ""));
+                }
+                ConfigurationSection rp = s.getConfigurationSection("role-perms");
+                if (rp != null) for (String k2 : rp.getKeys(false)) {
+                    VillageRole r = VillageRole.parse(k2);
+                    if (r != null) p.rolePerms.put(r, Perm.parse(rp.getStringList(k2)));
+                }
+                ConfigurationSection rd = s.getConfigurationSection("role-duties");
+                if (rd != null) for (String k2 : rd.getKeys(false)) {
+                    VillageRole r = VillageRole.parse(k2);
+                    if (r != null) p.roleDuties.put(r, VillageRole.Duty.parse(rd.getStringList(k2)));
+                }
+                ConfigurationSection pu = s.getConfigurationSection("part-until");
+                if (pu != null) for (String k2 : pu.getKeys(false)) {
+                    try {
+                        p.partUntil.put(UUID.fromString(k2), pu.getLong(k2));
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
                 plots.put(id, p);
                 nextId = Math.max(nextId, id + 1);
             }
@@ -185,6 +215,21 @@ public final class PlotManager {
             List<String> vis = new ArrayList<>();
             for (Perm pr : p.visitor) vis.add(pr.name());
             y.set(b + "visitor", vis);
+            for (Map.Entry<UUID, VillageRole> en : p.roles.entrySet())
+                if (p.trusted.contains(en.getKey())) y.set(b + "roles." + en.getKey(), en.getValue().name());
+            for (Map.Entry<VillageRole, String> en : p.roleNames.entrySet()) y.set(b + "role-names." + en.getKey().name(), en.getValue());
+            for (Map.Entry<VillageRole, java.util.EnumSet<Perm>> en : p.rolePerms.entrySet()) {
+                List<String> l = new ArrayList<>();
+                for (Perm pr : en.getValue()) l.add(pr.name());
+                y.set(b + "role-perms." + en.getKey().name(), l);
+            }
+            for (Map.Entry<VillageRole, java.util.EnumSet<VillageRole.Duty>> en : p.roleDuties.entrySet()) {
+                List<String> l = new ArrayList<>();
+                for (VillageRole.Duty d : en.getValue()) l.add(d.name());
+                y.set(b + "role-duties." + en.getKey().name(), l);
+            }
+            for (Map.Entry<UUID, Long> en : p.partUntil.entrySet())
+                if (p.trusted.contains(en.getKey())) y.set(b + "part-until." + en.getKey(), en.getValue());
             for (Map.Entry<UUID, java.util.EnumSet<Perm>> en : p.perms.entrySet()) {
                 if (!p.trusted.contains(en.getKey())) continue;
                 List<String> l = new ArrayList<>();

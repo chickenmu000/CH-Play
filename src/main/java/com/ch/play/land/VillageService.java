@@ -212,8 +212,8 @@ public final class VillageService {
 
     public void invite(Player owner, String targetName) {
         Plot v = of(owner.getUniqueId());
-        if (v == null || !owner.getUniqueId().equals(v.owner)) {
-            plugin.msg(owner, "&c촌장만 초대할 수 있어요.");
+        if (v == null || !v.duty(owner.getUniqueId(), VillageRole.Duty.INVITE)) {
+            plugin.msg(owner, "&c초대 권한이 없어요.");
             return;
         }
         Player t = Bukkit.getPlayerExact(targetName);
@@ -259,25 +259,34 @@ public final class VillageService {
             return;
         }
         v.trusted.add(p.getUniqueId());
-        v.permsOf(p.getUniqueId());
+        v.roles.put(p.getUniqueId(), VillageRole.MEMBER);
         plugin.plots().save();
         plugin.msg(p, "&a" + v.name + " 마을 주민이 됐어요! &7(/마을 이동)");
         if (from != null) plugin.msg(from, "&a" + p.getName() + "님이 마을에 들어왔어요.");
     }
 
-    public void kick(Player owner, String targetName) {
-        Plot v = of(owner.getUniqueId());
-        if (v == null || !owner.getUniqueId().equals(v.owner)) {
-            plugin.msg(owner, "&c촌장만 추방할 수 있어요.");
-            return;
-        }
-        UUID target = null;
+    /** 우리 마을 주민 찾기 (이름) */
+    public UUID memberByName(Plot v, String name) {
         for (UUID u : v.trusted) {
             String n = Bukkit.getOfflinePlayer(u).getName();
-            if (n != null && n.equalsIgnoreCase(targetName)) target = u;
+            if (n != null && n.equalsIgnoreCase(name)) return u;
         }
+        return null;
+    }
+
+    public void kick(Player owner, String targetName) {
+        Plot v = of(owner.getUniqueId());
+        if (v == null || !v.duty(owner.getUniqueId(), VillageRole.Duty.KICK)) {
+            plugin.msg(owner, "&c추방 권한이 없어요.");
+            return;
+        }
+        UUID target = memberByName(v, targetName);
         if (target == null) {
             plugin.msg(owner, "&c우리 마을 주민이 아니에요.");
+            return;
+        }
+        if (!v.roleOf(owner.getUniqueId()).above(v.roleOf(target))) {
+            plugin.msg(owner, "&c나보다 낮은 직책만 추방할 수 있어요.");
             return;
         }
         removeMember(v, target);
@@ -289,7 +298,114 @@ public final class VillageService {
     public void removeMember(Plot v, UUID id) {
         v.trusted.remove(id);
         v.perms.remove(id);
+        v.roles.remove(id);
+        v.partUntil.remove(id);
         plugin.plots().save();
+    }
+
+    // ------------------------------------------------------------------ 직책
+
+    /** 직책 바꾸기. 성공하면 null, 아니면 이유. days = 알바 기간(일) */
+    public String setRole(Player actor, Plot v, UUID target, VillageRole role, int days) {
+        if (v == null || !v.duty(actor.getUniqueId(), VillageRole.Duty.ROLES)) return "직책을 줄 권한이 없어요.";
+        if (target == null || !v.trusted.contains(target)) return "우리 마을 주민이 아니에요.";
+        if (role == null || role == VillageRole.CHIEF) return "이장은 '이장 넘기기'로만 바꿀 수 있어요.";
+        VillageRole me = v.roleOf(actor.getUniqueId());
+        if (!me.above(v.roleOf(target))) return "나보다 낮은 직책만 바꿀 수 있어요.";
+        if (!me.above(role)) return "나보다 낮은 직책만 줄 수 있어요.";
+        v.roles.put(target, role);
+        String extra = "";
+        if (role == VillageRole.PARTTIME) {
+            int d = Math.max(1, Math.min(30, days <= 0 ? 3 : days));
+            v.partUntil.put(target, System.currentTimeMillis() + d * 86_400_000L);
+            extra = " &7(" + d + "일 뒤 자동으로 마을에서 빠져요)";
+        } else v.partUntil.remove(target);
+        plugin.plots().save();
+        String tn = Optional.ofNullable(Bukkit.getOfflinePlayer(target).getName()).orElse("?");
+        plugin.msg(actor, "&a" + tn + "님의 직책을 " + role.color + v.roleName(role) + "&a(으)로 바꿨어요." + extra);
+        Player t = Bukkit.getPlayer(target);
+        if (t != null) plugin.msg(t, "&a" + v.name + " 마을에서 직책이 " + role.color + v.roleName(role) + "&a(이)가 됐어요." + extra);
+        return null;
+    }
+
+    /** 이장 넘기기: 예전 이장은 부이장이 돼요 */
+    public String transfer(Player chief, Plot v, UUID target) {
+        if (v == null || !chief.getUniqueId().equals(v.owner)) return "이장만 넘길 수 있어요.";
+        if (target == null || !v.trusted.contains(target)) return "우리 마을 주민이 아니에요.";
+        UUID old = v.owner;
+        v.trusted.remove(target);
+        v.roles.remove(target);
+        v.partUntil.remove(target);
+        v.owner = target;
+        v.ownerName = Optional.ofNullable(Bukkit.getOfflinePlayer(target).getName()).orElse("?");
+        v.trusted.add(old);
+        v.roles.put(old, VillageRole.VICE);
+        plugin.plots().save();
+        plugin.msg(chief, "&a이장을 &f" + v.ownerName + "&a님에게 넘겼어요. 나는 부이장이 됐어요.");
+        Player t = Bukkit.getPlayer(target);
+        if (t != null) plugin.msg(t, "&6" + v.name + " 마을의 이장이 됐어요!");
+        return null;
+    }
+
+    /** 알바 기간 끝 (1분마다) */
+    public void partTick() {
+        long now = System.currentTimeMillis();
+        for (Plot v : all()) {
+            for (Map.Entry<UUID, Long> en : new ArrayList<>(v.partUntil.entrySet())) {
+                if (en.getValue() > now) continue;
+                UUID u = en.getKey();
+                if (v.roleOf(u) == VillageRole.PARTTIME) {
+                    removeMember(v, u);
+                    Player t = Bukkit.getPlayer(u);
+                    if (t != null) plugin.msg(t, "&7" + v.name + " 마을 알바 기간이 끝나서 마을에서 빠졌어요.");
+                    Player o = Bukkit.getPlayer(v.owner);
+                    if (o != null) plugin.msg(o, "&7알바 " + Optional.ofNullable(Bukkit.getOfflinePlayer(u).getName()).orElse("?") + "님의 기간이 끝났어요.");
+                } else {
+                    v.partUntil.remove(u);
+                    plugin.plots().save();
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ 마을 채팅
+
+    private final Set<UUID> chatOn = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    public boolean chatMode(UUID u) {
+        return chatOn.contains(u);
+    }
+
+    public void toggleChat(Player p) {
+        if (of(p.getUniqueId()) == null) {
+            plugin.msg(p, "&7마을이 없어요.");
+            return;
+        }
+        if (chatOn.remove(p.getUniqueId())) plugin.msg(p, "&7마을 채팅을 껐어요. 이제 전체 채팅이에요.");
+        else {
+            chatOn.add(p.getUniqueId());
+            plugin.msg(p, "&a마을 채팅을 켰어요. &7이제 채팅이 마을 사람에게만 가요. (끄기: /마을채팅)");
+        }
+    }
+
+    /** 마을 사람에게만 보내기 (메인 스레드) */
+    public void villageChat(Player p, String msg) {
+        Plot v = of(p.getUniqueId());
+        if (v == null) {
+            chatOn.remove(p.getUniqueId());
+            plugin.msg(p, "&7마을이 없어서 마을 채팅을 껐어요.");
+            return;
+        }
+        VillageRole r = v.roleOf(p.getUniqueId());
+        String nick = p.getName();
+        net.kyori.adventure.text.Component line = Text.c("&2[마을] " + r.color + "[" + v.roleName(r) + "] &f" + nick + "&7: ")
+                .append(net.kyori.adventure.text.Component.text(msg));
+        for (Player o : Bukkit.getOnlinePlayers()) if (v.member(o.getUniqueId())) o.sendMessage(line);
+        Bukkit.getConsoleSender().sendMessage(line);
+    }
+
+    public void quitChat(UUID u) {
+        chatOn.remove(u);
     }
 
     public void leave(Player p) {
@@ -299,7 +415,7 @@ public final class VillageService {
             return;
         }
         if (p.getUniqueId().equals(v.owner)) {
-            plugin.msg(p, "&c촌장은 나갈 수 없어요. &7(/마을 삭제)");
+            plugin.msg(p, "&c이장은 나갈 수 없어요. &7(/마을 이장넘기기 <닉> 또는 /마을 삭제)");
             return;
         }
         removeMember(v, p.getUniqueId());

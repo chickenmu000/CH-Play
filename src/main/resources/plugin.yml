@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.86.1'
+version: '2.87.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -170,6 +170,10 @@ commands:
     description: 내 마을 (생성 · 초대 · 권한)
     aliases: [village, town]
     usage: /마을 [생성|이동|초대|수락|거절|추방|나가기|스폰설정|공개|이름|정보|삭제]
+  마을채팅:
+    description: 마을 채팅 (켜기 · 끄기 / 한 번만 보내기)
+    aliases: [마챗]
+    usage: /마을채팅 [말]
   마을목록:
     description: 모든 마을 보기 · 방문
     aliases: [villages, towns]
