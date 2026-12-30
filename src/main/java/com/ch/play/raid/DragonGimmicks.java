@@ -66,15 +66,15 @@ final class DragonGimmicks {
                 men.add(e);
                 eyes.add(tag(l.clone().add(0, 3.4, 0), "&8◉ ◉"));
             }
-            title(r, "&5눈 색깔 규칙", "&d보라 눈&7은 보면 즉사 · &a초록 눈&7은 &f2초 이상&7 바라보기");
+            title(r, "&5눈 색깔 규칙", "");
             sound(r, Sound.ENTITY_ENDERMAN_STARE, 0.8f);
         }
 
         @Override
         public String label() {
             long t = System.currentTimeMillis() - start;
-            if (t < PREP) return "눈 색깔 규칙 · 준비";
-            return "눈 색깔 규칙 " + (phase + 1) + "/" + PHASES + (phase == PHASES - 1 ? " · 반대!" : "");
+            if (t < PREP) return "눈 색깔 규칙";
+            return "눈 색깔 규칙 " + (phase + 1) + "/" + PHASES;
         }
 
         private void roll(RaidService.Run r) {
@@ -90,7 +90,6 @@ final class DragonGimmicks {
             for (int i = 0; i < eyes.size(); i++) eyes.get(i).text(Text.c(green[i] ? "&a&l◉ ◉" : "&d&l◉ ◉"));
             good.clear();
             bad.clear();
-            if (rev) title(r, "&c&l반대!", "&d보라 눈&7을 2초 이상 보고 · &a초록 눈&7은 보면 즉사");
             sound(r, Sound.ENTITY_ENDERMAN_TELEPORT, 0.7f + phase * 0.2f);
         }
 
@@ -138,8 +137,6 @@ final class DragonGimmicks {
                         continue;
                     }
                 }
-                long g = good.getOrDefault(id, 0L);
-                p.sendActionBar(Text.c((g >= 2000 ? "&a" : "&e") + (rev ? "보라" : "초록") + " 눈 보기 " + String.format("%.1f", Math.min(2000, g) / 1000.0) + " / 2.0초"));
             }
             return true;
         }
@@ -202,11 +199,7 @@ final class DragonGimmicks {
             }
             Player pp = prophet == null ? null : Bukkit.getPlayer(prophet);
             for (Player p : r.alive()) {
-                if (p == pp)
-                    p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&d&l당신이 예언자!"), Text.c(""),
-                            net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1800), java.time.Duration.ofMillis(200))));
-                else
-                    p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&5예언자의 지도"), Text.c(pp == null ? "" : "&7예언자: &d" + pp.getName()),
+                p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&5예언자의 지도"), Text.c(""),
                             net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(2500), java.time.Duration.ofMillis(300))));
             }
             if (pp != null) pp.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, (int) ((INTRO + SEE + MOVE + FALL) / 50), 10, false, false, false));
@@ -244,8 +237,8 @@ final class DragonGimmicks {
         @Override
         public String label() {
             long t = System.currentTimeMillis() - start;
-            if (t < INTRO + SEE) return "예언자의 지도 · 보는 중";
-            return "예언자의 지도 · 무너지기까지 " + Math.max(0, (INTRO + SEE + MOVE - t) / 1000 + 1) + "초";
+            if (t < INTRO + SEE) return "예언자의 지도";
+            return "예언자의 지도 " + Math.max(0, (INTRO + SEE + MOVE - t) / 1000 + 1) + "초";
         }
 
         @Override
@@ -261,7 +254,6 @@ final class DragonGimmicks {
             } else if (stage == 1 && t >= INTRO + SEE) {
                 stage = 2;
                 for (Player p : r.online()) paint(p, cell -> (cell % N + cell / N) % 2 == 0 ? grid : grid2);
-                title(r, "&e" + (MOVE / 1000) + "초", "");
             } else if (stage == 2 && t >= INTRO + SEE + MOVE) {
                 stage = 3;
                 Map<Integer, Integer> taken = new HashMap<>();
@@ -331,9 +323,6 @@ final class DragonGimmicks {
             passAt = System.currentTimeMillis();
             p.setGlowing(true);
             p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 20 * 60, 0, false, false, false));
-            p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&d폭탄!"),
-                    Text.c(""),
-                    net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1500), java.time.Duration.ofMillis(200))));
         }
 
         private int remaining(RaidService.Run r) {
@@ -483,7 +472,7 @@ final class DragonGimmicks {
         @Override
         public String label() {
             long left = Math.max(0, (LAST - (System.currentTimeMillis() - start)) / 1000 + 1);
-            return "수정 회로 · 켜진 수정 " + count() + "개 · " + left + "초";
+            return "수정 회로 · " + left + "초";
         }
 
         @Override

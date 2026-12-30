@@ -130,7 +130,7 @@ final class WitherGimmicks {
 
         @Override
         public String label() {
-            if (execAt < 0) return "세 머리의 명령 · 외우세요";
+            if (execAt < 0) return "세 머리의 명령";
             return "세 머리의 명령 " + cur + "/" + seq.size() + " · " + Math.max(0, (stepAt + 6000 - System.currentTimeMillis()) / 1000 + 1) + "초";
         }
 
@@ -350,7 +350,6 @@ final class WitherGimmicks {
             if (trusted.contains(s.color())) {
                 p.getWorld().spawnParticle(Particle.CRIT, it.getLocation(), 12, 0.2, 0.2, 0.2, 0.2);
                 p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 0.2f, 1.2f);
-                p.sendActionBar(Text.c("&a막았어요!"));
             } else {
                 kill(plugin, p, "가짜 해골이었어요!");
             }
@@ -433,7 +432,6 @@ final class WitherGimmicks {
             Integer v = value.get(base);
             if (v == null) return true;
             if (broke.contains(p.getUniqueId())) {
-                p.sendActionBar(Text.c("&c이미 하나 부쉈어요"));
                 return true;
             }
             broke.add(p.getUniqueId());
@@ -449,7 +447,6 @@ final class WitherGimmicks {
             }
             sum += v;
             sound(r, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f + sum * 0.03f);
-            for (Player o : r.online()) o.sendActionBar(Text.c("&f" + p.getName() + " &7→ &e+" + v + " &7(합 " + sum + "/" + target + ")"));
             if (sum == target) ok = true;
             return true;
         }
@@ -529,7 +526,7 @@ final class WitherGimmicks {
         @Override
         public String label() {
             long t = System.currentTimeMillis() - start;
-            if (t < PREP) return "얽힌 사슬 · 준비";
+            if (t < PREP) return "얽힌 사슬";
             return "얽힌 사슬 · " + Math.max(0, (PREP + LAST - t) / 1000 + 1) + "초";
         }
 
@@ -548,11 +545,6 @@ final class WitherGimmicks {
                     d.normalize();
                     for (double i = 0; i < len; i += 0.6)
                         a.getWorld().spawnParticle(Particle.DUST, a.clone().add(d.clone().multiply(i)).add(0, 1, 0), 1, 0, 0, 0, 0, new Particle.DustOptions(col, 1.1f));
-                }
-                String bar = "&7사슬 " + String.format("%.1f", len) + "칸";
-                for (UUID id : pr) {
-                    Player p = id == null ? null : Bukkit.getPlayer(id);
-                    if (p != null) p.sendActionBar(Text.c(bar));
                 }
             }
             if (t < PREP + LAST) return true;

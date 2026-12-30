@@ -80,7 +80,7 @@ final class RaidGimmicks {
 
     static void kill(CHPlay plugin, Player p, String why) {
         if (p.isDead() || p.getGameMode() == GameMode.SPECTATOR) return;
-        plugin.msg(p, "&c☠ " + why);
+        plugin.msg(p, "&c☠ 쓰러졌어요"); // 이유는 알려주지 않아요 (힌트 없음)
         p.getWorld().spawnParticle(Particle.SCULK_SOUL, p.getLocation().add(0, 1, 0), 20, 0.4, 0.6, 0.4, 0.03);
         p.setHealth(0);
     }
@@ -122,14 +122,14 @@ final class RaidGimmicks {
         public String label() {
             long t = System.currentTimeMillis() - start;
             if (t < PREP) return "숨죽이기 준비 " + ((PREP - t) / 1000 + 1);
-            return "숨죽이기 · 움직이지 마세요 " + Math.max(0, (PREP + LISTEN - t) / 1000 + 1);
+            return "숨죽이기 " + Math.max(0, (PREP + LISTEN - t) / 1000 + 1);
         }
 
         @Override
         public boolean tick(RaidService.Run r, long now) {
             long t = now - start;
             if (t >= PREP + LISTEN) {
-                title(r, "&a잘 버텼어요!", "&7워든이 다시 깨어나요");
+                title(r, "&a잘 버텼어요!", "");
                 return false;
             }
             for (Player p : r.alive()) {
@@ -362,10 +362,6 @@ final class RaidGimmicks {
             used.add(target.getUniqueId());
             lastTarget = target.getUniqueId();
             target.setGlowing(true);
-            for (Player p : r.online())
-                p.showTitle(net.kyori.adventure.title.Title.title(Text.c(p == target ? "&c표식: 나!" : "&e표식: " + target.getName()),
-                        Text.c(""),
-                        net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(2500), java.time.Duration.ofMillis(300))));
             sound(r, Sound.ENTITY_WARDEN_SONIC_CHARGE, 1f);
         }
 
@@ -459,7 +455,7 @@ final class RaidGimmicks {
                     e.setBillboard(Display.Billboard.CENTER);
                     e.setPersistent(false);
                     e.setBackgroundColor(Color.fromARGB(110, 0, 0, 0));
-                    e.text(Text.c("&b" + nm + "&f의 센서\n&7좌클릭으로 부수기"));
+                    e.text(Text.c("&b" + nm + ""));
                 }));
             }
             title(r, "&3스컬크 센서", "");
@@ -479,14 +475,12 @@ final class RaidGimmicks {
             if (o == null) return false;
             if (broken.contains(l)) return true;
             if (!o.equals(p.getUniqueId())) {
-                p.sendActionBar(Text.c("&c다른 사람의 센서예요!"));
                 return true;
             }
             broken.add(l);
             restore(l);
             l.getWorld().spawnParticle(Particle.SCULK_CHARGE_POP, l.clone().add(0.5, 0.5, 0.5), 20, 0.3, 0.3, 0.3, 0.05);
             l.getWorld().playSound(l, Sound.BLOCK_SCULK_SENSOR_BREAK, 0.2f, 1f);
-            p.sendActionBar(Text.c("&a센서를 부쉈어요!"));
             return true;
         }
 
