@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '3.4.2'
+version: '3.5.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -47,8 +47,8 @@ commands:
     aliases: [아이템db, itemdb]
     usage: /아이템DB [검색어]
   가이드:
-    description: 가이드 퀘스트 (진행 보기 · 건너뛰기 · 다시)
-    usage: /가이드 [건너뛰기|다시]
+    description: 가이드 퀘스트 (진행 보기 · 포기 · 건너뛰기 · 다시)
+    usage: /가이드 [포기|건너뛰기|다시]
   가이드관리:
     description: 가이드 퀘스트 관리 (목표 위치 · 단계)
     permission: chplay.admin

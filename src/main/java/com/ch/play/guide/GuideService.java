@@ -26,8 +26,11 @@ import java.time.Duration;
 import java.util.*;
 
 /**
- * 처음 오면 하는 가이드 퀘스트 (8단계)
+ * 처음 오면 하는 가이드 퀘스트 (14단계)
  *  1 훈련장 펠 잡기 · 2 별명 · 3 마을 · 4 야생 가기 · 5 하급 제작대 · 6 스피어 · 너클 만들기 · 7 야생 펠 잡기 · 8 상점에 팔기
+ *  9 장비 끼기 · 10 스킬 쓰기 · 11 작업장 · 음식통 · 12 강화 · 13 감정 · 14 파티 · 레이드 입장
+ *  - 8단계를 마치면 칭호. 9단계부터(전투 · 레이드)는 /가이드 포기 로 그만둘 수 있어요 (칭호 · 받은 보상 그대로)
+ *  - 단계마다 골드 · 재료 보상 (config guide.rewards.<단계>)
  *  - 단계마다 목표 위치(관리자가 /가이드관리 위치 <단계>)가 있으면 모드 화면에 표시 + 남은 거리
  *  - 다 하면 칭호 [새내기 탈출]
  *  서버 → 클라: gd|제목|단계|전체|설명|목표\u001F현재\u001F필요|...  ·  gd (끄기)
@@ -46,6 +49,35 @@ public final class GuideService implements Listener, TabExecutor {
             new Step("스피어 · 너클 만들기", "/연구소 에서 펠 스피어 · 타격 너클을 연구하고, 하급 제작대에서 만들어요.", new String[]{"펠 스피어 만들기", "타격 너클 만들기"}),
             new Step("야생에서 펠 잡기", "야생에 돌아다니는 펠을 직접 만든 너클과 스피어로 잡아요.", new String[]{"야생 펠 1마리 잡기"}),
             new Step("상점에 팔아 보기", "/스폰 의 상점가 판매소에서 아무 물건이나 팔아요.", new String[]{"물건 1개 팔기"}),
+            new Step("장비 끼기", "G 키로 장비창을 열고 무기를 껴요. 낀 무기에 따라 직업이 정해져요.", new String[]{"장비창에 무기 끼기"}),
+            new Step("스킬 써 보기", "스킬창에서 스킬을 확인하고, 스킬 키로 한 번 써 봐요. (평타 제외)", new String[]{"스킬 1번 쓰기"}),
+            new Step("작업장에서 펠 일 시키기", "내 땅에 작업장을 놓고 펠을 배치해요. 음식통에 먹이를 넣으면 배고픈 펠이 알아서 먹어요.", new String[]{"작업장에 펠 배치", "음식통에 먹이 넣기"}),
+            new Step("장비 강화하기", "/강화 → 강화하기 에서 장비를 한 번 강화해요. (실패해도 괜찮아요)", new String[]{"강화 1번 하기"}),
+            new Step("장비 감정하기", "/강화 → 감정하기 에서 장비에 옵션을 붙여요. 심연 조각이 필요해요.", new String[]{"감정 1번 하기"}),
+            new Step("첫 레이드 가 보기", "/파티 초대 <이름> 으로 파티를 만들고, 레이드 포탈에서 첫 레이드에 입장해요.", new String[]{"파티 만들기", "레이드 입장"}),
+    };
+
+    /** 이 단계(0부터)를 마치면 칭호 */
+    static final int TITLE_AFTER = 7;
+    /** 이 단계(0부터)부터는 /가이드 포기 가능 */
+    static final int OPTIONAL_FROM = 8;
+
+    /** 기본 보상: 단계(1부터) → {골드, 재료...} ("재료ID:개수", 바닐라는 "OAK_LOG:16") */
+    static final Object[][] DEFAULT_REWARDS = {
+            {1, 1000, "펠먹이:8"},
+            {2, 1000},
+            {3, 2000},
+            {4, 2000, "섬유:8"},
+            {5, 3000, "단단한판자:8"},
+            {6, 3000, "강철:4"},
+            {7, 5000, "펠먹이:16"},
+            {8, 5000},
+            {9, 5000},
+            {10, 5000},
+            {11, 5000, "펠먹이:16"},
+            {12, 20000, "심연조각:1"},
+            {13, 10000},
+            {14, 30000, "심연조각:2"},
     };
 
     static final class Prog {
@@ -57,6 +89,8 @@ public final class GuideService implements Listener, TabExecutor {
         int sphereMin = -1, knuckleMin = -1;
         /** 단계 끝 → 다음 단계 시작 사이 (2초) : 이때는 확인 · 표시를 쉬어요 */
         transient boolean waiting;
+        /** 9단계부터 그만둔 사람 (/가이드 다시 로 이어서) */
+        boolean gaveUp;
     }
 
     private final CHPlay plugin;
@@ -74,10 +108,24 @@ public final class GuideService implements Listener, TabExecutor {
         this.file = new File(plugin.getDataFolder(), "guide.yml");
         load();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, 20L);
+        try {
+            com.ch.rpgcore.api.ActionHook.listen(actionListener);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[가이드] CH-RPGcore 가 옛 버전이라 스킬 · 강화 · 감정 단계를 확인할 수 없어요. (CH-RPGcore 1.32.0 이상 필요)");
+        }
     }
+
+    private final java.util.function.BiConsumer<Player, String> actionListener =
+            (p, kind) -> Bukkit.getScheduler().runTask(plugin, () -> {
+                if (p.isOnline()) onAction(p, kind);
+            });
 
     public void shutdown() {
         task.cancel();
+        try {
+            com.ch.rpgcore.api.ActionHook.unlisten(actionListener);
+        } catch (Throwable ignored) {
+        }
         for (UUID id : guidePal.values()) {
             Entity e = Bukkit.getEntity(id);
             if (e != null) e.remove();
@@ -110,6 +158,7 @@ public final class GuideService implements Listener, TabExecutor {
             g.nickBase = c.getString("nick");
             g.sphereMin = c.getInt("smin", -1);
             g.knuckleMin = c.getInt("kmin", -1);
+            g.gaveUp = c.getBoolean("gaveup");
             try {
                 data.put(UUID.fromString(k), g);
             } catch (IllegalArgumentException ignored) {
@@ -131,6 +180,7 @@ public final class GuideService implements Listener, TabExecutor {
             if (g.nickBase != null) y.set(k + ".nick", g.nickBase);
             if (g.sphereMin >= 0) y.set(k + ".smin", g.sphereMin);
             if (g.knuckleMin >= 0) y.set(k + ".kmin", g.knuckleMin);
+            if (g.gaveUp) y.set(k + ".gaveup", true);
         }
         try {
             y.save(file);
@@ -143,7 +193,7 @@ public final class GuideService implements Listener, TabExecutor {
     // ------------------------------------------------------------------ 진행
 
     private boolean active(Prog g) {
-        return g != null && !g.skipped && g.step < STEPS.length && !g.waiting;
+        return g != null && !g.skipped && !g.gaveUp && g.step < STEPS.length && !g.waiting;
     }
 
     private Prog prog(Player p) {
@@ -166,6 +216,7 @@ public final class GuideService implements Listener, TabExecutor {
             } else if (active(g)) {
                 lastSent.remove(p.getUniqueId());
                 say(p, "&e✦ 가이드 " + (g.step + 1) + "/" + STEPS.length + " &f" + STEPS[g.step].title + " &7- " + STEPS[g.step].desc);
+                if (g.step >= OPTIONAL_FROM) say(p, "&8  전투 · 레이드 가이드는 안 해도 돼요: /가이드 포기");
             }
         }, 60L);
     }
@@ -208,6 +259,7 @@ public final class GuideService implements Listener, TabExecutor {
         p.playSound(p.getLocation(), Sound.UI_TOAST_IN, 0.8f, 1.2f);
         say(p, "&e✦ 가이드 " + (g.step + 1) + "/" + STEPS.length + " &f" + s.title);
         say(p, "&7  " + s.desc + (waypoints.containsKey(g.step + 1) ? " &8(목표 위치가 표시돼요)" : ""));
+        if (g.step == OPTIONAL_FROM) say(p, "&8  여기부터는 전투 · 레이드 가이드예요. 안 하려면 /가이드 포기 (칭호 · 보상은 그대로)");
         // 이미 해 둔 것이면 바로 다음
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline()) check(p);
@@ -246,6 +298,8 @@ public final class GuideService implements Listener, TabExecutor {
             if (plugin.pioneer() != null) plugin.pioneer().sendHud(p);
             say(p, "&e연구 포인트 +" + rp + " &7(지금 " + d.points + ") &8- /연구소");
         }
+        giveReward(p, done + 1);
+        if (done == TITLE_AFTER) giveTitle(p);
         if (g.step >= STEPS.length) {
             g.waiting = false;
             finish(p);
@@ -257,16 +311,74 @@ public final class GuideService implements Listener, TabExecutor {
         }, 40L);
     }
 
-    private void finish(Player p) {
-        clearHud(p);
+    /** 8단계를 마치면: 칭호 (이미 있으면 조용히) */
+    private void giveTitle(Player p) {
         String id = plugin.getConfig().getString("guide.title-id", "guide_rookie");
         String disp = plugin.getConfig().getString("guide.title", "&a[새내기 탈출]");
-        boolean got = grantTitle(p, id, disp);
-        p.showTitle(Title.title(Text.c("&6가이드 완료!"), Text.c("&f칭호 " + disp + " &f을(를) 받았어요"),
+        if (!grantTitle(p, id, disp)) return;
+        p.showTitle(Title.title(Text.c("&6새내기 탈출!"), Text.c("&f칭호 " + disp + " &f을(를) 받았어요"),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(3000), Duration.ofMillis(700))));
         p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
         p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 60, 0.5, 0.8, 0.5, 0.4);
-        say(p, "&6✦ 가이드를 모두 마쳤어요! " + (got ? "&f칭호 " + disp + " &f를 받았어요. &7(/칭호 에서 달아요)" : "&7(칭호는 이미 있어요)"));
+        say(p, "&6✦ 칭호 " + disp + " &6를 받았어요! &7(/칭호 에서 달아요)");
+    }
+
+    /** 단계(1부터) 보상: config guide.rewards.<단계>.gold / items, 없으면 기본값 */
+    private void giveReward(Player p, int stepNo) {
+        long gold = 0;
+        List<String> items = new ArrayList<>();
+        ConfigurationSection c = plugin.getConfig().getConfigurationSection("guide.rewards." + stepNo);
+        if (c != null) {
+            gold = c.getLong("gold", 0);
+            items.addAll(c.getStringList("items"));
+        } else {
+            for (Object[] r : DEFAULT_REWARDS) {
+                if ((int) r[0] != stepNo) continue;
+                gold = ((Number) r[1]).longValue();
+                for (int i = 2; i < r.length; i++) items.add((String) r[i]);
+            }
+        }
+        List<String> got = new ArrayList<>();
+        if (gold > 0 && plugin.economy() != null && plugin.economy().ok() && plugin.economy().deposit(p, gold))
+            got.add("&6" + String.format("%,d", gold) + "G");
+        for (String spec : items) {
+            ItemStack it = rewardItem(spec);
+            if (it == null) {
+                plugin.getLogger().warning("[가이드] 보상 아이템을 모르겠어요: " + spec);
+                continue;
+            }
+            p.getInventory().addItem(it).values().forEach(x -> p.getWorld().dropItemNaturally(p.getLocation(), x));
+            got.add("&f" + com.ch.play.Ko.name(it) + " x" + it.getAmount());
+        }
+        if (!got.isEmpty()) say(p, "&e보상: " + String.join("&7, ", got));
+    }
+
+    /** "재료ID:개수" (CH 재료) 또는 "OAK_LOG:16" (바닐라) */
+    static ItemStack rewardItem(String spec) {
+        if (spec == null || spec.isBlank()) return null;
+        String id = spec.trim();
+        int n = 1;
+        int i = id.lastIndexOf(':');
+        if (i > 0) {
+            try {
+                n = Math.max(1, Math.min(64, Integer.parseInt(id.substring(i + 1).trim())));
+                id = id.substring(0, i).trim();
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        ItemStack it = com.ch.play.station.Materials.byId(id, n);
+        if (it != null) return it;
+        Material m = Material.matchMaterial(id);
+        return m == null || !m.isItem() || m.isAir() ? null : new ItemStack(m, n);
+    }
+
+    private void finish(Player p) {
+        clearHud(p);
+        giveTitle(p); // 관리자가 단계를 건너뛰게 한 경우를 위해 (이미 있으면 조용히)
+        p.showTitle(Title.title(Text.c("&6가이드 완료!"), Text.c("&f이제 치킨월드를 마음껏 즐겨요"),
+                Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(3000), Duration.ofMillis(700))));
+        p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
+        say(p, "&6✦ 가이드를 모두 마쳤어요!");
     }
 
     // ------------------------------------------------------------------ 이벤트 (다른 기능이 불러요)
@@ -296,6 +408,26 @@ public final class GuideService implements Listener, TabExecutor {
         Prog g = prog(p);
         if (active(g) && g.step == 7) {
             g.cur[0] = 1;
+            complete(p, g);
+        }
+    }
+
+    /** CH-RPGcore 알림 (스킬 · 강화 · 감정) */
+    public void onAction(Player p, String kind) {
+        Prog g = prog(p);
+        if (!active(g)) return;
+        if ((g.step == 9 && kind.equals("skill")) || (g.step == 11 && kind.equals("upgrade")) || (g.step == 12 && kind.equals("appraise"))) {
+            g.cur[0] = 1;
+            complete(p, g);
+        }
+    }
+
+    /** 레이드에 들어갔을 때 */
+    public void onRaidEnter(Player p) {
+        Prog g = prog(p);
+        if (active(g) && g.step == 13) {
+            g.cur[0] = 1;
+            g.cur[1] = 1;
             complete(p, g);
         }
     }
@@ -332,6 +464,29 @@ public final class GuideService implements Listener, TabExecutor {
             case 4 -> {
                 if (builtBench(p)) complete(p, g);
             }
+            case 8 -> {
+                if (hasWeapon(p)) complete(p, g);
+            }
+            case 10 -> {
+                if (g.cur[0] == 0 && hasWorker(p)) {
+                    g.cur[0] = 1;
+                    dirty = true;
+                    say(p, "&a✔ 작업장에 펠을 배치했어요!");
+                }
+                if (g.cur[1] == 0 && hasFood(p)) {
+                    g.cur[1] = 1;
+                    dirty = true;
+                    say(p, "&a✔ 음식통에 먹이를 넣었어요!");
+                }
+                if (g.cur[0] > 0 && g.cur[1] > 0) complete(p, g);
+            }
+            case 13 -> {
+                int v = plugin.party() != null && plugin.party().of(p.getUniqueId()) != null ? 1 : 0;
+                if (v != g.cur[0]) {
+                    g.cur[0] = v;
+                    dirty = true;
+                }
+            }
             case 5 -> {
                 int s = sphereCount(p), k = knuckleCount(p);
                 if (g.sphereMin < 0 || s < g.sphereMin) g.sphereMin = s;
@@ -359,6 +514,34 @@ public final class GuideService implements Listener, TabExecutor {
         var d = plugin.tech().data(p);
         for (var e : plugin.tech().entries().values())
             if (e.ref.equals(ref) && d.built.contains(e.id)) return true;
+        return false;
+    }
+
+    private boolean hasWeapon(Player p) {
+        try {
+            com.ch.rpgcore.CHRPGCore core = com.ch.rpgcore.CHRPGCore.get();
+            return core != null && core.job(p) != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private boolean hasWorker(Player p) {
+        if (plugin.stations() == null) return false;
+        UUID me = p.getUniqueId();
+        for (var st : plugin.stations().all()) {
+            for (var w : st.workers) if (me.equals(w.owner())) return true;
+        }
+        return false;
+    }
+
+    private boolean hasFood(Player p) {
+        if (plugin.food() == null) return false;
+        UUID me = p.getUniqueId();
+        for (var b : plugin.food().all()) {
+            if (!me.equals(b.owner)) continue;
+            for (ItemStack it : b.getInventory().getContents()) if (it != null && !it.getType().isAir()) return true;
+        }
         return false;
     }
 
@@ -505,9 +688,24 @@ public final class GuideService implements Listener, TabExecutor {
         Prog g = prog(p);
         String sub = a.length > 0 ? a[0] : "";
         switch (sub) {
+            case "포기" -> {
+                if (!active(g)) {
+                    say(p, "&7진행 중인 가이드가 없어요.");
+                    return true;
+                }
+                if (g.step < OPTIONAL_FROM) {
+                    say(p, "&7" + OPTIONAL_FROM + "단계까지는 꼭 해 주세요. &8(그래도 그만두려면 /가이드 건너뛰기 · 칭호 없음)");
+                    return true;
+                }
+                giveUp(p, g);
+            }
             case "건너뛰기" -> {
                 if (!active(g)) {
                     say(p, "&7진행 중인 가이드가 없어요.");
+                    return true;
+                }
+                if (g.step >= OPTIONAL_FROM) {
+                    giveUp(p, g);
                     return true;
                 }
                 if (skipAsk.add(p.getUniqueId())) {
@@ -531,11 +729,13 @@ public final class GuideService implements Listener, TabExecutor {
                     g = new Prog();
                     data.put(p.getUniqueId(), g);
                 }
+                if (g.waiting) return true;
                 g.skipped = false;
+                g.gaveUp = false;
                 beginStep(p, g);
             }
             default -> {
-                if (g == null || g.skipped) {
+                if (g == null || g.skipped || g.gaveUp) {
                     say(p, "&7가이드가 꺼져 있어요. &f/가이드 다시 &7로 이어서 할 수 있어요.");
                 } else if (g.step >= STEPS.length) {
                     say(p, "&a가이드를 모두 마쳤어요!");
@@ -545,7 +745,8 @@ public final class GuideService implements Listener, TabExecutor {
                     say(p, "&7  " + st.desc);
                     for (int i = 0; i < st.goals.length; i++)
                         say(p, (g.cur[i] > 0 ? "&a  ✔ " : "&7  · ") + st.goals[i]);
-                    say(p, "&8  /가이드 건너뛰기 : 건너뛰기 (칭호 없음)");
+                    say(p, g.step >= OPTIONAL_FROM ? "&8  /가이드 포기 : 전투 · 레이드 가이드 그만두기 (칭호 · 보상 그대로)"
+                            : "&8  /가이드 건너뛰기 : 건너뛰기 (칭호 없음)");
                 }
             }
         }
@@ -603,6 +804,7 @@ public final class GuideService implements Listener, TabExecutor {
                 }
                 Prog g = data.computeIfAbsent(t.getUniqueId(), k -> new Prog());
                 g.skipped = false;
+                g.gaveUp = false;
                 removePal(t);
                 if (n == STEPS.length + 1) {
                     g.step = STEPS.length;
@@ -640,6 +842,14 @@ public final class GuideService implements Listener, TabExecutor {
         return true;
     }
 
+    private void giveUp(Player p, Prog g) {
+        g.gaveUp = true;
+        dirty = true;
+        removePal(p);
+        clearHud(p);
+        say(p, "&7전투 · 레이드 가이드를 그만뒀어요. 칭호와 받은 보상은 그대로예요. &8(다시 하려면 /가이드 다시)");
+    }
+
     /** 가이드 말머리로 보내기 */
     private static void say(org.bukkit.command.CommandSender p, String m) {
         p.sendMessage(Text.c("&6[가이드] &f" + m.replaceFirst("^&e✦ 가이드 ", "&e")));
@@ -661,7 +871,7 @@ public final class GuideService implements Listener, TabExecutor {
             else if (a.length == 2 && (a[0].equals("위치") || a[0].equals("위치삭제")))
                 for (int i = 1; i <= STEPS.length; i++) out.add(String.valueOf(i));
             else if (a.length == 2) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
-        } else if (a.length == 1) out.addAll(List.of("건너뛰기", "다시"));
+        } else if (a.length == 1) out.addAll(List.of("포기", "건너뛰기", "다시"));
         String last = a.length == 0 ? "" : a[a.length - 1];
         out.removeIf(x -> !x.startsWith(last));
         return out;

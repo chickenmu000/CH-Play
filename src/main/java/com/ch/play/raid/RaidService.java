@@ -958,6 +958,7 @@ public final class RaidService implements Listener, TabExecutor {
             }
             byPlayer.put(m.getUniqueId(), r);
             viewing.remove(m.getUniqueId());
+            if (plugin.guide() != null) plugin.guide().onRaidEnter(m);
             Net.send(m, "raid_close");
             Location at = d.arena.clone().add((i % 2) * 1.5 - 0.75, 0, (i / 2) * 1.5 - 0.75);
             m.teleport(at);
