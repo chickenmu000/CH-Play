@@ -250,7 +250,22 @@ public final class RaidService implements Listener, TabExecutor {
         Player p = e.getDamager() instanceof Player pp ? pp
                 : e.getDamager() instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Player ps ? ps : null;
         double mul = mulOf(p) * overMul(p);
-        if (mul < 1) e.setDamage(e.getDamage() * mul);
+        if (p != null) {
+            Run r = byPlayer.get(p.getUniqueId());
+            if (r != null && r.boss != null && r.boss == e.getEntity()) mul *= 1 + statOf(p, "BOSS_DAMAGE") / 100.0;
+        }
+        if (mul != 1) e.setDamage(e.getDamage() * mul);
+    }
+
+    /** 감정 옵션 값 (%) — RPGcore 가 옛 버전이면 0 */
+    public static double statOf(Player p, String name) {
+        try {
+            com.ch.rpgcore.CHRPGCore core = com.ch.rpgcore.CHRPGCore.get();
+            if (core == null) return 0;
+            return Math.max(0, core.stats().get(p, com.ch.rpgcore.stat.Stat.valueOf(name)));
+        } catch (Throwable t) {
+            return 0;
+        }
     }
 
     public void shutdown() {
