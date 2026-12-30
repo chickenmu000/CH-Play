@@ -148,7 +148,7 @@ public final class SignService implements TabExecutor, Listener {
                 if (d.getPersistentDataContainer().has(tag, PersistentDataType.STRING)) d.remove();
             }
         }
-        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 10L);
+        task = Bukkit.getScheduler().runTaskTimer(plugin, (Runnable) this::tick, 20L, 10L);
     }
 
     public void shutdown() {

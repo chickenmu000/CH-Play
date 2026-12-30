@@ -82,9 +82,9 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.cosbox.ToolSkinService toolSkins() { return toolSkins; }
     public com.ch.play.cosbox.CosBoxService cosBox() { return cosBox; }
 
-    @Override
     private com.ch.play.life.SignService signs;
 
+    @Override
     public void onEnable() {
         instance = this;
         saveDefaultConfig();
