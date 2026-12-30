@@ -80,6 +80,16 @@ public final class MusicService implements Listener, TabExecutor {
         playing.clear();
     }
 
+    /** 마지막으로 소리를 낸 시각 (없으면 0) */
+    public long lastPlayed(UUID id) {
+        return lastPlay.getOrDefault(id, 0L);
+    }
+
+    /** 이 아이템이 악기인지 */
+    public static boolean isInstrument(ItemStack it) {
+        return inst(it) != null;
+    }
+
     static Inst inst(ItemStack it) {
         String id = Materials.idOf(it);
         if (id == null) return null;

@@ -161,6 +161,17 @@ public final class PopularityService implements Listener, TabExecutor {
         syncTitles(tid);
     }
 
+    /** 다른 기능(버스킹 등)에서 인기도 더하기 */
+    public void add(UUID id, String name, int n) {
+        if (n == 0) return;
+        score.merge(id, n, Integer::sum);
+        if (name != null) names.put(id, name);
+        dirty = true;
+        syncTitles(id);
+    }
+
+    public int minPlayMinutes() { return cfg().getInt("min-play-minutes", 30); }
+
     // ------------------------------------------------------------------ 칭호
 
     private Object social() {

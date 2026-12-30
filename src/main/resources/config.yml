@@ -425,3 +425,17 @@ popularity:
     national:  {at: 300, name: "&6[국민 병아리]"}
     dislike:   {at: -10, name: "&8[비호감]"}
     hated:     {at: -30, name: "&8[미움받는 자]"}
+
+# 버스킹 (무대는 /버스킹관리 무대추가 <이름>)
+busking:
+  max-minutes: 10             # 공연 최대 시간
+  idle-seconds: 30            # 공연자 모두 이만큼 연주를 안 하면 끝
+  max-members: 4              # 한 공연 최대 인원
+  stage-radius: 8             # 무대 크기 (반경)
+  audience-radius: 16         # 관객으로 치는 거리
+  listen-seconds: 30          # 이만큼 들어야 박수
+  start-cooldown-minutes: 5   # 같은 사람이 다시 시작하기까지
+  tip-min: 100
+  tip-max: 1000000
+  claps-per-popularity: 10    # 박수 이만큼마다 공연자 인기도 +1
+  max-popularity: 5           # 공연 한 번에 최대 인기도

@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.91.1'
+version: '2.92.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -87,6 +87,13 @@ commands:
   거래거절:
     description: 거래 요청 거절
     usage: /거래거절 [이름]
+  버스킹:
+    description: 버스킹 공연 (시작 · 참여 · 박수 · 팁)
+    usage: /버스킹 [시작|참여|나가기|끝|박수|팁|무대]
+  버스킹관리:
+    description: 버스킹 무대 관리 (관리자)
+    permission: chplay.admin
+    usage: /버스킹관리 무대추가 <이름>
   인기도:
     description: 인기도 (내 인기도 · 랭킹)
     usage: /인기도 [랭킹]

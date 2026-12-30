@@ -245,6 +245,12 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(popularity, this);
         getCommand("인기도").setExecutor(popularity);
         getCommand("인기도").setTabCompleter(popularity);
+        busking = new com.ch.play.life.BuskingService(this);
+        getServer().getPluginManager().registerEvents(busking, this);
+        for (String c : new String[]{"버스킹", "버스킹관리"}) {
+            getCommand(c).setExecutor(busking);
+            getCommand(c).setTabCompleter(busking);
+        }
         for (String c : new String[]{"거래", "송금", "거래수락", "거래거절"}) {
             getCommand(c).setExecutor(playerMenu);
             getCommand(c).setTabCompleter(playerMenu);
@@ -502,6 +508,9 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.life.CampfireService campfire;
     public com.ch.play.life.CampfireService campfire() { return campfire; }
     private com.ch.play.life.MusicService music;
+    public com.ch.play.life.MusicService music() { return music; }
+    private com.ch.play.life.BuskingService busking;
+    public com.ch.play.life.BuskingService busking() { return busking; }
     private com.ch.play.raid.PartyService party;
     private com.ch.play.raid.RaidService raids;
     public com.ch.play.raid.PartyService party() { return party; }
@@ -515,6 +524,7 @@ public final class CHPlay extends JavaPlugin {
         try { if (guide != null) guide.shutdown(); } catch (Throwable ignored) {}
         try { if (popularity != null) popularity.save(); } catch (Throwable ignored) {}
         try { if (breeding != null) breeding.shutdown(); } catch (Throwable ignored) {}
+        try { if (busking != null) busking.shutdown(); } catch (Throwable ignored) {}
         if (music != null) music.shutdown();
         if (raids != null) raids.shutdown();
         try { if (trades != null) trades.cancelAll(); } catch (Throwable ignored) {}
