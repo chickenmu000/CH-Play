@@ -108,6 +108,9 @@ public final class GuideService implements Listener, TabExecutor {
         this.file = new File(plugin.getDataFolder(), "guide.yml");
         load();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, 20L);
+        actionListener = (p, kind) -> Bukkit.getScheduler().runTask(plugin, () -> {
+            if (p.isOnline()) onAction(p, kind);
+        });
         try {
             com.ch.rpgcore.api.ActionHook.listen(actionListener);
         } catch (Throwable t) {
@@ -115,10 +118,7 @@ public final class GuideService implements Listener, TabExecutor {
         }
     }
 
-    private final java.util.function.BiConsumer<Player, String> actionListener =
-            (p, kind) -> Bukkit.getScheduler().runTask(plugin, () -> {
-                if (p.isOnline()) onAction(p, kind);
-            });
+    private java.util.function.BiConsumer<Player, String> actionListener;
 
     public void shutdown() {
         task.cancel();
