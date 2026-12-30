@@ -44,6 +44,13 @@ import java.util.Random;
  *  - raidwarn{shape=cone;r=4;angle=120;time=0} @target                 time=0 이면 장판 없이 바로 맞는 평타
  *  - raidwarn{shape=multi;count=5;r=3.5;spread=12;time=40} @self       여러 개 원 (무작위 위치)
  *  대상 없이 @self 로 쓰면 보스가 보는 방향을 써요.
+ *
+ *  원거리 · 반복 옵션
+ *  - far=8     : @self 로 쓰면 보스에서 8칸보다 먼 사람마다 깔아요 (없으면 가장 먼 1명)
+ *  - repeat=3;gap=10 : 0.5초 간격으로 3번 (대상을 따라가요) · stay=true 면 첫 자리에 다시
+ *  - grow=1.6  : 반복할수록 커져서 마지막은 1.6배
+ *  - pull=1.2  : 맞은 사람을 보스 쪽으로 끌어와요
+ *  레이드 기믹 중이거나 보스가 쓰러져 있으면 장판이 나오지 않아요.
  */
 public final class RaidWarn implements Listener {
 
@@ -88,8 +95,9 @@ public final class RaidWarn implements Listener {
     public static final class Mech implements INoTargetSkill, ITargetedEntitySkill, ITargetedLocationSkill {
         final CHPlay plugin;
         final String shape;
-        final double r, inner, angle, w, spread, pct, flat, vr;
-        final int time, count;
+        final double r, inner, angle, w, spread, pct, flat, vr, far, grow, pull;
+        final int time, count, repeat, gap;
+        final boolean stay;
 
         public Mech(CHPlay plugin, MythicLineConfig c) {
             this.plugin = plugin;
@@ -105,6 +113,12 @@ public final class RaidWarn implements Listener {
             pct = c.getDouble(new String[]{"pct", "percent", "p"}, 0.15);
             flat = c.getDouble(new String[]{"flat", "f"}, 100);
             vr = c.getDouble(new String[]{"vradius", "vr"}, 3);
+            far = c.getDouble(new String[]{"far"}, 0);
+            repeat = Math.max(1, Math.min(10, c.getInteger(new String[]{"repeat", "rep"}, 1)));
+            gap = Math.max(1, c.getInteger(new String[]{"gap"}, 10));
+            grow = c.getDouble(new String[]{"grow"}, 1);
+            pull = c.getDouble(new String[]{"pull"}, 0);
+            stay = c.getBoolean(new String[]{"stay"}, false);
         }
 
         private Entity caster(SkillMetadata d) {
@@ -114,38 +128,83 @@ public final class RaidWarn implements Listener {
         @Override
         public SkillResult cast(SkillMetadata d) {
             Entity c = caster(d);
+            if (far > 0) {
+                // 원거리 노리기: 메인 스레드에서 사람을 골라요
+                Runnable pick = () -> {
+                    for (Entity t : farTargets(c)) follow(c, t, t.getLocation());
+                };
+                if (Bukkit.isPrimaryThread()) pick.run();
+                else Bukkit.getScheduler().runTask(plugin, pick);
+                return SkillResult.SUCCESS;
+            }
             Location at = c.getLocation();
-            go(c, at, at.getDirection());
+            go(c, at, at.getDirection(), r);
             return SkillResult.SUCCESS;
         }
 
         @Override
         public SkillResult castAtEntity(SkillMetadata d, AbstractEntity t) {
             Entity c = caster(d);
-            Location tl = BukkitAdapter.adapt(t).getLocation();
-            aimed(c, tl);
+            Entity te = BukkitAdapter.adapt(t);
+            follow(c, te, te.getLocation());
             return SkillResult.SUCCESS;
         }
 
         @Override
         public SkillResult castAtLocation(SkillMetadata d, AbstractLocation t) {
-            aimed(caster(d), BukkitAdapter.adapt(t));
+            follow(caster(d), null, BukkitAdapter.adapt(t));
             return SkillResult.SUCCESS;
         }
 
-        private void aimed(Entity c, Location tl) {
+        /** 보스에서 far 칸보다 먼 사람들 (없으면 가장 먼 1명) */
+        private List<Entity> farTargets(Entity c) {
+            List<Entity> l = new ArrayList<>();
+            Player furthest = null;
+            double best = -1;
+            for (Player p : c.getWorld().getPlayers()) {
+                if (p.getGameMode() == GameMode.SPECTATOR || p.getGameMode() == GameMode.CREATIVE || p.isDead()) continue;
+                double dist = p.getLocation().distance(c.getLocation());
+                if (dist > 48) continue;
+                if (dist > far) l.add(p);
+                if (dist > best) {
+                    best = dist;
+                    furthest = p;
+                }
+            }
+            if (l.isEmpty() && furthest != null) l.add(furthest);
+            return l;
+        }
+
+        /** 한 번 또는 여러 번 (대상을 따라가거나 같은 자리에) */
+        private void follow(Entity c, Entity target, Location first) {
+            for (int i = 0; i < repeat; i++) {
+                double rr = repeat <= 1 ? r : r * (1 + (grow - 1) * i / (repeat - 1.0));
+                if (i == 0) {
+                    aimed(c, first, rr);
+                    continue;
+                }
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (!c.isValid()) return;
+                    Location at = stay || target == null || !target.isValid() || target.getWorld() != c.getWorld() ? first : target.getLocation();
+                    aimed(c, at, rr);
+                }, (long) gap * i);
+            }
+        }
+
+        private void aimed(Entity c, Location tl, double rr) {
             Vector dir = tl.toVector().subtract(c.getLocation().toVector());
             if (dir.lengthSquared() < 0.01) dir = c.getLocation().getDirection();
             boolean fromCaster = shape.equals("cone") || shape.equals("line");
-            go(c, fromCaster ? c.getLocation() : tl, dir);
+            go(c, fromCaster ? c.getLocation() : tl, dir, rr);
         }
 
-        private void go(Entity c, Location center, Vector dir) {
+        private void go(Entity c, Location center, Vector dir, double rad) {
             // MythicMobs 타이머 스킬은 비동기로 돌아서, 엔티티 소환은 메인 스레드로 넘겨요
             if (!org.bukkit.Bukkit.isPrimaryThread()) {
-                org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> go(c, center, dir));
+                org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> go(c, center, dir, rad));
                 return;
             }
+            if (busy(plugin, c)) return;
             Vector d = dir.clone().setY(0);
             if (d.lengthSquared() < 1e-4) d = new Vector(0, 0, 1);
             d.normalize();
@@ -155,11 +214,21 @@ public final class RaidWarn implements Listener {
                 for (int i = 0; i < count; i++) {
                     double a = rnd.nextDouble() * Math.PI * 2, rr = Math.sqrt(rnd.nextDouble()) * spread;
                     Location l = ground(base.clone().add(Math.cos(a) * rr, 0, Math.sin(a) * rr));
-                    new Warn(plugin, c, "circle", l, d, r, 0, 0, 0, time + i * 4, pct, flat, vr).start();
+                    new Warn(plugin, c, "circle", l, d, rad, 0, 0, 0, time + i * 4, pct, flat, vr, pull).start();
                 }
                 return;
             }
-            new Warn(plugin, c, shape, base, d, r, inner, angle, w, time, pct, flat, vr).start();
+            new Warn(plugin, c, shape, base, d, rad, inner, angle, w, time, pct, flat, vr, pull).start();
+        }
+    }
+
+    /** 레이드 기믹 중이거나 보스가 쓰러져 있는지 (그때는 장판 없음) */
+    static boolean busy(CHPlay plugin, Entity caster) {
+        try {
+            RaidService rs = plugin.raids();
+            return rs != null && rs.busy(caster);
+        } catch (Throwable t) {
+            return false;
         }
     }
 
@@ -189,15 +258,16 @@ public final class RaidWarn implements Listener {
         final String shape;
         final Location c;
         final Vector fwd, right;
-        final double r, inner, angle, w, pct, flat, vr;
+        final double r, inner, angle, w, pct, flat, vr, pull;
         final int time;
         final float yaw;
         final List<BlockDisplay> parts = new ArrayList<>();
         final List<BlockDisplay> fills = new ArrayList<>();
 
         Warn(CHPlay plugin, Entity caster, String shape, Location c, Vector fwd, double r, double inner, double angle, double w,
-             int time, double pct, double flat, double vr) {
+             int time, double pct, double flat, double vr, double pull) {
             this.plugin = plugin;
+            this.pull = pull;
             this.caster = caster;
             this.shape = shape;
             this.c = c.clone(); this.c.setYaw(0); this.c.setPitch(0); // 엔티티 각도가 장판을 기울이지 않게
@@ -321,6 +391,12 @@ public final class RaidWarn implements Listener {
         }
 
         void hit() {
+            // 그사이 기믹이 시작됐으면 피해 없이 사라져요
+            if (time > 0 && busy(plugin, caster)) {
+                parts.forEach(Entity::remove);
+                fills.forEach(Entity::remove);
+                return;
+            }
             for (BlockDisplay b : fills) if (b.isValid()) b.setBlock(Material.WHITE_CONCRETE.createBlockData());
             World wd = c.getWorld();
             if (time <= 0) wd.playSound(c, Sound.ENTITY_WARDEN_ATTACK_IMPACT, 0.2f, 1f);
@@ -351,6 +427,11 @@ public final class RaidWarn implements Listener {
                 p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 0.2f, 1f);
                 if (p.getHealth() - dmg <= 0) p.setHealth(0);
                 else p.setHealth(p.getHealth() - dmg);
+                if (pull > 0 && caster.isValid() && caster.getWorld() == p.getWorld()) {
+                    Vector to = caster.getLocation().toVector().subtract(p.getLocation().toVector()).setY(0);
+                    double len = to.length();
+                    if (len > 1) p.setVelocity(to.normalize().multiply(Math.min(2.5, pull * Math.sqrt(len) / 2)).setY(0.45));
+                }
             }
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 parts.forEach(Entity::remove);

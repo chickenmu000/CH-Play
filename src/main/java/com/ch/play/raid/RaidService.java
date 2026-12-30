@@ -446,6 +446,17 @@ public final class RaidService implements Listener, TabExecutor {
             "ender_dragon", List.of("36:eyes", "27:bomb", "18:prophet", "9:circuit"),
             "skeleton", List.of("48:rollcall", "36:mirror", "24:stones", "12:chess"));
 
+    /** 이 엔티티가 레이드 보스이고, 기믹 중이거나 쓰러져 있으면 true (장판 멈춤) */
+    public boolean busy(org.bukkit.entity.Entity e) {
+        long now = System.currentTimeMillis();
+        for (Run r : runs.values()) {
+            if (r.boss == null) continue;
+            boolean near = r.boss == e || (e.getWorld() == r.boss.getWorld() && e.getLocation().distanceSquared(r.boss.getLocation()) < 4 && !(e instanceof org.bukkit.entity.Player));
+            if (near && (r.gimmick != null || r.stunUntil > now)) return true;
+        }
+        return false;
+    }
+
     /** 기본 권장 장비 (점수 = 등급 × 20 + 강화) */
     private static final Map<String, Integer> GEAR = Map.ofEntries(
             Map.entry("warden", 5),        // 도전자 +5
