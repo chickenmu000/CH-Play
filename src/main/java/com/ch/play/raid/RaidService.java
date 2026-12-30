@@ -352,7 +352,19 @@ public final class RaidService implements Listener, TabExecutor {
             }
             save();
         }
+        if (!y.getBoolean("_gimmick-v3", false)) {
+            for (Map.Entry<String, List<String>> en : DEFAULT_GIMMICKS.entrySet()) {
+                Def d = defs.get(en.getKey());
+                if (d != null && d.gimmicks.isEmpty()) d.gimmicks.addAll(en.getValue());
+            }
+            save();
+        }
     }
+
+    /** 기본 기믹 (체력 줄 기준 5등분 지점) */
+    private static final Map<String, List<String>> DEFAULT_GIMMICKS = Map.of(
+            "wither", List.of("24:trust", "18:totem", "12:chain", "6:order"),
+            "ender_dragon", List.of("36:eyes", "27:bomb", "18:prophet", "9:circuit"));
 
     /** 기본 권장 장비 (점수 = 등급 × 20 + 강화) */
     private static final Map<String, Integer> GEAR = Map.ofEntries(
@@ -385,6 +397,7 @@ public final class RaidService implements Listener, TabExecutor {
     void save() {
         YamlConfiguration y = new YamlConfiguration();
         y.set("_gimmick-v2", true);
+        y.set("_gimmick-v3", true);
         y.set("_gear-v1", true);
         if (portalWorld != null) y.set("portal.world", portalWorld);
         if (portal1 != null) y.set("portal.pos1", List.of(portal1[0], portal1[1], portal1[2]));
@@ -393,7 +406,8 @@ public final class RaidService implements Listener, TabExecutor {
                 "레이드 (/레이드관리 로 고치는 걸 추천해요)",
                 "health 는 보스 실제 체력이에요. spigot.yml 의 attribute.maxHealth.max 를 이보다 크게 해 주세요.",
                 "hp-lines: 체력바 줄 수 · time-limit: 초 · gold: 클리어 골드(1인)",
-                "gimmicks: [\"남은줄:기믹\"] silence 숨죽이기 · sonic 음파 피하기 · sensor 스컬크 센서 부수기 · lantern 영혼 등불 지키기"));
+                "gimmicks: [\"남은줄:기믹\"] silence 숨죽이기 · sonic 음파 피하기 · sensor 스컬크 센서 부수기 · lantern 영혼 등불 지키기",
+                "  · order 세 머리의 명령 · trust 거짓 해골 · totem 토템 숫자 · chain 얽힌 사슬 · eyes 눈 색깔 규칙 · prophet 예언자의 지도 · bomb 숨결 폭탄 · circuit 수정 회로"));
         for (Def d : defs.values()) {
             String b = "raids." + d.id + ".";
             y.set(b + "order", d.order);
@@ -465,6 +479,8 @@ public final class RaidService implements Listener, TabExecutor {
                 d.lines = 80;
                 d.gimmicks.addAll(List.of("64:silence", "48:sonic", "32:sensor", "16:lantern"));
             }
+            List<String> g = DEFAULT_GIMMICKS.get(d.id);
+            if (g != null && d.gimmicks.isEmpty()) d.gimmicks.addAll(g);
             defs.put(d.id, d);
             i++;
         }
@@ -1095,6 +1111,14 @@ public final class RaidService implements Listener, TabExecutor {
         if (p == null) return;
         Run r = byPlayer.get(p.getUniqueId());
         if (r != null && r.gimmick != null) r.gimmick.onAttack(r, p, e.getEntity());
+    }
+
+    /** 기믹 물체 치기 (해골 · 수정 등 생물이 아닌 것) */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onPreAttack(io.papermc.paper.event.player.PrePlayerAttackEntityEvent e) {
+        Run r = byPlayer.get(e.getPlayer().getUniqueId());
+        if (r == null || r.gimmick == null) return;
+        if (r.gimmick.onPreAttack(r, e.getPlayer(), e.getAttacked())) e.setCancelled(true);
     }
 
     /** 기믹 블록 좌클릭 (스컬크 센서 등) */

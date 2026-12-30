@@ -39,6 +39,9 @@ final class RaidGimmicks {
         default void onAttack(RaidService.Run r, Player p, Entity target) {}
 
         default boolean onClickBlock(RaidService.Run r, Player p, org.bukkit.block.Block b) { return false; }
+
+        /** 생물이 아닌 것(해골 · 수정)을 칠 때. true 면 원래 공격은 막아요 */
+        default boolean onPreAttack(RaidService.Run r, Player p, Entity target) { return false; }
     }
 
     private RaidGimmicks() {}
@@ -49,6 +52,14 @@ final class RaidGimmicks {
             case "lantern" -> new Lantern(plugin, r);
             case "sonic" -> new Sonic(plugin, r);
             case "sensor" -> new Sensor(plugin, r);
+            case "order" -> new WitherGimmicks.Order(plugin, r);
+            case "trust" -> new WitherGimmicks.Trust(plugin, r);
+            case "totem" -> new WitherGimmicks.Totem(plugin, r);
+            case "chain" -> new WitherGimmicks.Chain(plugin, r);
+            case "eyes" -> new DragonGimmicks.Eyes(plugin, r);
+            case "prophet" -> new DragonGimmicks.Prophet(plugin, r);
+            case "bomb" -> new DragonGimmicks.Bomb(plugin, r);
+            case "circuit" -> new DragonGimmicks.Circuit(plugin, r);
             default -> null;
         };
     }
