@@ -195,7 +195,7 @@ final class AnubisGimmicks {
             deck = AnubisLogic.deck(rnd);
             for (int i = 0; i < COLS * ROWS; i++) paint(i, Material.SMOOTH_SANDSTONE);
             title(r, "&e상형문자", "");
-            sound(r, Sound.BLOCK_SANDSTONE_PLACE, 0.6f);
+            sound(r, Sound.BLOCK_STONE_PLACE, 0.6f);
         }
 
         private void paint(int i, Material m) {
