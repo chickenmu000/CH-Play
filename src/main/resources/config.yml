@@ -389,3 +389,16 @@ breed:
   inherit-chance: 50        # 특성 하나를 물려받을 확률 %
   mutation-chance: 10       # 새 특성이 생길 확률 %
   max-traits: 3             # 교배 펠 최대 특성 수
+
+# 인기도 (플레이어를 휠 클릭 → ▲/▼ · 모드 전용)
+popularity:
+  per-day: 3                # 하루에 줄 수 있는 횟수 (한국 자정 초기화)
+  min-play-minutes: 30      # 이만큼 놀아야 줄 수 있어요 (부계정 막기, 0 = 끔)
+  # 구간 칭호: at 이 양수면 그 이상, 음수면 그 이하일 때 가져요 (벗어나면 없어져요)
+  titles:
+    like:      {at: 10,  name: "&d[호감형]"}
+    popular:   {at: 30,  name: "&d[인기인]"}
+    star:      {at: 100, name: "&e[슈퍼스타]"}
+    national:  {at: 300, name: "&6[국민 병아리]"}
+    dislike:   {at: -10, name: "&8[비호감]"}
+    hated:     {at: -30, name: "&8[미움받는 자]"}

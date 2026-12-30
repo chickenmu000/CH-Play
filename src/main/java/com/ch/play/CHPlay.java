@@ -240,6 +240,10 @@ public final class CHPlay extends JavaPlugin {
         playerMenu.setTrade(trades);
         getServer().getPluginManager().registerEvents(trades, this);
         this.trades = trades;
+        popularity = new com.ch.play.life.PopularityService(this);
+        getServer().getPluginManager().registerEvents(popularity, this);
+        getCommand("인기도").setExecutor(popularity);
+        getCommand("인기도").setTabCompleter(popularity);
         for (String c : new String[]{"거래", "송금", "거래수락", "거래거절"}) {
             getCommand(c).setExecutor(playerMenu);
             getCommand(c).setTabCompleter(playerMenu);
@@ -508,6 +512,7 @@ public final class CHPlay extends JavaPlugin {
     public void onDisable() {
         if (campfire != null) campfire.shutdown();
         try { if (guide != null) guide.shutdown(); } catch (Throwable ignored) {}
+        try { if (popularity != null) popularity.save(); } catch (Throwable ignored) {}
         try { if (breeding != null) breeding.shutdown(); } catch (Throwable ignored) {}
         if (music != null) music.shutdown();
         if (raids != null) raids.shutdown();
@@ -589,6 +594,8 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.life.TradeService trades;
 
     public com.ch.play.life.PlayerMenuService playerMenu() { return playerMenu; }
+    private com.ch.play.life.PopularityService popularity;
+    public com.ch.play.life.PopularityService popularity() { return popularity; }
 
     public com.ch.play.travel.PortalService portal() { return portal; }
     private com.ch.play.enchant.CustomEnchants customEnchants;

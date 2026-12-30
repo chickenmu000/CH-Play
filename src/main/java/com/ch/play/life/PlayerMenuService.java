@@ -26,8 +26,8 @@ import java.util.*;
 /**
  * 플레이어 메뉴: 상대를 마우스 휠 클릭 (모드) · /거래 <플레이어>
  *  - 정보 보기 · 돈 보내기 · 아이템 보내기
- *  서버 → 클라: pm|uuid|이름|별명|칭호|레벨|체력|최대체력|마을|커플|내돈|돈됨|전투력 · pm_msg|글|ok/fail
- *  클라 → 서버: pm_open|uuid · pm_money|uuid|금액 · pm_items|uuid · pm_party|uuid
+ *  서버 → 클라: pm|uuid|이름|별명|칭호|레벨|체력|최대체력|마을|커플|내돈|돈됨|전투력|인기도|남은횟수|하루횟수 · pm_msg|글|ok/fail
+ *  클라 → 서버: pm_open|uuid · pm_money|uuid|금액 · pm_items|uuid · pm_party|uuid · pm_pop|uuid|up/down
  *  /송금 <플레이어> <금액>
  */
 public final class PlayerMenuService implements Listener, TabExecutor {
@@ -129,7 +129,10 @@ public final class PlayerMenuService implements Listener, TabExecutor {
                     String.valueOf(Math.round(t.getHealth())), String.valueOf(Math.round(a == null ? 20 : a.getValue())),
                     clean(village(t)), clean(partner(t)),
                     eco ? String.valueOf((long) Math.floor(plugin.economy().balance(p))) : "0", eco ? "1" : "0",
-                    String.valueOf(power(t))));
+                    String.valueOf(power(t)),
+                    String.valueOf(plugin.popularity() == null ? 0 : plugin.popularity().score(t.getUniqueId())),
+                    String.valueOf(plugin.popularity() == null ? 0 : plugin.popularity().left(p)),
+                    String.valueOf(plugin.popularity() == null ? 0 : plugin.popularity().perDay())));
             return;
         }
         p.openInventory(new Menu(p, t).inv);
@@ -344,6 +347,9 @@ public final class PlayerMenuService implements Listener, TabExecutor {
             }
             case "pm_items" -> {
                 if (t != null) openItems(p, t);
+            }
+            case "pm_pop" -> {
+                if (plugin.popularity() != null) plugin.popularity().vote(p, t, a.length > 2 && a[2].equals("up"));
             }
             case "pm_party" -> {
                 if (t == null || plugin.party() == null) return;

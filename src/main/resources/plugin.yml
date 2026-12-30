@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.89.0'
+version: '2.90.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -87,6 +87,9 @@ commands:
   거래거절:
     description: 거래 요청 거절
     usage: /거래거절 [이름]
+  인기도:
+    description: 인기도 (내 인기도 · 랭킹)
+    usage: /인기도 [랭킹]
   거래:
     description: 플레이어 메뉴 (정보 · 거래 요청)
     usage: /거래 <이름 또는 별명>

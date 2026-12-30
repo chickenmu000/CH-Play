@@ -14,6 +14,9 @@ import org.bukkit.entity.Player;
  *   %chplay_points%           연구 포인트
  *   %chplay_pals%             잡은 펠 수
  *   %chplay_dex%              도감 종류 수
+ *   %chplay_pop%              인기도 (숫자)
+ *   %chplay_pop_tag%          인기도 (색 + ♥, 이름표용)
+ *   %chplay_pop_rank%         인기도 순위
  */
 public final class Placeholders extends PlaceholderExpansion {
 
@@ -35,6 +38,9 @@ public final class Placeholders extends PlaceholderExpansion {
         switch (id) {
             case "village": return v == null ? "" : Text.plainName(v.name);
             case "has_village": return v == null ? "false" : "true";
+            case "pop": return plugin.popularity() == null ? "0" : String.valueOf(plugin.popularity().score(op.getUniqueId()));
+            case "pop_tag": return plugin.popularity() == null ? "" : plugin.popularity().tag(op.getUniqueId());
+            case "pop_rank": return plugin.popularity() == null ? "" : String.valueOf(plugin.popularity().rank(op.getUniqueId()));
             case "village_role": return v == null ? "" : op.getUniqueId().equals(v.owner) ? "촌장" : "주민";
             default: break;
         }
