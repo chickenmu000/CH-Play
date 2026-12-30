@@ -48,7 +48,8 @@ final class RaidGimmicks {
 
     static final List<String> NAMES = List.of("silence", "sonic", "sensor", "lantern", "trust", "totem", "chain", "order",
             "eyes", "bomb", "prophet", "circuit", "rollcall", "mirror", "stones", "chess",
-            "webcut", "pulse", "pair", "cocoon", "rhythm", "pipes", "cooling", "ores");
+            "webcut", "pulse", "pair", "cocoon", "rhythm", "pipes", "cooling", "ores",
+            "shell", "scale", "quake", "mosaic");
 
     static Gimmick create(CHPlay plugin, String type, RaidService.Run r) {
         return switch (type.toLowerCase(Locale.ROOT)) {
@@ -76,6 +77,10 @@ final class RaidGimmicks {
             case "pipes" -> new EmberGimmicks.Pipes(plugin, r);
             case "cooling" -> new EmberGimmicks.Cooling(plugin, r);
             case "ores" -> new EmberGimmicks.Ores(plugin, r);
+            case "shell" -> new RockGimmicks.Shell(plugin, r);
+            case "scale" -> new RockGimmicks.Scale(plugin, r);
+            case "quake" -> new RockGimmicks.Quake(plugin, r);
+            case "mosaic" -> new RockGimmicks.Mosaic(plugin, r);
             default -> null;
         };
     }

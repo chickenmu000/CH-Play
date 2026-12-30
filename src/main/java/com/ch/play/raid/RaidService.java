@@ -396,7 +396,7 @@ public final class RaidService implements Listener, TabExecutor {
             }
             save();
         }
-        if (!y.getBoolean("_gimmick-v8", false)) {
+        if (!y.getBoolean("_gimmick-v9", false)) {
             for (Map.Entry<String, List<String>> en : DEFAULT_GIMMICKS.entrySet()) {
                 Def d = defs.get(en.getKey());
                 if (d != null && d.gimmicks.isEmpty()) d.gimmicks.addAll(en.getValue());
@@ -418,7 +418,8 @@ public final class RaidService implements Listener, TabExecutor {
             "ender_dragon", List.of("64:eyes", "48:bomb", "32:prophet", "16:circuit"),
             "skeleton", List.of("160:rollcall", "120:mirror", "80:stones", "40:chess"),
             "arachne", List.of("192:webcut", "144:pulse", "96:pair", "48:cocoon"),
-            "ember_claw", List.of("232:rhythm", "174:pipes", "116:cooling", "58:ores"));
+            "ember_claw", List.of("232:rhythm", "174:pipes", "116:cooling", "58:ores"),
+            "rock_dragon", List.of("264:shell", "198:scale", "132:quake", "66:mosaic"));
     /** 망자의 장군부터 체력 줄 수 (200줄 → 마지막 500줄) */
     private static final Map<String, Integer> LINES = Map.of(
             "skeleton", 200, "arachne", 240, "ember_claw", 290, "rock_dragon", 330,
@@ -478,6 +479,7 @@ public final class RaidService implements Listener, TabExecutor {
         y.set("_lines-v6", true);
         y.set("_gimmick-v7", true);
         y.set("_gimmick-v8", true);
+        y.set("_gimmick-v9", true);
         y.set("_gear-v1", true);
         if (portalWorld != null) y.set("portal.world", portalWorld);
         if (portal1 != null) y.set("portal.pos1", List.of(portal1[0], portal1[1], portal1[2]));
@@ -490,7 +492,8 @@ public final class RaidService implements Listener, TabExecutor {
                 "  · order 세 머리의 명령 · trust 거짓 해골 · totem 토템 숫자 · chain 얽힌 사슬 · eyes 눈 색깔 규칙 · prophet 예언자의 지도 · bomb 숨결 폭탄 · circuit 수정 회로",
                 "  · rollcall 망자의 점호 · mirror 거울 무덤 · stones 봉인 비석 · chess 장군의 체스판",
                 "  · webcut 거미줄 끊기 · pulse 알 박동 · pair 독 짝맞추기 · cocoon 거미줄 감옥",
-                "  · rhythm 분출 리듬 · pipes 냉각 파이프 · cooling 식는 돌다리 · ores 광석 녹이기"));
+                "  · rhythm 분출 리듬 · pipes 냉각 파이프 · cooling 식는 돌다리 · ores 광석 녹이기",
+                "  · shell 땅굴 야바위 · scale 돌 저울 · quake 지진 예측 · mosaic 암석 모자이크"));
         for (Def d : defs.values()) {
             String b = "raids." + d.id + ".";
             y.set(b + "order", d.order);
