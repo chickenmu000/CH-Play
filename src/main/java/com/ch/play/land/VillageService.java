@@ -392,6 +392,12 @@ public final class VillageService {
         return chatOn.contains(u);
     }
 
+    /** 채팅 모드 켜기 (단축키 · /채팅모드) */
+    public void setChat(UUID u, boolean on) {
+        if (on) chatOn.add(u);
+        else chatOn.remove(u);
+    }
+
     public void toggleChat(Player p) {
         if (of(p.getUniqueId()) == null) {
             plugin.msg(p, "&7마을이 없어요.");
@@ -419,6 +425,7 @@ public final class VillageService {
                 .append(Text.c("&7: "))
                 .append(net.kyori.adventure.text.Component.text(msg, net.kyori.adventure.text.format.NamedTextColor.WHITE));
         for (Player o : Bukkit.getOnlinePlayers()) if (v.member(o.getUniqueId())) o.sendMessage(line);
+        if (plugin.chatMode() != null) plugin.chatMode().usedOther(p.getUniqueId());
         Bukkit.getConsoleSender().sendMessage(line);
     }
 

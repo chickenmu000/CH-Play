@@ -448,3 +448,9 @@ npc-anchor:
   re-anchor-distance: 24      # 이보다 멀리 옮겨지면 (관리자가 옮긴 것) 새 자리로
   extra-types: []             # npc 로 시작하지 않는 NPC 몹 종류
   ignore-types: []            # 고정하지 않을 몹 종류 (걸어 다니는 NPC 등)
+
+# 전체 채팅 확인: 마을이나 파티가 있는 사람이 이만큼 전체 채팅을 안 했거나,
+# 마지막 채팅이 마을 · 파티 채팅이었으면 전체로 보내기 전에 한 번 물어봐요.
+chat-confirm:
+  enabled: true
+  idle-minutes: 10

@@ -1,6 +1,6 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '2.92.2'
+version: '2.93.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
@@ -87,6 +87,12 @@ commands:
   거래거절:
     description: 거래 요청 거절
     usage: /거래거절 [이름]
+  채팅모드:
+    description: 채팅 모드 바꾸기 (마을 → 파티 → 전체)
+    aliases: [채모]
+    usage: /채팅모드 [마을|파티|전체|다음]
+  채팅확인:
+    description: 전체 채팅 확인 (채팅 버튼용)
   버스킹:
     description: 버스킹 공연 (시작 · 참여 · 박수 · 팁)
     usage: /버스킹 [시작|참여|나가기|끝|박수|팁|무대]

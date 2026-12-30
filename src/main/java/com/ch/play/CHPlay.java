@@ -245,6 +245,12 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(popularity, this);
         getCommand("인기도").setExecutor(popularity);
         getCommand("인기도").setTabCompleter(popularity);
+        chatMode = new com.ch.play.life.ChatModeService(this);
+        getServer().getPluginManager().registerEvents(chatMode, this);
+        for (String c : new String[]{"채팅모드", "채팅확인"}) {
+            getCommand(c).setExecutor(chatMode);
+            getCommand(c).setTabCompleter(chatMode);
+        }
         busking = new com.ch.play.life.BuskingService(this);
         getServer().getPluginManager().registerEvents(busking, this);
         for (String c : new String[]{"버스킹", "버스킹관리"}) {
@@ -511,6 +517,8 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.life.MusicService music;
     public com.ch.play.life.MusicService music() { return music; }
     private com.ch.play.life.BuskingService busking;
+    private com.ch.play.life.ChatModeService chatMode;
+    public com.ch.play.life.ChatModeService chatMode() { return chatMode; }
     public com.ch.play.life.BuskingService busking() { return busking; }
     private com.ch.play.raid.PartyService party;
     private com.ch.play.raid.RaidService raids;

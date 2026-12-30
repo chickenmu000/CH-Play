@@ -117,6 +117,16 @@ public final class PartyService implements Listener, TabExecutor {
         chatOn.remove(u);
     }
 
+    public boolean chatMode(UUID u) {
+        return chatOn.contains(u);
+    }
+
+    /** 채팅 모드 켜기 (단축키 · /채팅모드) */
+    public void setChat(UUID u, boolean on) {
+        if (on) chatOn.add(u);
+        else chatOn.remove(u);
+    }
+
     public void toggleChat(Player p) {
         if (byPlayer.get(p.getUniqueId()) == null) {
             plugin.msg(p, "&7파티가 없어요. &f/파티 초대 <닉>");
@@ -143,6 +153,7 @@ public final class PartyService implements Listener, TabExecutor {
                 .append(Text.c("&7: "))
                 .append(Component.text(msg, net.kyori.adventure.text.format.NamedTextColor.WHITE));
         for (Player o : party.online()) o.sendMessage(line);
+        if (plugin.chatMode() != null) plugin.chatMode().usedOther(p.getUniqueId());
         Bukkit.getConsoleSender().sendMessage(line);
     }
 
