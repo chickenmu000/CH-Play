@@ -248,8 +248,104 @@ public final class BreedService implements Listener {
                 p.sendActionBar(Text.c("&c이 마을의 작업장 · 펠 권한이 없어요."));
                 return;
             }
-            p.openInventory(new Main(p, br).getInventory());
+            open(p, br);
         }
+    }
+
+    // ------------------------------------------------------------------ 모드 화면
+    // 서버 → 클라: br|1|idle|펠먹이 가진 수|필요|쉬는 시간|물려받기%|돌연변이%|최대 특성|펠 행...
+    //   펠 행: id¤이름¤종류id¤종류 이름¤icon spec¤레벨¤특성들¤가능(1/0)¤이유¤기본 분¤교배 배수
+    //   특성들: 이름~색~효과 (^ 로 이어요)
+    //            br|1|run|종류 이름|icon spec|남은 ms|전체 ms|시작한 사람|내가 시작(1/0)|알 특성들|부모A|부모B
+    //            br_msg|글
+    // 클라 → 서버: br_start|idA|idB · br_collect · br_close
+
+    private final Map<UUID, String> modOpen = new HashMap<>();
+
+    private void open(Player p, Breeder br) {
+        if (com.ch.play.Net.modded(p)) {
+            modOpen.put(p.getUniqueId(), br.key);
+            sendMod(p, br, true);
+        } else p.openInventory(new Main(p, br).getInventory());
+    }
+
+    private static String cc(String s) {
+        return s == null ? "" : s.replace("|", "/").replace("¦", " ").replace("¤", " ").replace("^", " ").replace("~", " ");
+    }
+
+    private String traitsRow(List<String> ids) {
+        StringJoiner j = new StringJoiner("^");
+        for (String id : ids) {
+            Traits.Trait t = plugin.traits().get(id);
+            if (t != null) j.add(cc(t.name) + "~" + Integer.toHexString(t.rgb()) + "~" + cc(t.effects()));
+        }
+        return j.toString();
+    }
+
+    private void sendMod(Player p, Breeder br, boolean open) {
+        String o = open ? "1" : "0";
+        if (br.running) {
+            PalType t = plugin.pals().type(br.type);
+            long now = System.currentTimeMillis();
+            boolean done = now >= br.end;
+            OwnedPal a = plugin.palStorage().find(br.starter, br.a), b = plugin.palStorage().find(br.starter, br.b);
+            com.ch.play.Net.send(p, String.join("|", "br", o, "run", cc(t == null ? br.type : Text.plainName(t.name)),
+                    cc(t == null ? "" : CaptureService.iconSpec(t)), String.valueOf(Math.max(0, br.end - now)), String.valueOf(Math.max(1, br.end - br.start)),
+                    cc(Optional.ofNullable(Bukkit.getOfflinePlayer(br.starter).getName()).orElse("?")), p.getUniqueId().equals(br.starter) ? "1" : "0",
+                    done ? traitsRow(br.egg) : "", cc(a == null ? "?" : nameOf(a)), cc(b == null ? "?" : nameOf(b))));
+            return;
+        }
+        StringJoiner rows = new StringJoiner("¦");
+        for (OwnedPal x : plugin.palStorage().get(p.getUniqueId())) {
+            PalType t = plugin.pals().type(x.type);
+            if (t == null) continue;
+            int rarity = Math.max(1, Math.min(6, t.rarity));
+            rows.add(String.join("¤", x.id.toString(), cc(nameOf(x)), x.type, cc(Text.plainName(t.name)), cc(CaptureService.iconSpec(t)),
+                    String.valueOf(x.level), traitsRow(x.traits), eligible(x) ? "1" : "0", cc(why(x)),
+                    String.valueOf(Math.round(MINUTES[rarity] * plugin.getConfig().getDouble("breed.time-multiplier", 1.0))),
+                    String.format(Locale.ROOT, "%.3f", plugin.traits().breed(x))));
+        }
+        com.ch.play.Net.send(p, String.join("|", "br", o, "idle", String.valueOf(feedCount(p)), String.valueOf(plugin.getConfig().getInt("breed.feed", 2)),
+                String.valueOf(plugin.getConfig().getLong("breed.cooldown-hours", 24)), String.valueOf((int) plugin.getConfig().getDouble("breed.inherit-chance", 50)),
+                String.valueOf((int) plugin.getConfig().getDouble("breed.mutation-chance", 10)), String.valueOf(plugin.getConfig().getInt("breed.max-traits", 3)), rows.toString()));
+    }
+
+    private String nameOf(OwnedPal x) {
+        PalType t = plugin.pals().type(x.type);
+        return x.nick.isEmpty() ? (t == null ? x.type : Text.plainName(t.name)) : x.nick;
+    }
+
+    private void modMsg(Player p, String m) {
+        if (modOpen.containsKey(p.getUniqueId())) com.ch.play.Net.send(p, "br_msg|" + cc(m));
+        else plugin.msg(p, m);
+    }
+
+    public void onMessage(Player p, String text) {
+        String[] a = text.split("\\|", -1);
+        String k = modOpen.get(p.getUniqueId());
+        Breeder br = k == null ? null : breeders.get(k);
+        if (a[0].equals("br_close")) {
+            modOpen.remove(p.getUniqueId());
+            return;
+        }
+        if (br == null || !can(p, br)) {
+            com.ch.play.Net.send(p, "br_msg|" + cc("&c교배장을 다시 열어 주세요."));
+            return;
+        }
+        switch (a[0]) {
+            case "br_start" -> {
+                try {
+                    OwnedPal x = plugin.palStorage().find(p.getUniqueId(), UUID.fromString(a[1]));
+                    OwnedPal y = plugin.palStorage().find(p.getUniqueId(), UUID.fromString(a[2]));
+                    start(p, br, x, y);
+                } catch (RuntimeException ex) {
+                    modMsg(p, "&c펠을 다시 골라 주세요.");
+                }
+            }
+            case "br_collect" -> collect(p, br);
+            default -> { }
+        }
+        if (modOpen.containsKey(p.getUniqueId())) sendMod(p, br, false);
     }
 
     public boolean furniture(Player p, Entity ent, boolean breaking) {
@@ -257,7 +353,7 @@ public final class BreedService implements Listener {
         Breeder br = k == null ? null : breeders.get(k);
         if (br == null) return false;
         if (breaking && p.isSneaking()) dismantle(p, br);
-        else if (!breaking && can(p, br)) p.openInventory(new Main(p, br).getInventory());
+        else if (!breaking && can(p, br)) open(p, br);
         return true;
     }
 
@@ -327,25 +423,25 @@ public final class BreedService implements Listener {
 
     private void start(Player p, Breeder br, OwnedPal a, OwnedPal b) {
         if (br.running) {
-            plugin.msg(p, "&c이미 교배 중이에요.");
+            modMsg(p, "&c이미 교배 중이에요.");
             return;
         }
         List<OwnedPal> mine = plugin.palStorage().get(p.getUniqueId());
         if (a == null || b == null || a.id.equals(b.id) || !mine.contains(a) || !mine.contains(b)) {
-            plugin.msg(p, "&c내 보관함의 펠 두 마리를 골라 주세요.");
+            modMsg(p, "&c내 보관함의 펠 두 마리를 골라 주세요.");
             return;
         }
         if (!a.type.equals(b.type)) {
-            plugin.msg(p, "&c같은 종류 펠끼리만 교배할 수 있어요.");
+            modMsg(p, "&c같은 종류 펠끼리만 교배할 수 있어요.");
             return;
         }
         if (!eligible(a) || !eligible(b)) {
-            plugin.msg(p, "&c" + (eligible(a) ? why(b) : why(a)));
+            modMsg(p, "&c" + (eligible(a) ? why(b) : why(a)));
             return;
         }
         int need = plugin.getConfig().getInt("breed.feed", 2);
         if (feedCount(p) < need) {
-            plugin.msg(p, "&c펠먹이가 " + need + "개 필요해요.");
+            modMsg(p, "&c펠먹이가 " + need + "개 필요해요.");
             return;
         }
         takeFeed(p, need);
@@ -369,7 +465,7 @@ public final class BreedService implements Listener {
         Location l = br.center();
         if (l != null) l.getWorld().spawnParticle(Particle.HEART, l, 10, 0.4, 0.3, 0.4, 0);
         p.playSound(p.getLocation(), Sound.ENTITY_CAT_PURR, 0.8f, 1.2f);
-        plugin.msg(p, "&d교배를 시작했어요! &7" + time(ms) + " 뒤에 알이 나와요.");
+        modMsg(p, "&d교배를 시작했어요! &7" + time(ms) + " 뒤에 알이 나와요.");
     }
 
     /** 새끼 특성 정하기 */
@@ -399,7 +495,7 @@ public final class BreedService implements Listener {
     private void collect(Player p, Breeder br) {
         if (!br.running || System.currentTimeMillis() < br.end) return;
         if (!p.getUniqueId().equals(br.starter) && !p.hasPermission("chplay.admin.bypass")) {
-            plugin.msg(p, "&c교배를 시작한 사람만 알을 가져갈 수 있어요.");
+            modMsg(p, "&c교배를 시작한 사람만 알을 가져갈 수 있어요.");
             return;
         }
         ItemStack egg = egg(br.type, br.egg);
@@ -408,7 +504,7 @@ public final class BreedService implements Listener {
         save();
         plugin.mail().giveOrMail(p, "펠 알", egg);
         p.playSound(p.getLocation(), Sound.ENTITY_CHICKEN_EGG, 1f, 1f);
-        plugin.msg(p, "&e알을 받았어요! &7들고 우클릭하면 부화해요.");
+        modMsg(p, "&e알을 받았어요! &7들고 우클릭하면 부화해요.");
     }
 
     private boolean isEgg(ItemStack it) {
@@ -609,6 +705,11 @@ public final class BreedService implements Listener {
                 p.openInventory(pk.back.getInventory());
             }
         }
+    }
+
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+        modOpen.remove(e.getPlayer().getUniqueId());
     }
 
     @EventHandler
