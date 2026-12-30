@@ -310,6 +310,7 @@ public final class StationNet {
     private void sendRecipes(Player p, StationType t) {
         StringJoiner j = new StringJoiner(L);
         for (CraftRecipe r : plugin.recipes().all().values()) {
+            if (r.tier > t.tier) continue; // 이 제작대 등급으로 못 만드는 건 안 보여요
             boolean tierOk = r.tier <= t.tier;
             boolean locked = plugin.tech().recipeLocked(p, r);
             StringJoiner ing = new StringJoiner("¨");
