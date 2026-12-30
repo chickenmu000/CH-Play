@@ -353,7 +353,7 @@ final class DragonGimmicks {
                 return false;
             }
             Location hl = h.getLocation().add(0, 1, 0);
-            hl.getWorld().spawnParticle(Particle.DRAGON_BREATH, hl, 12, 0.5, 0.5, 0.5, 0.01);
+            hl.getWorld().spawnParticle(Particle.REVERSE_PORTAL, hl, 12, 0.5, 0.5, 0.5, 0.01);
             int left = remaining(r);
             if (left == 0) {
                 Location bl = r.boss != null && r.boss.isValid() ? r.boss.getLocation() : r.def.bossAt;
@@ -382,7 +382,7 @@ final class DragonGimmicks {
         }
 
         private void boom(RaidService.Run r, Location at) {
-            at.getWorld().spawnParticle(Particle.DRAGON_BREATH, at, 120, 2.5, 1, 2.5, 0.05);
+            at.getWorld().spawnParticle(Particle.REVERSE_PORTAL, at, 120, 2.5, 1, 2.5, 0.05);
             at.getWorld().playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.2f, 0.7f);
             for (Player p : r.alive()) if (p.getLocation().distanceSquared(at) < 25) hurt(p, 0.4);
         }
@@ -397,7 +397,7 @@ final class DragonGimmicks {
             if (cleanup) return;
             if (result == 1) {
                 Location bl = r.boss != null && r.boss.isValid() ? r.boss.getLocation() : r.def.bossAt;
-                bl.getWorld().spawnParticle(Particle.DRAGON_BREATH, bl.clone().add(0, 2, 0), 150, 2, 2, 2, 0.05);
+                bl.getWorld().spawnParticle(Particle.REVERSE_PORTAL, bl.clone().add(0, 2, 0), 150, 2, 2, 2, 0.05);
                 title(r, "&a드래곤에게 되돌려줬어요!", "&e드래곤이 쓰러졌어요 · 지금 공격하세요!");
                 sound(r, Sound.ENTITY_ENDER_DRAGON_HURT, 0.7f);
                 stun(r, 7000);

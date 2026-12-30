@@ -1,0 +1,26 @@
+name: api-check
+
+# 서버 버전(1.21.11) API 로 한 번 더 컴파일해서, 없는 소리·블록 이름 같은 걸 미리 잡아요 (릴리스는 안 해요)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: CH-RPGcore 최신 jar 받기
+        run: |
+          curl -fsSL -o CH-RPGcore.jar https://github.com/chickenmu000/-CH-RPGcore/releases/download/latest/CH-RPGcore.jar
+          mvn -B -q org.apache.maven.plugins:maven-install-plugin:3.1.2:install-file -Dfile=CH-RPGcore.jar -DgroupId=com.ch -DartifactId=CH-RPGcore -Dversion=latest -Dpackaging=jar
+      - name: 1.21.11 API 로 컴파일
+        run: |
+          sed -i 's#<version>1.21.4-R0.1-SNAPSHOT</version>#<version>1.21.11-R0.1-SNAPSHOT</version>#' pom.xml
+          mvn -B -q compile
