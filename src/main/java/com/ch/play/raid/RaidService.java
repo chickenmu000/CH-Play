@@ -301,7 +301,22 @@ public final class RaidService implements Listener, TabExecutor {
     /** 클리어 골드 (1인, 보스 1~11) */
     static final double[] GOLD_V7 = {10000, 15000, 20000, 30000, 40000, 55000, 70000, 90000, 110000, 135000, 160000};
     /** 심연 조각 (1인 100%, 보스 1~11) */
-    static final int[] SHARDS = {1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5};
+    static final int[] SHARDS = {2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6};
+
+    /** 클리어마다 심연 정수 확률 (%): 보스 1 5% ~ 보스 11 30% */
+    double essenceChance(Def d) {
+        int o = Math.max(1, Math.min(11, d.order));
+        return 5 + (o - 1) * 2.5;
+    }
+
+    /** 하루 횟수 제한 (config raid.daily-limit, 기본 꺼짐) */
+    boolean limited() {
+        return plugin.getConfig().getBoolean("raid.daily-limit", false);
+    }
+
+    boolean outOfClears(UUID id) {
+        return limited() && todayCount(id) >= dailyMax();
+    }
 
     int shardCount(Def d) {
         int i = Math.max(1, Math.min(SHARDS.length, d.order)) - 1;
@@ -770,12 +785,12 @@ public final class RaidService implements Listener, TabExecutor {
 
     private String statusText(UUID id, Def d) {
         int n = todayCount(id);
-        if (n >= dailyMax()) return "&c오늘 횟수 끝 (" + n + "/" + dailyMax() + ")";
+        if (outOfClears(id)) return "&c오늘 횟수 끝 (" + n + "/" + dailyMax() + ")";
         Def prev = previous(d);
         if (prev != null && plugin.getConfig().getBoolean("raid.require-previous", true) && !cleared(id, prev.id))
             return "&c'" + prev.stage + "' 클리어 필요";
         if (byPlayer.containsKey(id) && inRaid(id)) return "&e레이드 중";
-        return "&7오늘 " + n + "/" + dailyMax();
+        return limited() ? "&7오늘 " + n + "/" + dailyMax() : "&a입장 가능";
     }
 
     void open(Player p, Def d) {
@@ -803,6 +818,7 @@ public final class RaidService implements Listener, TabExecutor {
         {
             int n = shardCount(d);
             rw.add(spec(com.ch.play.station.Materials.abyssShard(n)) + "~심연 조각 x" + n + "~100");
+            rw.add(spec(com.ch.play.station.Materials.abyssEssence(1)) + "~심연 정수 x1~" + pct(essenceChance(d)));
             if (!cleared(p.getUniqueId(), d.id))
                 rw.add(spec(com.ch.play.station.Materials.abyssEssence(1)) + "~첫 클리어: 골드 3배 · 심연 정수 x1~100");
         }
@@ -819,15 +835,21 @@ public final class RaidService implements Listener, TabExecutor {
         int page = all.indexOf(d) + 1;
         String note;
         Run busy = runs.get(d.id);
+        int myPos = queuePos(lead, d.id);
+        int qn = queueOf(d.id).size();
         if (locked) note = "앞 단계 '" + prev.stage + "'를 먼저 클리어해야 해요";
-        else if (busy != null) note = "다른 파티가 도전 중이에요 (" + (Math.max(0, busy.endAt - System.currentTimeMillis()) / 60000 + 1) + "분 이내)";
+        else if (myPos == 0) note = "대기열: 곧 자동으로 입장해요";
+        else if (myPos > 0) note = "대기열 " + myPos + "번째예요 · 차례가 되면 자동으로 입장해요 (/레이드 대기취소)";
+        else if (busy != null || reserved.containsKey(d.id) || qn > 0)
+            note = "다른 파티가 도전 중이에요" + (busy != null ? " (" + (Math.max(0, busy.endAt - System.currentTimeMillis()) / 60000 + 1) + "분 이내)" : "")
+                    + " · 누르면 대기열에 등록돼요" + (qn > 0 ? " (대기 " + qn + "팀)" : "");
         else if (d.arena == null || d.bossAt == null) note = "아직 준비 중인 레이드예요";
         else if (mem.size() < minParty()) note = "파티원이 " + minParty() + "명 이상이어야 해요 · /파티 초대 <이름>";
         else if (bards(mem) > 1) note = "바드는 파티에 한 명만 입장할 수 있어요";
         else if (!leader) note = "파티장만 입장할 수 있어요";
         else note = "";
         Net.send(p, "raid_open|" + d.id + "|" + clean(d.stage) + "|" + clean(d.boss) + "|" + d.level + "|" + (leader ? 1 : 0)
-                + "|" + todayCount(p.getUniqueId()) + "|" + dailyMax() + "|" + ms + "|" + rw + "|" + clean(note) + "|" + d.time
+                + "|" + todayCount(p.getUniqueId()) + "|" + (limited() ? dailyMax() : 0) + "|" + ms + "|" + rw + "|" + clean(note) + "|" + d.time
                 + "|" + page + "|" + all.size() + "|" + (locked ? 1 : 0) + "|" + clean(lockText) + gearFields(p, d));
         viewing.put(p.getUniqueId(), d.id);
     }
@@ -892,10 +914,6 @@ public final class RaidService implements Listener, TabExecutor {
 
     private void tryEnter(Player p, Def d) {
         if (inRaid(p.getUniqueId())) return;
-        if (runs.containsKey(d.id)) {
-            deny(p, "다른 파티가 도전 중이에요. 잠시 뒤에 다시 와 주세요.");
-            return;
-        }
         if (d.arena == null || d.bossAt == null || d.arena.getWorld() == null) {
             deny(p, "아직 준비 중인 레이드예요.");
             return;
@@ -911,6 +929,35 @@ public final class RaidService implements Listener, TabExecutor {
         }
         if (bards(party.members()) > 1) {
             deny(p, "바드는 파티에 한 명만 입장할 수 있어요.");
+            return;
+        }
+        // 이미 줄 서 있으면
+        String queued = queuedFor(p.getUniqueId());
+        if (queued != null) {
+            Def qd = defs.get(queued);
+            deny(p, "이미 '" + (qd == null ? queued : qd.stage) + "' 대기열 " + queuePos(p.getUniqueId(), queued) + "번째예요. (/레이드 대기취소)");
+            return;
+        }
+        // 다른 파티가 도전 중이거나 줄이 있으면 → 대기열
+        if (runs.containsKey(d.id) || reserved.containsKey(d.id) || !queueOf(d.id).isEmpty()) {
+            for (UUID u : party.members()) {
+                if (inRaid(u)) {
+                    deny(p, Bukkit.getOfflinePlayer(u).getName() + "님은 이미 레이드 중이에요.");
+                    return;
+                }
+                Def prev = previous(d);
+                if (prev != null && plugin.getConfig().getBoolean("raid.require-previous", true) && !cleared(u, prev.id)) {
+                    deny(p, Bukkit.getOfflinePlayer(u).getName() + "님은 '" + prev.stage + "'를 먼저 클리어해야 해요.");
+                    return;
+                }
+            }
+            queueOf(d.id).addLast(p.getUniqueId());
+            int pos = queueOf(d.id).size();
+            for (Player m : party.online()) {
+                plugin.msg(m, "&6[레이드] &f'" + d.stage + "' &e대기열 " + pos + "번째&f로 등록했어요. &7차례가 되면 어디에 있든 자동으로 입장해요. &8(파티장: /레이드 대기취소)");
+                m.playSound(m.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.2f, 1.4f);
+            }
+            open(p, d);
             return;
         }
         List<Player> ps = new ArrayList<>();
@@ -929,7 +976,7 @@ public final class RaidService implements Listener, TabExecutor {
                 deny(p, m.getName() + "님은 이미 레이드 중이에요.");
                 return;
             }
-            if (todayCount(u) >= dailyMax()) {
+            if (outOfClears(u)) {
                 deny(p, m.getName() + "님은 오늘 클리어 횟수를 다 썼어요.");
                 return;
             }
@@ -1182,6 +1229,11 @@ public final class RaidService implements Listener, TabExecutor {
 
     private void tick() {
         long now = System.currentTimeMillis();
+        try {
+            tickQueue(now);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[레이드] 대기열 오류: " + t);
+        }
         if (blockJournal != null) WitherGimmicks.Blocks.flush(blockJournal);
         for (Run r : new ArrayList<>(runs.values())) {
             if (r.phase == 2) continue;
@@ -1622,7 +1674,11 @@ public final class RaidService implements Listener, TabExecutor {
                 com.ch.play.mail.MailService.give(p, "레이드 보상 (심연 조각)", sh);
                 plugin.msg(p, "&6[레이드] &f보상: &5심연 조각 &7x" + sh.getAmount());
             }
-            plugin.msg(p, "&7오늘 클리어 " + todayCount(m.id) + "/" + dailyMax() + " · 10초 뒤에 돌아가요.");
+            if (Math.random() * 100 < essenceChance(r.def)) {
+                com.ch.play.mail.MailService.give(p, "레이드 보상 (심연 정수)", com.ch.play.station.Materials.abyssEssence(1));
+                plugin.msg(p, "&6[레이드] &f보상: &5&l심연 정수 &7x1 &d(행운!)");
+            }
+            plugin.msg(p, (limited() ? "&7오늘 클리어 " + todayCount(m.id) + "/" + dailyMax() + " · " : "&7") + "10초 뒤에 돌아가요.");
             if (plugin.achievements() != null) {
                 plugin.achievements().add(p, "raid", 1);
                 plugin.achievements().check(p, "raid_bosses");
@@ -1760,6 +1816,9 @@ public final class RaidService implements Listener, TabExecutor {
             }
         }
         cleanup(r);
+        // 경기장 정리 시간을 두고 다음 팀 (tick 에서 불러요)
+        reserved.put(r.def.id, System.currentTimeMillis() + 3000);
+        reservedTeam.remove(r.def.id);
     }
 
     private void cleanup(Run r) {
@@ -1780,6 +1839,138 @@ public final class RaidService implements Listener, TabExecutor {
                 if (!(e instanceof Player) && mm.isMythicMob(e)) e.remove();
         } catch (Throwable ignored) {
         }
+        // 바닥에 떨어진 아이템 · 화살 · 경험치 정리 (다음 팀을 위해)
+        try {
+            for (Entity e : c.getWorld().getNearbyEntities(c, 100, 60, 100))
+                if (e instanceof org.bukkit.entity.Item || e instanceof org.bukkit.entity.AbstractArrow || e instanceof org.bukkit.entity.ExperienceOrb)
+                    e.remove();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ------------------------------------------------------------------ 대기열
+
+    /** 보스 ID → 줄 선 파티장 (순서대로) */
+    private final Map<String, java.util.ArrayDeque<UUID>> queues = new HashMap<>();
+    /** 보스 ID → 이 시간까지 경기장 예약 (정리 · 다음 팀 카운트다운) */
+    private final Map<String, Long> reserved = new HashMap<>();
+    /** 보스 ID → 카운트다운 중인 파티장 */
+    private final Map<String, UUID> reservedTeam = new HashMap<>();
+    private long lastQueueBar;
+
+    java.util.ArrayDeque<UUID> queueOf(String id) {
+        return queues.computeIfAbsent(id, k -> new java.util.ArrayDeque<>());
+    }
+
+    /** 파티장이 줄 선 보스 (없으면 null) */
+    String queuedFor(UUID leader) {
+        for (Map.Entry<String, java.util.ArrayDeque<UUID>> e : queues.entrySet())
+            if (e.getValue().contains(leader)) return e.getKey();
+        for (Map.Entry<String, UUID> e : reservedTeam.entrySet())
+            if (e.getValue().equals(leader)) return e.getKey();
+        return null;
+    }
+
+    /** 1부터 (카운트다운 중이면 0, 없으면 -1) */
+    int queuePos(UUID leader, String id) {
+        if (leader.equals(reservedTeam.get(id))) return 0;
+        int i = 1;
+        for (UUID u : queueOf(id)) {
+            if (u.equals(leader)) return i;
+            i++;
+        }
+        return -1;
+    }
+
+    /** tick 에서: 빈 경기장에 다음 팀 · 대기 표시 */
+    private void tickQueue(long now) {
+        for (Def d : defs.values()) {
+            if (runs.containsKey(d.id)) continue;
+            Long until = reserved.get(d.id);
+            UUID team = reservedTeam.get(d.id);
+            if (until != null && now < until) continue;
+            if (team != null) {
+                // 카운트다운 끝 → 입장
+                reserved.remove(d.id);
+                reservedTeam.remove(d.id);
+                List<Player> ps = readyMembers(d, team, true);
+                if (ps != null) start(d, ps);
+                continue;
+            }
+            reserved.remove(d.id);
+            callNext(d);
+        }
+        if (now - lastQueueBar >= 2000) {
+            lastQueueBar = now;
+            for (Map.Entry<String, java.util.ArrayDeque<UUID>> e : queues.entrySet()) {
+                Def d = defs.get(e.getKey());
+                if (d == null) continue;
+                int i = 1;
+                for (UUID lead : new ArrayList<>(e.getValue())) {
+                    PartyService.Party pt = plugin.party().of(lead);
+                    if (pt == null || !pt.leader().equals(lead)) {
+                        e.getValue().remove(lead);
+                        continue;
+                    }
+                    for (Player m : pt.online())
+                        if (!inRaid(m.getUniqueId())) m.sendActionBar(Text.c("&e" + d.stage + " 대기 " + i + "번째"));
+                    i++;
+                }
+            }
+        }
+    }
+
+    /** 줄 맨 앞 팀을 불러요: 10초 카운트다운 (안 되는 팀은 건너뛰고 다음) */
+    private void callNext(Def d) {
+        java.util.ArrayDeque<UUID> q = queues.get(d.id);
+        while (q != null && !q.isEmpty()) {
+            UUID lead = q.pollFirst();
+            if (readyMembers(d, lead, false) == null) continue;
+            PartyService.Party pt = plugin.party().of(lead);
+            reservedTeam.put(d.id, lead);
+            reserved.put(d.id, System.currentTimeMillis() + 10_000);
+            for (Player m : pt.online()) {
+                plugin.msg(m, "&6[레이드] &e차례가 됐어요! &f10초 뒤 '" + d.stage + "' 에 자동으로 입장해요.");
+                m.showTitle(net.kyori.adventure.title.Title.title(Text.c("&6레이드 차례!"), Text.c("&f10초 뒤 " + d.stage + " 입장"),
+                        net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(200), java.time.Duration.ofMillis(3000), java.time.Duration.ofMillis(500))));
+                m.playSound(m.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.2f, 1.2f);
+            }
+            // 뒤에 선 팀들 순서 알림
+            int i = 1;
+            for (UUID other : q) {
+                PartyService.Party op = plugin.party().of(other);
+                if (op != null) for (Player m : op.online()) plugin.msg(m, "&6[레이드] &7'" + d.stage + "' 대기 &e" + i + "번째&7가 됐어요.");
+                i++;
+            }
+            return;
+        }
+    }
+
+    /**
+     * 차례가 온 팀에서 들어갈 수 있는 사람들 (접속 · 레이드 중 아님 · 앞 단계 클리어 · 살아 있음).
+     * 안 되면 파티에 이유를 알리고 null
+     */
+    private List<Player> readyMembers(Def d, UUID lead, boolean last) {
+        PartyService.Party pt = plugin.party().of(lead);
+        if (pt == null || !pt.leader().equals(lead)) return null;
+        if (d.arena == null || d.bossAt == null || d.arena.getWorld() == null) return null;
+        List<Player> ps = new ArrayList<>();
+        Def prev = previous(d);
+        for (UUID u : pt.members()) {
+            Player m = Bukkit.getPlayer(u);
+            if (m == null || inRaid(u) || outOfClears(u)) continue;
+            if (prev != null && plugin.getConfig().getBoolean("raid.require-previous", true) && !cleared(u, prev.id)) continue;
+            if (m.isDead()) continue;
+            ps.add(m);
+        }
+        String why = null;
+        if (ps.size() < minParty()) why = "들어갈 수 있는 파티원이 " + minParty() + "명보다 적어요 (접속 · 레이드 중 확인)";
+        else if (bards(ps.stream().map(Player::getUniqueId).toList()) > 1) why = "바드가 두 명 이상이에요";
+        if (why != null) {
+            for (Player m : pt.online()) plugin.msg(m, "&6[레이드] &c'" + d.stage + "' 차례였는데 " + why + ". &7대기열에서 빠졌어요.");
+            return null;
+        }
+        return ps;
     }
 
     // ------------------------------------------------------------------ 명령어
@@ -1797,10 +1988,30 @@ public final class RaidService implements Listener, TabExecutor {
                 else plugin.msg(p, "&7레이드 중이 아니에요.");
                 return true;
             }
-            plugin.msg(p, "&6[레이드] &7오늘 클리어 &f" + todayCount(p.getUniqueId()) + "/" + dailyMax());
+            if (a.length > 0 && a[0].equals("대기취소")) {
+                String q = queuedFor(p.getUniqueId());
+                if (q == null) {
+                    PartyService.Party pt = plugin.party().of(p.getUniqueId());
+                    plugin.msg(p, pt != null && queuedFor(pt.leader()) != null ? "&7파티장만 대기를 취소할 수 있어요." : "&7대기 중인 레이드가 없어요.");
+                    return true;
+                }
+                queueOf(q).remove(p.getUniqueId());
+                PartyService.Party pt = plugin.party().of(p.getUniqueId());
+                for (Player m : pt == null ? List.of(p) : pt.online()) plugin.msg(m, "&6[레이드] &7대기열에서 빠졌어요.");
+                return true;
+            }
+            plugin.msg(p, "&6[레이드] " + (limited() ? "&7오늘 클리어 &f" + todayCount(p.getUniqueId()) + "/" + dailyMax() : "&7진행도"));
+            {
+                String q = queuedFor(p.getUniqueId());
+                if (q == null) {
+                    PartyService.Party pt = plugin.party().of(p.getUniqueId());
+                    if (pt != null) q = queuedFor(pt.leader());
+                    if (q != null) plugin.msg(p, "&e대기: '" + defs.get(q).stage + "' 대기열 " + queuePos(pt.leader(), q) + "번째");
+                } else plugin.msg(p, "&e대기: '" + defs.get(q).stage + "' 대기열 " + queuePos(p.getUniqueId(), q) + "번째 &8(/레이드 대기취소)");
+            }
             for (Def d : defs.values())
                 plugin.msg(p, " &7" + d.order + ". " + (cleared(p.getUniqueId(), d.id) ? "&a✔ " : "&8· ") + "&f" + d.stage + " &7- " + d.boss);
-            plugin.msg(p, "&8서버 1 · 2 · 3등: /레이드 기록 · 레이드 중 나가기: /레이드 떠나기");
+            plugin.msg(p, "&8서버 1 · 2 · 3등: /레이드 기록 · 대기 취소: /레이드 대기취소 · 레이드 중 나가기: /레이드 떠나기");
             return true;
         }
         if (!s.hasPermission("chplay.admin")) {
