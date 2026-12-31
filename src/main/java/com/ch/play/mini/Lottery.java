@@ -189,7 +189,7 @@ public final class Lottery implements TabExecutor {
         return Math.max(1, Math.min(10, plugin.getConfig().getInt("lottery.winners", 3)));
     }
 
-    private static final long SPIN_MS = 7000, PAUSE_MS = 3500;
+    private static final long SPIN_MS = 7000, PAUSE_MS = 3500, PRIZE_MS = 4000;
 
     private void draw() {
         if (candidates().isEmpty()) {
@@ -225,10 +225,19 @@ public final class Lottery implements TabExecutor {
         }
         for (Player p : shown) names.add(p.getName());
         int idx = shown.indexOf(win);
-        String pkt = "lottery_spin|" + r + "|" + total + "|" + plainLabel.replace("|", "/") + "|" + idx + "|"
-                + String.join(";", names) + "|" + SPIN_MS;
+        // 경품 다이얼에 올릴 이 회차 상품들
+        List<Prize> pool2 = roundPrizes(r);
+        List<String> plabels = new ArrayList<>();
+        for (Prize x : pool2) plabels.add(safe(Text.plainName(x.label())));
+        int pidx = pr == null ? -1 : pool2.indexOf(pr);
+        boolean dial = pidx >= 0 && plabels.size() > 1;
+        long prizeMs = dial ? PRIZE_MS : 0;
+        long wheelDelay = dial ? PRIZE_MS + 500 : 0;
+        String pkt = "lottery_spin|" + r + "|" + total + "|" + safe(plainLabel) + "|" + idx + "|"
+                + String.join(";", names) + "|" + SPIN_MS + "|" + (dial ? pidx : 0) + "|"
+                + (dial ? String.join(";", plabels) : safe(plainLabel)) + "|" + prizeMs;
 
-        broadcast("&d[추첨] &f" + r + "회차 &7상품: " + label);
+        broadcast("&d[추첨] &f" + r + "회차 시작!");
         List<Player> plain = new ArrayList<>();
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (com.ch.play.Net.modded(p)) com.ch.play.Net.send(p, pkt);
@@ -237,24 +246,34 @@ public final class Lottery implements TabExecutor {
         // 모드 없는 사람: 화면 제목으로 이름이 바뀌다가 멈춰요
         final List<String> nm = names;
         final int[] t = {0};
-        int steps = (int) (SPIN_MS / 200);
+        int prizeSteps = (int) (wheelDelay / 200);
+        int steps = prizeSteps + (int) (SPIN_MS / 200);
         Bukkit.getScheduler().runTaskTimer(plugin, task -> {
             t[0]++;
             if (t[0] > steps) {
                 task.cancel();
                 return;
             }
-            String n = nm.get(ThreadLocalRandom.current().nextInt(nm.size()));
+            String n;
+            String head;
+            if (t[0] <= prizeSteps) {
+                head = "&d&l" + r + "회차 상품";
+                n = t[0] == prizeSteps ? label : "&f" + plabels.get(ThreadLocalRandom.current().nextInt(plabels.size()));
+            } else {
+                head = "&d&l추첨 " + r + "/" + total;
+                n = "&f" + nm.get(ThreadLocalRandom.current().nextInt(nm.size()));
+            }
             for (Player p : plain) {
                 if (!p.isOnline()) continue;
-                p.showTitle(Title.title(Text.c("&d&l추첨 " + r + "/" + total), Text.c("&f" + n),
+                p.showTitle(Title.title(Text.c(head), Text.c(n),
                         Title.Times.times(Duration.ZERO, Duration.ofMillis(400), Duration.ZERO)));
-                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.2f, 1.0f + t[0] * 0.6f / steps);
+                p.playSound(p.getLocation(), t[0] <= prizeSteps ? Sound.BLOCK_NOTE_BLOCK_PLING : Sound.BLOCK_NOTE_BLOCK_HAT, 0.2f, 1.0f + t[0] * 0.6f / steps);
             }
         }, 0L, 4L);
 
         UUID wid = win.getUniqueId();
         String wname = win.getName();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> broadcast("&d[추첨] &f" + r + "회차 상품: " + label), wheelDelay / 50 + 2);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             try {
                 give(wid, wname, pr);
@@ -273,7 +292,18 @@ public final class Lottery implements TabExecutor {
             }
             if (r < total) Bukkit.getScheduler().runTaskLater(plugin, () -> round(r + 1), PAUSE_MS / 50);
             else drawing = false;
-        }, SPIN_MS / 50 + 4);
+        }, (wheelDelay + SPIN_MS) / 50 + 4);
+    }
+
+    private static String safe(String s) {
+        return s.replace("|", "/").replace(";", ",");
+    }
+
+    private List<Prize> roundPrizes(int round) {
+        List<Prize> l = new ArrayList<>();
+        for (Prize p : prizes) if (p.round == round) l.add(p);
+        if (l.isEmpty()) l.addAll(prizes);
+        return l;
     }
 
     private long defaultGold() {
@@ -302,9 +332,7 @@ public final class Lottery implements TabExecutor {
 
     /** 이 회차 상품 중 가중치로 하나 (회차 상품이 없으면 전체에서, 그래도 없으면 null) */
     Prize roll(int round, Random r) {
-        List<Prize> l = new ArrayList<>();
-        for (Prize p : prizes) if (p.round == round) l.add(p);
-        if (l.isEmpty()) l.addAll(prizes);
+        List<Prize> l = roundPrizes(round);
         return l.isEmpty() ? null : roll(l, r);
     }
 

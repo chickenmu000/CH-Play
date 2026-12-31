@@ -490,7 +490,11 @@ fish-contest:
     1: 30000
     2: 15000
     3: 8000
-  title: "&b[낚시왕]"
+  # 1 · 2 · 3등 낚시 메달 (/낚시메달 교환소에서 바꿔요)
+  medals:
+    1: 5
+    2: 3
+    3: 1
   participation-gold: 1000
   participation-fly-minutes: 10
 

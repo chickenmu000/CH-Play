@@ -1,11 +1,14 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '3.13.0'
+version: '3.14.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  낚시메달:
+    description: 낚시 메달 교환소
+    usage: /낚시메달
   낚시대회:
     description: 낚시 대회 순위 · 안내 (관리자 시작 · 종료 · 취소)
     usage: /낚시대회

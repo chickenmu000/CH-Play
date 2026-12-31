@@ -253,10 +253,17 @@ public final class FishContest implements TabExecutor, Listener {
         for (int i = 0; i < Math.min(3, top.size()); i++) {
             Rec r = top.get(i);
             long g = prize(i + 1);
-            broadcast(medal[i] + " &e" + r.name + " &f" + r.fish + " " + r.length + "cm" + (g > 0 ? " &6+" + Text.money(g) + "G" : ""));
+            int mdShow = plugin.fishMedals() == null ? 0 : plugin.fishMedals().medalFor(i + 1);
+            broadcast(medal[i] + " &e" + r.name + " &f" + r.fish + " " + r.length + "cm" + (g > 0 ? " &6+" + Text.money(g) + "G" : "")
+                    + (mdShow > 0 ? " &b+메달 " + mdShow : ""));
             disc.append(" / ").append(dmedal[i]).append(' ').append(r.name).append(' ').append(r.fish).append(' ').append(r.length).append("cm");
             if (g > 0) plugin.economy().deposit(Bukkit.getOfflinePlayer(r.id), g);
-            if (i == 0) grantTitle(r.id);
+            int md = plugin.fishMedals() == null ? 0 : plugin.fishMedals().medalFor(i + 1);
+            if (md > 0) {
+                plugin.fishMedals().add(r.id, md);
+                Player wp = Bukkit.getPlayer(r.id);
+                if (wp != null) plugin.msg(wp, "&b[낚시 대회] &f낚시 메달 &e" + md + "개&f를 받았어요! &7(/낚시메달 교환소)");
+            }
         }
         long part = Math.max(0, plugin.getConfig().getLong("fish-contest.participation-gold", 1000));
         long flyMin = Math.max(0, plugin.getConfig().getLong("fish-contest.participation-fly-minutes", 10));
@@ -279,21 +286,6 @@ public final class FishContest implements TabExecutor, Listener {
     private static int rankOf(UUID id, List<Rec> top) {
         for (int i = 0; i < top.size(); i++) if (top.get(i).id.equals(id)) return i + 1;
         return 0;
-    }
-
-    private void grantTitle(UUID id) {
-        String disp = plugin.getConfig().getString("fish-contest.title", "&b[낚시왕]");
-        if (disp == null || disp.isBlank()) return;
-        try {
-            com.ch.rpgcore.CHRPGCore core = com.ch.rpgcore.CHRPGCore.get();
-            if (core != null && core.social() != null && core.social().grant(id, "fish_king", disp, "낚시 대회 1등"))
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    Player p = Bukkit.getPlayer(id);
-                    if (p != null) plugin.msg(p, "&b[낚시 대회] &f칭호 " + disp + " &f을(를) 얻었어요!");
-                });
-        } catch (Throwable t) {
-            plugin.getLogger().warning("[낚시 대회] 칭호 지급 실패: " + t);
-        }
     }
 
     // ------------------------------------------------------------------ 표시
@@ -380,8 +372,8 @@ public final class FishContest implements TabExecutor, Listener {
         LocalTime st = startTime();
         if (!running()) {
             plugin.msg(s, "&b[낚시 대회] &f매일 &e" + st + "&f부터 " + minutes() + "분 동안 열려요. &7가장 긴 물고기가 1등!");
-            plugin.msg(s, "&7보상: 1등 " + Text.money(prize(1)) + "G + 칭호 · 2등 " + Text.money(prize(2)) + "G · 3등 "
-                    + Text.money(prize(3)) + "G · 참가자 전원 골드와 플라이 시간");
+            plugin.msg(s, "&7보상: 1등 " + Text.money(prize(1)) + "G · 2등 " + Text.money(prize(2)) + "G · 3등 "
+                    + Text.money(prize(3)) + "G + 낚시 메달 &8(/낚시메달 교환소) &7· 참가자 전원 골드와 플라이 시간");
             if (s.hasPermission("chplay.admin")) plugin.msg(s, "&8관리자: /낚시대회 시작 [분] · 종료 · 취소");
             return true;
         }

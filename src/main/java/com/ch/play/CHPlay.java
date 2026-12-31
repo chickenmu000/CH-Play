@@ -406,6 +406,11 @@ public final class CHPlay extends JavaPlugin {
         fishContest.load();
         fishContest.start();
         getServer().getPluginManager().registerEvents(fishContest, this);
+        fishMedals = new com.ch.play.mini.FishMedals(this);
+        fishMedals.load();
+        getServer().getPluginManager().registerEvents(fishMedals, this);
+        PluginCommand medalCmd = getCommand("낚시메달");
+        if (medalCmd != null) { medalCmd.setExecutor(fishMedals); medalCmd.setTabCompleter(fishMedals); }
         lottery = new com.ch.play.mini.Lottery(this);
         lottery.load();
         lottery.start();
@@ -707,6 +712,8 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.mini.FishContest fishContest;
     private com.ch.play.mini.Lottery lottery;
     public com.ch.play.mini.FishContest fishContest() { return fishContest; }
+    private com.ch.play.mini.FishMedals fishMedals;
+    public com.ch.play.mini.FishMedals fishMedals() { return fishMedals; }
     public com.ch.play.life.FlyService fly() { return fly; }
     public com.ch.play.fish.FishService fishing() { return fishing; }
     public com.ch.play.life.ExpeditionService expeditions() { return expeditions; }
