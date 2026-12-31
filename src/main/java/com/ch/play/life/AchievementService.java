@@ -48,7 +48,8 @@ public final class AchievementService implements TabExecutor {
         }
     }
 
-    private static final Set<String> STATE = Set.of("level", "dex", "couple", "couple_days", "married", "affinity");
+    private static final Set<String> STATE = Set.of("level", "dex", "couple", "couple_days", "married", "affinity",
+            "raid_bosses", "upgrade_max", "lines_max", "workers");
 
     private final CHPlay plugin;
     private final Map<String, Ach> list = new LinkedHashMap<>();
@@ -111,8 +112,36 @@ public final class AchievementService implements TabExecutor {
                 for (var op : plugin.palStorage().get(id)) best = Math.max(best, com.ch.play.pal.CompanionService.affinityLevel(op));
                 yield best;
             }
+            case "raid_bosses" -> plugin.raids() == null ? 0 : plugin.raids().clearedBosses(id);
+            case "upgrade_max" -> gearBest(p, true);
+            case "lines_max" -> gearBest(p, false);
+            case "workers" -> {
+                long n = 0;
+                if (plugin.stations() != null)
+                    for (var st : plugin.stations().all()) for (var w : st.workers) if (id.equals(w.owner())) n++;
+                yield n;
+            }
             default -> counts(id).getOrDefault(a.type, 0L);
         };
+    }
+
+    /** 장비창 + 가방에서 가장 높은 강화 수치 (upgrade) 또는 감정 옵션 줄 수 */
+    private long gearBest(Player p, boolean upgrade) {
+        try {
+            com.ch.rpgcore.CHRPGCore core = com.ch.rpgcore.CHRPGCore.get();
+            if (core == null) return 0;
+            List<ItemStack> items = new ArrayList<>(core.equipment().get(p.getUniqueId()).values());
+            for (ItemStack it : p.getInventory().getContents()) if (it != null) items.add(it);
+            long best = 0;
+            for (ItemStack it : items) {
+                if (it == null || it.getType().isAir()) continue;
+                long v = upgrade ? com.ch.rpgcore.item.RpgItems.getEnhance(it) : com.ch.rpgcore.item.RpgItems.getOptions(it).size();
+                best = Math.max(best, v);
+            }
+            return best;
+        } catch (Throwable t) {
+            return 0;
+        }
     }
 
     /** type 이 null 이면 상태 업적 전부 */
@@ -355,6 +384,7 @@ public final class AchievementService implements TabExecutor {
         if (!f.exists()) {
             defaults();
             titlePack();
+            combatPack();
             save();
             return;
         }
@@ -375,6 +405,7 @@ public final class AchievementService implements TabExecutor {
             list.put(id, a);
         }
         boolean ch = titlePack();
+        ch |= combatPack();
         // 펠이 34종뿐이라 도감 50종은 못 깨요 → 30종
         Ach master = list.get("dex_50");
         if (master != null && master.goal == 50) {
@@ -429,13 +460,57 @@ public final class AchievementService implements TabExecutor {
         return ch;
     }
 
+    /** 전투 · 성장 업적 (레이드 · 강화 · 감정 · 작업장 · 의뢰 · 가이드). 없는 것만 넣어요. 바뀌었으면 true */
+    private boolean combatPack() {
+        boolean ch = false;
+        Object[][] add = {
+            // id, 이름, 설명, type, goal, 아이콘, 칭호ID, 칭호, 골드, 경험치, 숨김
+            {"raid_all", "심연 정복자", "레이드 보스 11마리를 모두 클리어해요", "raid_bosses", 11L, Material.DRAGON_HEAD, "abyss_conqueror", "&5[심연 정복자]", 100000.0, 10000L, false},
+            {"upgrade_100", "강화 중독", "장비 강화를 100번 시도해요", "upgrade", 100L, Material.ANVIL, "upgrade_addict", "&7[강화 중독]", 10000.0, 1000L, false},
+            {"upgrade_10", "대장장이의 친구", "+10 장비를 만들어요", "upgrade_max", 10L, Material.IRON_INGOT, "smith_friend", "&e[대장장이의 친구]", 10000.0, 1000L, false},
+            {"upgrade_20", "전설의 대장장이", "+20 장비를 만들어요", "upgrade_max", 20L, Material.NETHERITE_INGOT, "legend_smith", "&6[전설의 대장장이]", 50000.0, 5000L, false},
+            {"appraise_50", "감정사", "장비를 50번 감정해요", "appraise", 50L, Material.AMETHYST_CLUSTER, "appraiser", "&d[감정사]", 20000.0, 2000L, false},
+            {"lines_5", "완벽주의자", "감정 옵션 5줄 장비를 만들어요", "lines_max", 5L, Material.END_CRYSTAL, "perfectionist", "&d[완벽주의자]", 50000.0, 5000L, true},
+            {"collect_1000", "작업반장", "작업장 생산품을 1000개 받아요", "collect", 1000L, Material.CHEST, "foreman", "&a[작업반장]", 10000.0, 1000L, false},
+            {"workers_10", "공장장", "펠 10마리를 동시에 일 시켜요", "workers", 10L, Material.BLAST_FURNACE, "factory_boss", "&a[공장장]", 20000.0, 2000L, false},
+            {"daily_100", "의뢰 해결사", "의뢰를 100개 완료해요", "daily", 100L, Material.KNOWLEDGE_BOOK, "fixer", "&e[의뢰 해결사]", 20000.0, 2000L, false},
+            {"guide_done", "모범생", "가이드 퀘스트를 끝까지 마쳐요", "guide", 1L, Material.BOOK, "model_student", "&a[모범생]", 3000.0, 300L, false},
+            {"catch_1000", "펠 사냥왕", "펠을 1000마리 잡아요", "capture", 1000L, Material.NETHER_STAR, "pal_king", "&b[펠 사냥왕]", 50000.0, 5000L, false},
+        };
+        for (Object[] r : add) {
+            if (list.containsKey((String) r[0])) continue;
+            Ach a = new Ach((String) r[0], (String) r[1], (String) r[3], (Long) r[4]);
+            a.desc = (String) r[2];
+            a.icon = (Material) r[5];
+            a.titleId = (String) r[6];
+            a.titleDisplay = (String) r[7];
+            a.gold = (Double) r[8];
+            a.exp = (Long) r[9];
+            a.hidden = (Boolean) r[10];
+            list.put(a.id, a);
+            ch = true;
+        }
+        // 예전 레이드 업적에 칭호 붙이기 (칭호가 비어 있을 때만)
+        String[][] titles = {{"raid_1", "raid_rookie", "&c[레이드 입문]"}, {"raid_50", "raid_veteran", "&4[베테랑]"}};
+        for (String[] t : titles) {
+            Ach a = list.get(t[0]);
+            if (a != null && a.titleId.isEmpty()) {
+                a.titleId = t[1];
+                a.titleDisplay = t[2];
+                ch = true;
+            }
+        }
+        return ch;
+    }
+
     public void save() {
         YamlConfiguration y = new YamlConfiguration();
         y.options().setHeader(List.of("업적. 바꾼 뒤 /업적관리 리로드",
                 "type (기록): capture 펠 포획 · cook 요리 · fish 낚시 · fishsell 물고기 판매 · pet 쓰다듬기 · walk 산책(칸)",
                 "              expedition 원정 · merchant 상인 구매 · stardust 별조각 · daily 의뢰 완료 · guestbook 방명록 · like 좋아요 · kill 처치",
-                "              craft 제작 · collect 생산품 받기 · mine 광석 · harvest 작물 수확 · enchant 인챈트 · trade 거래 · camp 친구와 모닥불(분) · marshmallow 마시멜로 굽기 · note 악기 음 · ensemble 합주(분) · raid 레이드 클리어",
+                "              craft 제작 · collect 생산품 받기 · mine 광석 · harvest 작물 수확 · enchant 인챈트 · trade 거래 · camp 친구와 모닥불(분) · marshmallow 마시멜로 굽기 · note 악기 음 · ensemble 합주(분) · raid 레이드 클리어 · upgrade 강화 시도 · appraise 감정 · guide 가이드 완료",
                 "type (상태): level 개척 레벨 · dex 도감 · couple 커플 · couple_days 커플 일수 · married 결혼 · affinity 최고 친밀도",
+                "              raid_bosses 클리어한 레이드 보스 수 · upgrade_max 최고 강화 · lines_max 최고 감정 줄 수 · workers 동시에 일하는 펠",
                 "title.id / title.display: CH-RPGcore 칭호 (없으면 자동으로 만들어요)"));
         for (Ach a : list.values()) {
             String b = "achievements." + a.id + ".";

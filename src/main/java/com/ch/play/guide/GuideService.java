@@ -109,7 +109,17 @@ public final class GuideService implements Listener, TabExecutor {
         load();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, 20L);
         actionListener = (p, kind) -> Bukkit.getScheduler().runTask(plugin, () -> {
-            if (p.isOnline()) onAction(p, kind);
+            if (!p.isOnline()) return;
+            onAction(p, kind);
+            var ach = plugin.achievements();
+            if (ach == null) return;
+            if (kind.equals("upgrade")) {
+                ach.add(p, "upgrade", 1);
+                ach.check(p, "upgrade_max");
+            } else if (kind.equals("appraise")) {
+                ach.add(p, "appraise", 1);
+                ach.check(p, "lines_max");
+            }
         });
         try {
             com.ch.rpgcore.api.ActionHook.listen(actionListener);
@@ -379,6 +389,7 @@ public final class GuideService implements Listener, TabExecutor {
                 Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(3000), Duration.ofMillis(700))));
         p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
         say(p, "&6✦ 가이드를 모두 마쳤어요!");
+        if (plugin.achievements() != null) plugin.achievements().add(p, "guide", 1);
     }
 
     // ------------------------------------------------------------------ 이벤트 (다른 기능이 불러요)

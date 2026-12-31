@@ -12,6 +12,9 @@ commands:
   티켓초기화:
     description: 티켓 기록 초기화 (채널은 그대로)
     permission: chdiscord.admin
+  디스코드공지:
+    description: 공지 채널(announce.channel)에 글 올리기 (CH-Play 레이드 1·2·3등 알림이 써요)
+    permission: chdiscord.admin
   디코리로드:
     description: 설정 다시 불러오기 (봇 다시 연결)
     permission: chdiscord.admin

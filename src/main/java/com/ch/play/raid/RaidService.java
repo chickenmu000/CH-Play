@@ -190,6 +190,7 @@ public final class RaidService implements Listener, TabExecutor {
         this.plugin = plugin;
         this.defFile = new File(plugin.getDataFolder(), "raids.yml");
         this.dataFile = new File(plugin.getDataFolder(), "raid_players.yml");
+        this.firsts = new RaidFirsts(new File(plugin.getDataFolder(), "raid_firsts.yml"), plugin.getLogger());
         load();
         if (Bukkit.getPluginManager().isPluginEnabled("CH-RPGcore")) {
             try {
@@ -290,10 +291,6 @@ public final class RaidService implements Listener, TabExecutor {
     // ------------------------------------------------------------------ 설정 값
 
     /** 심연 조각 (재료): 1인 확률 · 1~3단계 1개 / 4~7단계 2개 / 8단계~ 3개 */
-    double shardChance() {
-        return plugin.getConfig().getDouble("raid.abyss-shard-chance", 50);
-    }
-
     /** 어빌리티 스톤 (1인 100%): 기본 + (단계-1) × N, 1단계 3개 ~ 11단계 15개 */
     int stoneCount(Def d) {
         double base = plugin.getConfig().getDouble("ability-stone.raid-base", 3);
@@ -301,8 +298,14 @@ public final class RaidService implements Listener, TabExecutor {
         return (int) Math.max(0, Math.round(base + (Math.max(1, d.order) - 1) * per));
     }
 
+    /** 클리어 골드 (1인, 보스 1~11) */
+    static final double[] GOLD_V7 = {10000, 15000, 20000, 30000, 40000, 55000, 70000, 90000, 110000, 135000, 160000};
+    /** 심연 조각 (1인 100%, 보스 1~11) */
+    static final int[] SHARDS = {1, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5};
+
     int shardCount(Def d) {
-        return d.order <= 3 ? 1 : d.order <= 7 ? 2 : 3;
+        int i = Math.max(1, Math.min(SHARDS.length, d.order)) - 1;
+        return SHARDS[i];
     }
 
     int dailyMax() {
@@ -396,6 +399,13 @@ public final class RaidService implements Listener, TabExecutor {
                     d.gimmicks.clear();
                     d.gimmicks.addAll(DEFAULT_GIMMICKS.get(d.id));
                 }
+            }
+            save();
+        }
+        if (!y.getBoolean("_gold-v7", false)) {
+            for (Def d : defs.values()) {
+                if (d.order < 1 || d.order > GOLD_V7.length) continue;
+                if (d.gold == 5000 + (d.order - 1) * 2500) d.gold = GOLD_V7[d.order - 1]; // 직접 바꾼 골드는 그대로
             }
             save();
         }
@@ -533,6 +543,7 @@ public final class RaidService implements Listener, TabExecutor {
         y.set("_hp-v5", true);
         y.set("_lines-v6", true);
         y.set("_hp-v6", true);
+        y.set("_gold-v7", true);
         y.set("_gimmick-v7", true);
         y.set("_gimmick-v8", true);
         y.set("_gimmick-v9", true);
@@ -622,7 +633,7 @@ public final class RaidService implements Listener, TabExecutor {
             d.lines = LINES.getOrDefault(d.id, 80);
             d.level = i * 10;
             d.time = TIME.getOrDefault(d.id, 900);
-            d.gold = 5000 + (i - 1) * 2500;
+            d.gold = GOLD_V7[i - 1];
             if (d.id.equals("warden")) {
                 d.hp = 771534;
                 d.lines = 80;
@@ -651,6 +662,14 @@ public final class RaidService implements Listener, TabExecutor {
         List<String> cl = new ArrayList<>(data.getStringList(b + "cleared"));
         if (!cl.contains(raid)) cl.add(raid);
         data.set(b + "cleared", cl);
+    }
+
+    /** 클리어한 적 있는 보스 수 (업적) */
+    public int clearedBosses(UUID id) {
+        int n = 0;
+        List<String> cl = data.getStringList(id.toString() + ".cleared");
+        for (String k : defs.keySet()) if (cl.contains(k)) n++;
+        return n;
     }
 
     private boolean cleared(UUID id, String raid) {
@@ -781,9 +800,11 @@ public final class RaidService implements Listener, TabExecutor {
         int sn = stoneCount(d);
         ItemStack stoneLook = sn > 0 ? AbilityStones.item(sn) : null;
         if (stoneLook != null) rw.add(spec(stoneLook) + "~어빌리티 스톤 x" + sn + "~100");
-        if (shardChance() > 0) {
+        {
             int n = shardCount(d);
-            rw.add(spec(com.ch.play.station.Materials.abyssShard(n)) + "~심연 조각 x" + n + "~" + pct(shardChance()));
+            rw.add(spec(com.ch.play.station.Materials.abyssShard(n)) + "~심연 조각 x" + n + "~100");
+            if (!cleared(p.getUniqueId(), d.id))
+                rw.add(spec(com.ch.play.station.Materials.abyssEssence(1)) + "~첫 클리어: 골드 3배 · 심연 정수 x1~100");
         }
         for (Reward r : d.rewards) {
             if (rw.length() > 1500) break;
@@ -1572,8 +1593,15 @@ public final class RaidService implements Listener, TabExecutor {
         for (Member m : r.members.values()) {
             if (m.left) continue;
             Player p = Bukkit.getPlayer(m.id);
+            boolean firstTime = !cleared(m.id, r.def.id);
             addClear(m.id, r.def.id);
             if (p == null) continue;
+            if (firstTime) {
+                double bonus = r.def.gold * 2; // 골드 3배 (기본 1배 + 보너스 2배)
+                if (bonus > 0 && plugin.economy() != null && plugin.economy().ok()) plugin.economy().deposit(p, bonus);
+                com.ch.play.mail.MailService.give(p, "레이드 첫 클리어 보너스", com.ch.play.station.Materials.abyssEssence(1));
+                plugin.msg(p, "&6[레이드] &e첫 클리어 보너스! &6+" + (long) bonus + "골드 &7· &5심연 정수 x1 &8(우편함)");
+            }
             p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&6&l클리어!"), Text.c("&f" + r.def.stage + " &7· " + time)));
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.2f, 1f);
             if (r.def.gold > 0 && plugin.economy() != null && plugin.economy().ok()) {
@@ -1589,19 +1617,95 @@ public final class RaidService implements Listener, TabExecutor {
             if (accessories != null) accessories.roll(p, r.def);
             int stones = stoneCount(r.def);
             if (stones > 0 && AbilityStones.give(p, stones)) plugin.msg(p, "&6[레이드] &f보상: &d어빌리티 스톤 &7x" + stones);
-            if (Math.random() * 100 < shardChance()) {
+            {
                 ItemStack sh = com.ch.play.station.Materials.abyssShard(shardCount(r.def));
                 com.ch.play.mail.MailService.give(p, "레이드 보상 (심연 조각)", sh);
                 plugin.msg(p, "&6[레이드] &f보상: &5심연 조각 &7x" + sh.getAmount());
             }
             plugin.msg(p, "&7오늘 클리어 " + todayCount(m.id) + "/" + dailyMax() + " · 10초 뒤에 돌아가요.");
-            if (plugin.achievements() != null) plugin.achievements().add(p, "raid", 1);
+            if (plugin.achievements() != null) {
+                plugin.achievements().add(p, "raid", 1);
+                plugin.achievements().check(p, "raid_bosses");
+            }
         }
         saveData();
-        Bukkit.broadcast(Text.c("&6[레이드] &f" + String.join(", ", r.members.values().stream().filter(m -> !m.left).map(m -> m.name).toList())
+        List<Member> present = r.members.values().stream().filter(m -> !m.left).toList();
+        int rank = firsts.record(r.def.id, present.stream().map(m -> m.id).toList(), present.stream().map(m -> m.name).toList(), took);
+        if (rank > 0) announceFirst(r.def, rank, present, time);
+        else Bukkit.broadcast(Text.c("&6[레이드] &f" + String.join(", ", present.stream().map(m -> m.name).toList())
                 + "&e 파티가 &6" + r.def.stage + "&e 를 클리어했어요! &7(" + time + ")"));
         hud(r, System.currentTimeMillis());
         Bukkit.getScheduler().runTaskLater(plugin, () -> close(r), 200L);
+    }
+
+    final RaidFirsts firsts;
+
+    private static final String[] RANK_NAME = {"", "최초", "두 번째", "세 번째"};
+    private static final String[] RANK_COLOR = {"", "&6", "&f", "&#CD7F32"};
+
+    /** 서버 1 · 2 · 3등 클리어: 전체 채팅 · 화면 · 디스코드, 1등 파티는 칭호 */
+    private void announceFirst(Def d, int rank, List<Member> present, String time) {
+        String names = String.join(", ", present.stream().map(m -> m.name).toList());
+        String c = RANK_COLOR[rank];
+        String head = c + "&l🏆 " + d.stage + " 서버 " + RANK_NAME[rank] + " 클리어!";
+        Bukkit.broadcast(Text.c(" "));
+        Bukkit.broadcast(Text.c(head));
+        Bukkit.broadcast(Text.c("&f  " + names + " &7파티 · " + d.boss + " · " + time));
+        Bukkit.broadcast(Text.c(" "));
+        for (Player o : Bukkit.getOnlinePlayers()) {
+            o.showTitle(net.kyori.adventure.title.Title.title(Text.c(c + "&l" + d.stage + " " + rank + "등!"), Text.c("&f" + names + " &7파티 · " + time),
+                    net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(300), java.time.Duration.ofMillis(3500), java.time.Duration.ofMillis(800))));
+            o.playSound(o.getLocation(), rank == 1 ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_PLAYER_LEVELUP, 0.2f, 1f);
+        }
+        String medal = rank == 1 ? "🥇" : rank == 2 ? "🥈" : "🥉";
+        discord(medal + " **" + d.stage + "** 서버 " + RANK_NAME[rank] + " 클리어! — " + names + " 파티 (" + d.boss + " · " + time + ")");
+        if (rank == 1) {
+            String tid = "raid_first_" + d.id;
+            String disp = "&6[" + d.stage + " 퍼스트]";
+            for (Member m : present) {
+                boolean got = grantTitle(m.id, tid, disp, d.stage + " 서버 최초 클리어 파티");
+                Player p = Bukkit.getPlayer(m.id);
+                if (p != null && got) plugin.msg(p, "&6[레이드] &f칭호 " + disp + " &f를 받았어요! &7(/칭호 에서 달아요)");
+            }
+        }
+    }
+
+    private boolean grantTitle(UUID id, String tid, String disp, String desc) {
+        try {
+            com.ch.rpgcore.CHRPGCore core = com.ch.rpgcore.CHRPGCore.get();
+            return core != null && core.social() != null && core.social().grant(id, tid, disp, desc);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[레이드] 칭호 지급 실패: " + t);
+            return false;
+        }
+    }
+
+    /** CH-Discord 가 있으면 공지 채널로 */
+    void discord(String text) {
+        if (Bukkit.getPluginCommand("디스코드공지") == null) return;
+        String safe = text.replace("\n", " ").replace("\r", " ");
+        try {
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "디스코드공지 " + safe);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[레이드] 디스코드 공지 실패: " + t);
+        }
+    }
+
+    private void showFirsts(Player p) {
+        plugin.msg(p, "&6[레이드] &f서버 클리어 기록 &7(보스별 1 · 2 · 3등)");
+        for (Def d : defs.values()) {
+            List<RaidFirsts.Entry> l = firsts.of(d.id);
+            if (l.isEmpty()) {
+                plugin.msg(p, " &7" + d.order + ". &f" + d.stage + " &8- 아직 아무도 못 깼어요");
+                continue;
+            }
+            plugin.msg(p, " &7" + d.order + ". &f" + d.stage);
+            for (RaidFirsts.Entry e : l) {
+                long t = e.seconds();
+                plugin.msg(p, "   " + RANK_COLOR[e.rank()] + e.rank() + "등 &f" + String.join(", ", e.names())
+                        + " &7(" + String.format("%d:%02d", t / 60, t % 60) + " · " + e.date() + ")");
+            }
+        }
     }
 
     private static String pct(double v) {
@@ -1684,6 +1788,10 @@ public final class RaidService implements Listener, TabExecutor {
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
         if (cmd.getName().equals("레이드")) {
             if (!(s instanceof Player p)) return true;
+            if (a.length > 0 && a[0].equals("기록")) {
+                showFirsts(p);
+                return true;
+            }
             if (a.length > 0 && a[0].equals("떠나기")) {
                 if (inRaid(p.getUniqueId())) leave(p);
                 else plugin.msg(p, "&7레이드 중이 아니에요.");
@@ -1692,7 +1800,7 @@ public final class RaidService implements Listener, TabExecutor {
             plugin.msg(p, "&6[레이드] &7오늘 클리어 &f" + todayCount(p.getUniqueId()) + "/" + dailyMax());
             for (Def d : defs.values())
                 plugin.msg(p, " &7" + d.order + ". " + (cleared(p.getUniqueId(), d.id) ? "&a✔ " : "&8· ") + "&f" + d.stage + " &7- " + d.boss);
-            plugin.msg(p, "&8레이드 중 나가기: /레이드 떠나기");
+            plugin.msg(p, "&8서버 1 · 2 · 3등: /레이드 기록 · 레이드 중 나가기: /레이드 떠나기");
             return true;
         }
         if (!s.hasPermission("chplay.admin")) {
@@ -1712,10 +1820,25 @@ public final class RaidService implements Listener, TabExecutor {
             plugin.msg(s, "&e이름 <ID> <보스이름> · 단계 <ID> <단계이름> · 몹 <ID> <MM몹>");
             plugin.msg(s, "&e보상추가 <ID> <확률%> &7(손에 든 장비) · &e보상목록 <ID> · 보상삭제 <ID> <번호>");
             plugin.msg(s, "&e종료 <ID> &7(강제 실패) · &e횟수초기화 <플레이어> · &e기믹 <ID> <기믹> &7(시험 발동)");
+            plugin.msg(s, "&e기록초기화 <ID|전체> &7(서버 1 · 2 · 3등 기록 지우기 · 준 칭호는 그대로)");
             return true;
         }
         Player p = s instanceof Player pp ? pp : null;
         String sub = a[0];
+        if (sub.equals("기록초기화")) {
+            if (a.length < 2) {
+                plugin.msg(s, "&7/레이드관리 기록초기화 <ID|전체>");
+                return true;
+            }
+            if (a[1].equals("전체")) firsts.clear(null);
+            else if (defs.containsKey(a[1])) firsts.clear(a[1]);
+            else {
+                plugin.msg(s, "&c그런 레이드가 없어요.");
+                return true;
+            }
+            plugin.msg(s, "&a서버 클리어 기록을 지웠어요.");
+            return true;
+        }
         if (sub.equals("목록")) {
             for (Def d : defs.values()) {
                 String st = (d.arena == null ? "&c경기장X " : "") + (d.bossAt == null ? "&c보스위치X " : "") + (!portalReady() ? "&c통합포탈X " : "");

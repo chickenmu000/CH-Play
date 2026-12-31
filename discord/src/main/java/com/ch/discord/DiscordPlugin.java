@@ -121,6 +121,25 @@ public final class DiscordPlugin extends JavaPlugin {
                 tickets.reset();
                 sender.sendMessage(c("&a[티켓] 티켓 기록을 모두 초기화했어요. &7(이미 열린 채널은 그대로예요)"));
             }
+            case "디스코드공지" -> {
+                String text = String.join(" ", args).trim();
+                if (text.isEmpty()) {
+                    sender.sendMessage(c("&7/디스코드공지 <글>"));
+                    return true;
+                }
+                Guild g = guild();
+                String cid = id("announce.channel");
+                TextChannel ch = g == null || cid == null || cid.isEmpty() ? null : g.getTextChannelById(cid);
+                if (ch == null) {
+                    if (!(sender instanceof org.bukkit.command.ConsoleCommandSender))
+                        sender.sendMessage(c("&c[디스코드] 봇이 연결되지 않았거나 announce.channel ID 가 비었거나 틀렸어요."));
+                    return true;
+                }
+                if (text.length() > 1900) text = text.substring(0, 1900);
+                ch.sendMessage(text)
+                        .setAllowedMentions(java.util.List.of())
+                        .queue(m -> { }, e -> getLogger().warning("디스코드 공지 실패: 봇에게 그 채널 메시지 보내기 권한이 있는지 확인하세요."));
+            }
             case "디코리로드" -> {
                 reloadConfig();
                 disconnect();
