@@ -22,6 +22,7 @@ public final class DiscordPlugin extends JavaPlugin {
     private volatile JDA jda;
     private Tickets tickets;
     private InfoCommand info;
+    private Register register;
 
     public JDA jda() { return jda; }
 
@@ -31,6 +32,8 @@ public final class DiscordPlugin extends JavaPlugin {
         tickets = new Tickets(this);
         tickets.load();
         info = new InfoCommand(this);
+        register = new Register(this);
+        register.load();
         connect();
     }
 
@@ -66,7 +69,7 @@ public final class DiscordPlugin extends JavaPlugin {
             try {
                 JDA j = JDABuilder.createLight(token, GatewayIntent.GUILD_MESSAGES, GatewayIntent.MESSAGE_CONTENT)
                         .disableCache(CacheFlag.VOICE_STATE, CacheFlag.EMOJI, CacheFlag.STICKER, CacheFlag.SCHEDULED_EVENTS)
-                        .addEventListeners(tickets, info)
+                        .addEventListeners(tickets, info, register)
                         .build();
                 j.awaitReady();
                 jda = j;
@@ -139,6 +142,33 @@ public final class DiscordPlugin extends JavaPlugin {
                 ch.sendMessage(text)
                         .setAllowedMentions(java.util.List.of())
                         .queue(m -> { }, e -> getLogger().warning("디스코드 공지 실패: 봇에게 그 채널 메시지 보내기 권한이 있는지 확인하세요."));
+            }
+            case "등록패널" -> {
+                Guild g = guild();
+                TextChannel ch = g == null ? null : g.getTextChannelById(id("register.panel-channel"));
+                if (ch == null) {
+                    sender.sendMessage(c("&c[등록] 봇이 연결되지 않았거나 register.panel-channel ID 가 틀렸어요."));
+                    return true;
+                }
+                ch.sendMessage("**🐔 치킨월드 입장 등록**\n아래 버튼을 누르고 **별명**과 **마인크래프트 닉네임**을 적으면 바로 서버에 들어올 수 있어요.\n"
+                                + "디스코드 별명도 `별명 / 마크닉` 으로 바뀌어요. 바꾸고 싶으면 다시 누르면 돼요.")
+                        .setActionRow(Button.success(Register.OPEN, "입장 등록하기"))
+                        .setAllowedMentions(java.util.List.of())
+                        .queue(m -> sender.sendMessage(c("&a[등록] 패널을 올렸어요.")),
+                                e -> sender.sendMessage(c("&c[등록] 패널을 못 올렸어요: 봇에게 그 채널 메시지 보내기 권한이 있는지 확인하세요.")));
+            }
+            case "등록관리" -> {
+                if (args.length < 2) {
+                    sender.sendMessage(c("&7/등록관리 확인 <마크닉|디스코드ID> · /등록관리 삭제 <마크닉|디스코드ID> &8(화이트리스트에서도 빠져요) · 등록 수 " + register.count()));
+                    return true;
+                }
+                if (args[0].equals("삭제")) {
+                    String mc = register.remove(args[1]);
+                    sender.sendMessage(c(mc == null ? "&c그런 등록이 없어요." : "&a" + mc + " 등록을 지우고 화이트리스트에서 뺐어요."));
+                } else {
+                    String r = register.find(args[1]);
+                    sender.sendMessage(c(r == null ? "&c그런 등록이 없어요." : "&f" + r));
+                }
             }
             case "디코리로드" -> {
                 reloadConfig();

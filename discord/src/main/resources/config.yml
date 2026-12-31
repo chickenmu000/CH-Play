@@ -15,6 +15,10 @@ ticket:
   max-open: 50          # 한꺼번에 열 수 있는 티켓 수
   max-log-lines: 3000   # 티켓 하나에 남길 최대 줄 수
 
+register:
+  panel-channel: ""     # 입장 등록 버튼을 올릴 채널 ID (/등록패널)
+  address: "chickenmuu.kro.kr"   # 등록 완료 메시지에 보여줄 서버 주소
+
 announce:
   channel: ""           # 레이드 서버 1·2·3등 클리어 알림을 올릴 채널 ID (비우면 안 올려요)
 

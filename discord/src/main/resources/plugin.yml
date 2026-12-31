@@ -2,7 +2,7 @@ name: CH-Discord
 main: com.ch.discord.DiscordPlugin
 version: '${project.version}'
 api-version: '1.21'
-description: 디스코드 티켓 · !정보 (DiSky 없이)
+description: 디스코드 티켓 · !정보 · 입장 등록(화이트리스트) · 공지 (DiSky 없이)
 authors: [chickenmu]
 softdepend: [CH-Play, CH-RPGcore]
 commands:
@@ -14,6 +14,12 @@ commands:
     permission: chdiscord.admin
   디스코드공지:
     description: 공지 채널(announce.channel)에 글 올리기 (CH-Play 레이드 1·2·3등 알림이 써요)
+    permission: chdiscord.admin
+  등록패널:
+    description: 입장 등록 버튼을 register.panel-channel 에 올려요
+    permission: chdiscord.admin
+  등록관리:
+    description: 입장 등록 확인 · 삭제
     permission: chdiscord.admin
   디코리로드:
     description: 설정 다시 불러오기 (봇 다시 연결)
