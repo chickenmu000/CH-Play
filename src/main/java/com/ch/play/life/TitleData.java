@@ -1,6 +1,6 @@
 package com.ch.play.life;
 
-/** 픽셀아트 칭호 50개 (ItemsAdder ch_titles 글리프 U+EB00~) — 자동 생성 */
+/** 픽셀아트 칭호 70개 (ItemsAdder ch_titles 글리프 U+EB00~) — 자동 생성 */
 final class TitleData {
     private TitleData() {}
 
@@ -57,5 +57,25 @@ final class TitleData {
         new T("little_ghost", "꼬마 유령", '\uEB2F', true, "상점 · 랜덤박스"),
         new T("baby_dino", "아기 공룡", '\uEB30', true, "상점 · 랜덤박스"),
         new T("mochi", "찹쌀떡", '\uEB31', true, "상점 · 랜덤박스"),
+        new T("pengsu", "펭귄", '\uEB32', true, "상점 · 랜덤박스"),
+        new T("froggy", "개굴개굴", '\uEB33', true, "상점 · 랜덤박스"),
+        new T("donut", "도넛", '\uEB34', true, "상점 · 랜덤박스"),
+        new T("cherry", "체리", '\uEB35', true, "상점 · 랜덤박스"),
+        new T("snowman", "눈사람", '\uEB36', true, "상점 · 랜덤박스"),
+        new T("groove", "흥부자", '\uEB37', true, "상점 · 랜덤박스"),
+        new T("potato", "감자", '\uEB38', true, "상점 · 랜덤박스"),
+        new T("cocoa", "코코아", '\uEB39', true, "상점 · 랜덤박스"),
+        new T("cookie", "쿠키", '\uEB3A', true, "상점 · 랜덤박스"),
+        new T("peep", "삐약삐약", '\uEB3B', true, "상점 · 랜덤박스"),
+        new T("sleepyhead", "꿀잠", '\uEB3C', true, "상점 · 랜덤박스"),
+        new T("starlight", "별빛", '\uEB3D', true, "상점 · 랜덤박스"),
+        new T("lucky_clover", "네잎클로버", '\uEB3E', true, "상점 · 랜덤박스"),
+        new T("moon_bunny", "달토끼", '\uEB3F', true, "상점 · 랜덤박스"),
+        new T("fox_rain", "여우비", '\uEB40', true, "상점 · 랜덤박스"),
+        new T("lucky_cat", "복고양이", '\uEB41', true, "상점 · 랜덤박스"),
+        new T("baby_dragon", "아기 드래곤", '\uEB42', true, "상점 · 랜덤박스"),
+        new T("blue_whale", "고래", '\uEB43', true, "상점 · 랜덤박스"),
+        new T("galaxy", "은하수", '\uEB44', true, "상점 · 랜덤박스"),
+        new T("unicorn", "유니콘", '\uEB45', true, "상점 · 랜덤박스"),
     };
 }

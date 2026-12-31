@@ -26,9 +26,9 @@ import org.bukkit.plugin.Plugin;
 import java.util.*;
 
 /**
- * 픽셀아트 칭호 50개
+ * 픽셀아트 칭호 70개
  *  - CH-RPGcore 칭호 목록에 자동으로 넣어요 (그림 = ItemsAdder ch_titles 글리프)
- *  - 업적 칭호 33개 · 쿠폰 칭호 17개 (상점 · 랜덤박스에 쿠폰을 넣어 주세요)
+ *  - 업적 칭호 33개 · 쿠폰 칭호 37개 (상점 · 랜덤박스에 쿠폰을 넣어 주세요)
  *  - 업적 기록: mine 광석 · harvest 작물 수확 (+ enchant · trade 는 각 기능에서)
  *  /칭호쿠폰 <칭호ID|전체> [개수] [플레이어]
  */

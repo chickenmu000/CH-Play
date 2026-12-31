@@ -159,8 +159,9 @@ public final class CosBoxService implements Listener, TabExecutor {
         return override.getOrDefault(key, def);
     }
 
-    private static final Set<String> TITLE_LEGEND = Set.of("rainbow_fairy", "mochi");
-    private static final Set<String> TITLE_RARE = Set.of("nyang_punch", "monggle", "jelly_bear", "baby_dino", "honeybee");
+    private static final Set<String> TITLE_LEGEND = Set.of("rainbow_fairy", "mochi", "galaxy", "unicorn");
+    private static final Set<String> TITLE_RARE = Set.of("nyang_punch", "monggle", "jelly_bear", "baby_dino", "honeybee",
+            "lucky_clover", "moon_bunny", "fox_rain", "lucky_cat", "baby_dragon", "blue_whale");
 
     private List<Reward> titles() {
         List<Reward> r = new ArrayList<>();
