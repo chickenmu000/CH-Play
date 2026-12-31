@@ -503,5 +503,7 @@ lottery:
   enabled: true
   time: "22:00"
   winners: 3
+  # 추첨 시간에 접속한 모든 사람에게 주는 플라이 이용권 (분, 0 = 안 줌)
+  attend-fly-minutes: 30
   # 상품을 하나도 안 넣었을 때 주는 골드
   default-gold: 10000

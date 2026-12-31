@@ -270,7 +270,7 @@ public final class FlyService implements TabExecutor, Listener {
     private static final Pattern OLD = Pattern.compile("(\\d+)\\s*(일|시간|분|초)");
 
     /** 이용권이면 초, 아니면 0 (예전 스크립트 이용권도 읽어요) */
-    long couponSeconds(ItemStack it) {
+    public long couponSeconds(ItemStack it) {
         if (it == null || it.getType() != Material.PAPER || !it.hasItemMeta()) return 0;
         ItemMeta m = it.getItemMeta();
         Long v = m.getPersistentDataContainer().get(couponKey, PersistentDataType.LONG);

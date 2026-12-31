@@ -59,6 +59,7 @@ public final class Lottery implements TabExecutor {
     private BukkitTask task;
     private boolean drawing;
     private boolean seeded;
+    private boolean flyMigrated;
 
     public Lottery(CHPlay plugin) {
         this.plugin = plugin;
@@ -93,20 +94,47 @@ public final class Lottery implements TabExecutor {
             seedDefaults();
             save();
         }
+        if (!y.getBoolean("fly10-v1", false)) {
+            flyMigrated = true;
+            migrateFly();
+            save();
+        }
     }
 
     /** 처음 한 번: 기본 상품 (관리자가 /추첨관리 로 바꿀 수 있어요) */
     private void seedDefaults() {
         seeded = true;
         gold(1, 10000, 3);
-        if (plugin.fly() != null) item(1, plugin.fly().coupon(3600), 3);
+        if (plugin.fly() != null) item(1, flyCoupons(3), 3);
         item(1, com.ch.play.station.Materials.abyssShard(3), 2);
         gold(2, 30000, 3);
-        if (plugin.fly() != null) item(2, plugin.fly().coupon(3 * 3600), 2);
+        if (plugin.fly() != null) item(2, flyCoupons(6), 2);
         item(2, com.ch.play.station.Materials.abyssShard(8), 2);
         if (plugin.cosBox() != null) item(3, plugin.cosBox().coupon(1), 2);
         item(3, com.ch.play.station.Materials.abyssEssence(1), 2);
         gold(3, 70000, 2);
+    }
+
+    /** 10분 플라이 이용권 n장 */
+    private ItemStack flyCoupons(int n) {
+        ItemStack it = plugin.fly().coupon(600);
+        it.setAmount(Math.max(1, Math.min(64, n)));
+        return it;
+    }
+
+    /** 예전 기본값(1시간 · 3시간 이용권)을 10분짜리 여러 장으로 */
+    private boolean migrateFly() {
+        if (plugin.fly() == null) return false;
+        boolean any = false;
+        for (Prize p : prizes) {
+            if (p.item == null) continue;
+            long sec = plugin.fly().couponSeconds(p.item);
+            if (sec <= 600) continue;
+            int n = sec == 3600 ? 3 : sec == 3 * 3600 ? 6 : (int) Math.max(1, sec * p.item.getAmount() / 600);
+            p.item = flyCoupons(n);
+            any = true;
+        }
+        return any;
     }
 
     private void gold(int round, long g, int w) {
@@ -130,6 +158,7 @@ public final class Lottery implements TabExecutor {
         YamlConfiguration y = new YamlConfiguration();
         y.set("done-day", doneDay);
         y.set("seeded-v2", seeded || !prizes.isEmpty());
+        y.set("fly10-v1", true);
         for (int i = 0; i < prizes.size(); i++) {
             Prize p = prizes.get(i);
             if (p.item != null) y.set("prizes." + i + ".item", p.item);
@@ -197,6 +226,7 @@ public final class Lottery implements TabExecutor {
             return;
         }
         drawing = true;
+        giveAttendance();
         broadcast("&d[추첨] &f오늘의 추첨을 시작할게요! &7(총 " + rounds() + "번 · 같은 사람이 또 뽑힐 수도 있어요)");
         Bukkit.getScheduler().runTaskLater(plugin, () -> round(1), 40L);
     }
@@ -306,6 +336,19 @@ public final class Lottery implements TabExecutor {
         return l;
     }
 
+    /** 추첨 시간에 접속한 모든 사람: 확정 보상 플라이 이용권 */
+    private void giveAttendance() {
+        long min = Math.max(0, plugin.getConfig().getLong("lottery.attend-fly-minutes", 30));
+        if (min <= 0 || plugin.fly() == null) return;
+        int n = 0;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            MailService.give(p, "추첨 참여 선물", plugin.fly().coupon(min * 60));
+            plugin.msg(p, "&d[추첨] &f참여 선물로 &b플라이 이용권 " + com.ch.play.life.FlyService.format(min * 60) + "&f을 받았어요!");
+            n++;
+        }
+        plugin.getLogger().info("[추첨] 참여 선물 " + n + "명");
+    }
+
     private long defaultGold() {
         return Math.max(0, plugin.getConfig().getLong("lottery.default-gold", 10000));
     }
@@ -359,6 +402,8 @@ public final class Lottery implements TabExecutor {
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
         if (cmd.getName().equals("추첨")) {
             plugin.msg(s, "&d[추첨] &f매일 &e" + time() + "&f에 접속 중인 사람 중에서 룰렛을 &e" + rounds() + "번&f 돌려요. &7(같은 사람이 또 뽑힐 수 있어요)");
+            long am = plugin.getConfig().getLong("lottery.attend-fly-minutes", 30);
+            if (am > 0) plugin.msg(s, "&7그 시간에 접속해 있으면 모두 &b플라이 이용권 " + am + "분&7을 받아요.");
             showPrizes(s, false);
             return true;
         }
