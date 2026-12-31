@@ -494,7 +494,7 @@ fish-contest:
   participation-gold: 1000
   participation-fly-minutes: 10
 
-# 매일 추첨: time 에 접속 중인 사람 중 winners 명 (상품은 /추첨관리)
+# 매일 추첨: time 에 접속 중인 사람 중에서 룰렛을 winners 번 (같은 사람 또 당첨 가능, 상품은 /추첨관리)
 lottery:
   enabled: true
   time: "22:00"
