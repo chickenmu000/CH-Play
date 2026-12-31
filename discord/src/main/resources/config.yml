@@ -17,7 +17,7 @@ ticket:
 
 register:
   panel-channel: ""     # 입장 등록 버튼을 올릴 채널 ID (/등록패널)
-  address: "chickenmuu.kro.kr"   # 등록 완료 메시지에 보여줄 서버 주소
+  address: ""           # 등록 완료 메시지에 보여줄 서버 주소 (비우면 안 보여요 · 런처가 있으면 비워 두세요)
 
 announce:
   channel: ""           # 레이드 서버 1·2·3등 클리어 알림을 올릴 채널 ID (비우면 안 올려요)

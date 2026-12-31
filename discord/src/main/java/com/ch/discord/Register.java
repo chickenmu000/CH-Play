@@ -186,7 +186,7 @@ public final class Register extends ListenerAdapter {
             boolean nickOk = (Boolean) res[1];
             Reg old = (Reg) res[2];
             String dn = discordName(nick, name);
-            String addr = plugin.getConfig().getString("register.address", "chickenmuu.kro.kr");
+            String addr = plugin.getConfig().getString("register.address", "");
             StringBuilder sb = new StringBuilder();
             sb.append(old == null ? "✅ 등록 완료! 이제 서버에 들어올 수 있어요.\n" : "✅ 등록을 바꿨어요.\n");
             sb.append("> 마인크래프트: **").append(name).append("**\n> 별명: **").append(nick).append("**\n");
