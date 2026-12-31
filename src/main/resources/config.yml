@@ -474,3 +474,9 @@ npc-anchor:
 chat-confirm:
   enabled: true
   idle-minutes: 10
+
+# 플라이: 내 마을 땅 + 둘레 margin 칸 안에서만, 날고 있을 때만 시간이 줄어요
+fly:
+  margin: 5
+  # 일일 의뢰 하나 끝낼 때마다 주는 플라이 시간 (분, 0 = 안 줌)
+  daily-minutes: 5

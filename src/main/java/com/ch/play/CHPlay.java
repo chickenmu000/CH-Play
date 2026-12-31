@@ -398,6 +398,14 @@ public final class CHPlay extends JavaPlugin {
         daily.load();
         daily.start();
         getServer().getPluginManager().registerEvents(daily, this);
+        fly = new com.ch.play.life.FlyService(this);
+        fly.load();
+        fly.start();
+        getServer().getPluginManager().registerEvents(fly, this);
+        for (String fc : new String[]{"플라이", "플라이쿠폰", "플라이초기화", "플라이시간추가"}) {
+            PluginCommand pc = getCommand(fc);
+            if (pc != null) { pc.setExecutor(fly); pc.setTabCompleter(fly); }
+        }
         PluginCommand dexCmd = getCommand("도감");
         if (dexCmd != null) dexCmd.setExecutor(new com.ch.play.life.DexGui.Cmd(this));
         // 펠 원정
@@ -576,6 +584,7 @@ public final class CHPlay extends JavaPlugin {
         }
         if (tech != null) tech.saveAll();
         if (daily != null) daily.saveAll();
+        if (fly != null) fly.shutdown();
         if (plots != null) plots.save();
         if (palStorage != null) palStorage.saveAll();
         if (channel != null) getServer().getMessenger().unregisterIncomingPluginChannel(this, channel);
@@ -679,6 +688,8 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.life.PetService pets() { return pets; }
     public com.ch.play.life.GuestbookService guestbooks() { return guestbooks; }
     public com.ch.play.life.DailyService daily() { return daily; }
+    private com.ch.play.life.FlyService fly;
+    public com.ch.play.life.FlyService fly() { return fly; }
     public com.ch.play.fish.FishService fishing() { return fishing; }
     public com.ch.play.life.ExpeditionService expeditions() { return expeditions; }
     public com.ch.play.fish.FishSellGui fishSell() { return fishSell; }

@@ -239,9 +239,12 @@ public final class DailyService implements Listener, TabExecutor {
         if (plugin.achievements() != null) plugin.achievements().add(p, "daily", 1);
         if (t.gold() > 0) plugin.economy().deposit(p, t.gold());
         if (t.exp() > 0) plugin.pioneer().addExp(p, t.exp(), "의뢰");
+        long fly = Math.max(0, plugin.getConfig().getLong("fly.daily-minutes", 5)) * 60;
+        if (fly > 0 && plugin.fly() != null) plugin.fly().add(p.getUniqueId(), fly);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.2f, 1.5f);
         plugin.msg(p, "&e[의뢰] &f" + t.name() + " &a보상: " + (t.gold() > 0 ? "&6" + Text.money(t.gold()) + "G " : "")
-                + (t.exp() > 0 ? "&b개척 경험치 " + t.exp() : ""));
+                + (t.exp() > 0 ? "&b개척 경험치 " + t.exp() : "")
+                + (fly > 0 && plugin.fly() != null ? " &b플라이 " + com.ch.play.life.FlyService.format(fly) : ""));
     }
 
     @EventHandler
