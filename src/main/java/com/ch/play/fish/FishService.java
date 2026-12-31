@@ -367,6 +367,7 @@ public final class FishService implements Listener, TabExecutor {
         Fish f = list.get(ThreadLocalRandom.current().nextInt(list.size()));
         int length = length(p, f.min(), f.max());
         give(p, fishItem(f, length, p.getName()));
+        if (plugin.fishContest() != null) plugin.fishContest().onCatch(p, f.name(), length);
 
         int orb = 1 + ThreadLocalRandom.current().nextInt(6);
         p.getWorld().spawn(p.getLocation(), ExperienceOrb.class, o -> o.setExperience(orb));

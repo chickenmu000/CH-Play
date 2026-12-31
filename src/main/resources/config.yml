@@ -480,3 +480,24 @@ fly:
   margin: 5
   # 일일 의뢰 하나 끝낼 때마다 주는 플라이 시간 (분, 0 = 안 줌)
   daily-minutes: 5
+
+# 낚시 대회: 매일 time 부터 minutes 분, 가장 긴 물고기 1~3등
+fish-contest:
+  enabled: true
+  time: "21:00"
+  minutes: 30
+  prize:
+    1: 30000
+    2: 15000
+    3: 8000
+  title: "&b[낚시왕]"
+  participation-gold: 1000
+  participation-fly-minutes: 10
+
+# 매일 추첨: time 에 접속 중인 사람 중 winners 명 (상품은 /추첨관리)
+lottery:
+  enabled: true
+  time: "22:00"
+  winners: 3
+  # 상품을 하나도 안 넣었을 때 주는 골드
+  default-gold: 10000

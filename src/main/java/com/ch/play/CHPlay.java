@@ -402,6 +402,19 @@ public final class CHPlay extends JavaPlugin {
         fly.load();
         fly.start();
         getServer().getPluginManager().registerEvents(fly, this);
+        fishContest = new com.ch.play.mini.FishContest(this);
+        fishContest.load();
+        fishContest.start();
+        getServer().getPluginManager().registerEvents(fishContest, this);
+        lottery = new com.ch.play.mini.Lottery(this);
+        lottery.load();
+        lottery.start();
+        for (String mc : new String[]{"낚시대회", "추첨", "추첨관리"}) {
+            PluginCommand pc = getCommand(mc);
+            if (pc == null) continue;
+            org.bukkit.command.TabExecutor ex = mc.equals("낚시대회") ? fishContest : lottery;
+            pc.setExecutor(ex); pc.setTabCompleter(ex);
+        }
         for (String fc : new String[]{"플라이", "플라이쿠폰", "플라이초기화", "플라이시간추가"}) {
             PluginCommand pc = getCommand(fc);
             if (pc != null) { pc.setExecutor(fly); pc.setTabCompleter(fly); }
@@ -585,6 +598,8 @@ public final class CHPlay extends JavaPlugin {
         if (tech != null) tech.saveAll();
         if (daily != null) daily.saveAll();
         if (fly != null) fly.shutdown();
+        if (fishContest != null) fishContest.shutdown();
+        if (lottery != null) lottery.shutdown();
         if (plots != null) plots.save();
         if (palStorage != null) palStorage.saveAll();
         if (channel != null) getServer().getMessenger().unregisterIncomingPluginChannel(this, channel);
@@ -689,6 +704,9 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.life.GuestbookService guestbooks() { return guestbooks; }
     public com.ch.play.life.DailyService daily() { return daily; }
     private com.ch.play.life.FlyService fly;
+    private com.ch.play.mini.FishContest fishContest;
+    private com.ch.play.mini.Lottery lottery;
+    public com.ch.play.mini.FishContest fishContest() { return fishContest; }
     public com.ch.play.life.FlyService fly() { return fly; }
     public com.ch.play.fish.FishService fishing() { return fishing; }
     public com.ch.play.life.ExpeditionService expeditions() { return expeditions; }

@@ -51,6 +51,18 @@ public final class Economy {
         }
     }
 
+    /** 접속 안 한 사람에게도 */
+    public boolean deposit(org.bukkit.OfflinePlayer p, double amount) {
+        if (p instanceof Player on) return deposit(on, amount);
+        if (amount <= 0 || eco == null) return false;
+        try {
+            V.depositOff(eco, p, amount);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     private static final class V {
         static Object get() {
             RegisteredServiceProvider<net.milkbowl.vault.economy.Economy> rsp =
@@ -63,6 +75,10 @@ public final class Economy {
         }
 
         static void deposit(Object e, Player p, double a) {
+            ((net.milkbowl.vault.economy.Economy) e).depositPlayer(p, a);
+        }
+
+        static void depositOff(Object e, org.bukkit.OfflinePlayer p, double a) {
             ((net.milkbowl.vault.economy.Economy) e).depositPlayer(p, a);
         }
 

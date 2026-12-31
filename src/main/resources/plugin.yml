@@ -1,11 +1,21 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '3.11.0'
+version: '3.12.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  낚시대회:
+    description: 낚시 대회 순위 · 안내 (관리자 시작 · 종료 · 취소)
+    usage: /낚시대회
+  추첨:
+    description: 매일 추첨 안내
+    usage: /추첨
+  추첨관리:
+    description: 추첨 상품 관리 (관리자)
+    usage: /추첨관리 <추가|골드|목록|삭제|지금>
+    permission: chplay.admin
   플라이:
     description: 내 마을 땅에서 날기 (/플라이 자동 · /플라이 시간)
     usage: /플라이 [자동|시간]
@@ -258,6 +268,9 @@ commands:
     description: 상점 열기 (NPC 연동 · /상점열기 <이름> [플레이어])
     usage: /상점열기 <이름> [플레이어]
 permissions:
+  chplay.lottery.exclude:
+    description: 매일 추첨에서 빼기 (운영진용)
+    default: false
   chplay.fly.unlimited:
     description: 플라이 시간 무제한
     default: false
