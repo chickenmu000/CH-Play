@@ -17,6 +17,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.*;
@@ -95,6 +96,8 @@ public final class RaidService implements Listener, TabExecutor {
         boolean dead, left;
         /** 권장 장비 미달 배율 (피해량 · 치유량) */
         double mul = 1;
+        /** 결과 화면: 준 피해 · 치유량 */
+        double dealt, healed;
 
         Member(Player p) {
             this.id = p.getUniqueId();
@@ -201,6 +204,16 @@ public final class RaidService implements Listener, TabExecutor {
             try {
                 gearCheck = new GearCheck(plugin);
                 com.ch.rpgcore.api.HealHook.multiplier = (c, t) -> mulOf(c) * mulOf(t) * overMul(c);
+                try {
+                    com.ch.rpgcore.api.HealHook.onHealed = (c, t, amount) -> {
+                        Run r = byPlayer.get(c.getUniqueId());
+                        if (r == null || r.phase == 2 || byPlayer.get(t.getUniqueId()) != r) return;
+                        Member m = r.members.get(c.getUniqueId());
+                        if (m != null) m.healed += amount;
+                    };
+                } catch (Throwable ignored) {
+                    // CH-RPGcore 1.35.0 미만: 치유량은 0 으로 보여요
+                }
             } catch (Throwable t) {
                 plugin.getLogger().warning("레이드 권장 장비 치유 감소를 켜지 못했어요 (CH-RPGcore 1.26.0 이상 필요): " + t);
             }
@@ -274,6 +287,10 @@ public final class RaidService implements Listener, TabExecutor {
         if (gearCheck != null) {
             try {
                 com.ch.rpgcore.api.HealHook.multiplier = null;
+                try {
+                    com.ch.rpgcore.api.HealHook.onHealed = null;
+                } catch (Throwable ignored) {
+                }
             } catch (Throwable ignored) {
             }
         }
@@ -1633,6 +1650,7 @@ public final class RaidService implements Listener, TabExecutor {
         r.phase = 2;
         long took = (System.currentTimeMillis() - (r.endAt - r.def.time * 1000L)) / 1000;
         String time = String.format("%d:%02d", took / 60, took % 60);
+        sendResult(r, time);
         if (r.test) {
             for (Player p : r.online()) {
                 p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&6&l테스트 클리어!"), Text.c("&f" + r.def.stage + " &7· " + time)));
@@ -1695,6 +1713,55 @@ public final class RaidService implements Listener, TabExecutor {
     }
 
     final RaidFirsts firsts;
+
+    /** 클리어 결과 화면 (모드): 파티원별 피해 · 치유량, MVP = 피해 + 치유 가장 높은 사람 */
+    private void sendResult(Run r, String time) {
+        List<Member> ms = r.members.values().stream().filter(m -> !m.left).toList();
+        if (ms.isEmpty()) return;
+        Member mvp = null;
+        for (Member m : ms) if (mvp == null || m.dealt + m.healed > mvp.dealt + mvp.healed) mvp = m;
+        StringBuilder sb = new StringBuilder();
+        for (Member m : ms) {
+            if (sb.length() > 0) sb.append(';');
+            String job = "";
+            try {
+                Player p = Bukkit.getPlayer(m.id);
+                var w = p == null || com.ch.rpgcore.CHRPGCore.get() == null ? null : com.ch.rpgcore.CHRPGCore.get().job(p);
+                job = w == null ? "" : switch (w.name()) {
+                    case "PISTOL", "BOW" -> "보우마스터";
+                    case "SWORD" -> "소드마스터";
+                    case "STAFF" -> "메지션";
+                    case "HARP" -> "바드";
+                    default -> w.korean();
+                };
+            } catch (Throwable ignored) {
+            }
+            sb.append(clean(m.name)).append('~').append(m.id).append('~').append(job).append('~')
+                    .append(String.format(java.util.Locale.ROOT, "%.1f", m.dealt)).append('~')
+                    .append(String.format(java.util.Locale.ROOT, "%.1f", m.healed)).append('~').append(m == mvp ? "1" : "0");
+        }
+        String msg = "raid_result|" + clean(r.def.stage) + "|" + clean(r.def.boss) + "|" + time + "|10|" + sb;
+        for (Member m : ms) {
+            Player p = Bukkit.getPlayer(m.id);
+            if (p != null) Net.send(p, msg);
+        }
+    }
+
+    /** 결과 화면용: 레이드 안에서 준 피해 기록 (보스 · 레이드 몹) */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onRecordDamage(EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof LivingEntity victim) || victim instanceof Player) return;
+        Player p = null;
+        if (e.getDamager() instanceof Player dp) p = dp;
+        else if (e.getDamager() instanceof org.bukkit.entity.Projectile pr && pr.getShooter() instanceof Player sp) p = sp;
+        if (p == null) return;
+        Run r = byPlayer.get(p.getUniqueId());
+        if (r == null || r.phase != 1) return;
+        Member m = r.members.get(p.getUniqueId());
+        if (m == null) return;
+        double hp = victim.getHealth() + victim.getAbsorptionAmount();
+        m.dealt += Math.max(0, Math.min(e.getFinalDamage(), hp));
+    }
 
     private static final String[] RANK_NAME = {"", "최초", "두 번째", "세 번째"};
     private static final String[] RANK_COLOR = {"", "&6", "&f", "&#CD7F32"};
