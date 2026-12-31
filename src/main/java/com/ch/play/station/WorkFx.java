@@ -112,7 +112,7 @@ final class WorkFx {
     private void sleepTask(Entity mob, Trip t) {
         new org.bukkit.scheduler.BukkitRunnable() {
             @Override public void run() {
-                if (!mob.isValid() || trips.get(mob.getUniqueId()) != t) { cancel(); return; }
+                if (!mob.isValid() || trips.get(mob.getUniqueId()) != t) { if (!mob.isValid()) trips.remove(mob.getUniqueId(), t); cancel(); return; }
                 if (t.phase == 2) { end(mob, t); cancel(); return; }
                 t.wait++;
                 if (t.wait % 40 == 0) mob.getWorld().spawnParticle(Particle.CLOUD, mob.getLocation().add(0, 1.0, 0), 1, 0.1, 0.05, 0.1, 0);

@@ -485,6 +485,7 @@ public final class StationService {
                 double h = st.hunger(wk.pal());
                 OwnedPal op = plugin.palStorage().find(wk.owner(), wk.pal());
                 Entity pm = st.mobs.get(wk.pal());
+                if (pm != null && !pm.isValid()) pm = null; // 치워진 몹: 계산으로만 (근처에 아무도 없을 때도 음식통에서 먹어요)
                 // 밤: 침대에 가서 자요 (침대 하나에 하나). 아침이면 일어나요
                 Location bedAt = plugin.fatigue().bed(op, plot, w);
                 boolean inBed = bedAt != null;

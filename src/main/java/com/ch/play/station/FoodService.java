@@ -430,10 +430,21 @@ public final class FoodService {
         File f = new File(plugin.getDataFolder(), "food.yml");
         if (!f.exists()) writeDefaults(f);
         YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
-        perMinute = Math.max(0, y.getDouble("hunger.per-minute", 2));
+        // 펠이 밥을 더 많이 먹게 (v2): 예전 기본값 그대로면 바꿔요 (직접 바꾼 값은 그대로)
+        if (!y.getBoolean("_appetite-v2", false)) {
+            if (y.getDouble("hunger.per-minute", 2) == 2) y.set("hunger.per-minute", 4.0);
+            if (y.getDouble("hunger.food-value", 0.5) == 0.5) y.set("hunger.food-value", 0.4);
+            y.set("_appetite-v2", true);
+            try {
+                y.save(f);
+            } catch (java.io.IOException ex) {
+                plugin.getLogger().warning("food.yml 저장 실패: " + ex.getMessage());
+            }
+        }
+        perMinute = Math.max(0, y.getDouble("hunger.per-minute", 4));
         eatBelow = Math.max(0, Math.min(100, y.getDouble("hunger.eat-below", 60)));
         eatUntil = Math.max(eatBelow, Math.min(100, y.getDouble("hunger.eat-until", 80)));
-        valueMul = Math.max(0.05, y.getDouble("hunger.food-value", 0.5));
+        valueMul = Math.max(0.05, y.getDouble("hunger.food-value", 0.4));
         otherFood = Math.max(0, y.getDouble("other-food", 10));
         Material m = Material.matchMaterial(y.getString("box.block", "BARREL"));
         block = m != null && m.isBlock() ? m : Material.BARREL;
@@ -537,7 +548,7 @@ public final class FoodService {
 
                 hunger:
                   # 일할 때 1분에 줄어드는 배고픔 (근처에 아무도 없어도 그대로)
-                  per-minute: 2
+                  per-minute: 4
                   # 이 아래로 떨어지면 같은 땅의 음식통에서 하나씩 먹어요
                   eat-below: 60
                   # 먹기 시작하면 이만큼 찰 때까지 계속 먹어요
