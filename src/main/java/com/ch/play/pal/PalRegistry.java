@@ -191,6 +191,7 @@ public final class PalRegistry {
             types.put(id, t);
         }
         ensureTraining();
+        ensureCubees();
         if (!ranchV2) {
             ranchV2 = true;
             saveTypes();
@@ -292,6 +293,76 @@ public final class PalRegistry {
         types.put(t.id, t);
         saveTypes();
         plugin.getLogger().info("연습용 펠 '연습 다람이' (training_squirrel) 를 추가했어요.");
+    }
+
+    /** 큐비 마법 · 흑마법 펠 8종: (id, 이름, 희귀도, 포획률, 설명, 작업...) */
+    private static final Object[][] CUBEES = {
+            {"forest_keeper", "&b숲지기", 3, 22.0, "숲을 돌보는 작은 정령", "벌목", 4, "농사", 3},
+            {"ebony_cat", "&b흑묘", 3, 22.0, "밤에만 물고기를 잡는 검은 고양이", "낚시", 4, "채집", 3},
+            {"arctic_witch", "&9얼음 마녀", 4, 15.0, "얼음 구멍 낚시와 물약 만들기", "낚시", 6, "제작", 4},
+            {"meowgician", "&9냥법사", 4, 15.0, "마법 지팡이로 뚝딱뚝딱", "제작", 6, "채집", 4},
+            {"skelly_warlock", "&9해골 술사", 4, 15.0, "해골 졸개를 부려 광석을 캐요", "채광", 6, "제작", 4},
+            {"wishing_teddy", "&d소원 곰돌이", 5, 8.0, "소원을 들어주는 곰 인형", "채집", 7, "농사", 6, "제작", 4},
+            {"gothic_hag", "&d늪지 마녀", 5, 8.0, "수상한 늪의 약초 농사꾼", "농사", 7, "제작", 6, "채집", 4},
+            {"soul_weaver", "&6영혼 직조자", 6, 4.0, "영혼의 실로 무엇이든 짜내요", "제작", 9, "채광", 7, "벌목", 7},
+    };
+
+    /** 큐비 펠 8종을 처음 한 번 넣어요 (지운 펠은 다시 안 넣어요 · 직접 고친 값 유지) */
+    private void ensureCubees() {
+        File flag = new File(plugin.getDataFolder(), ".pals-cubees-v1");
+        if (flag.exists()) return;
+        int n = 0;
+        for (Object[] c : CUBEES) {
+            String id = "cubee_" + c[0];
+            if (types.containsKey(id)) continue;
+            PalType t = new PalType(id);
+            t.name = (String) c[1];
+            t.mob = "ch_pal_" + c[0];
+            t.rarity = (Integer) c[2];
+            t.grade = Math.max(1, t.rarity - 1);
+            t.capture = (Double) c[3];
+            t.description = (String) c[4];
+            for (int i = 5; i + 1 < c.length; i += 2) {
+                WorkType w = WorkType.parse((String) c[i]);
+                if (w != null) t.works.put(w, (Integer) c[i + 1]);
+            }
+            RanchDefaults.apply(t);
+            types.put(id, t);
+            n++;
+        }
+        if (n > 0) saveTypes();
+        try {
+            flag.getParentFile().mkdirs();
+            flag.createNewFile();
+        } catch (IOException ignored) {
+        }
+        if (n > 0) plugin.getLogger().info("큐비 펠 " + n + "종을 추가했어요. (아이콘은 ItemsAdder 가 켜지면 자동으로)");
+    }
+
+    /** 아이콘이 없는 큐비 펠에 ItemsAdder 아이콘 넣기 (ItemsAdder 가 늦게 켜져서 몇 번 다시 해 봐요) */
+    public void fillCubeeIcons() {
+        final int[] tries = {0};
+        org.bukkit.Bukkit.getScheduler().runTaskTimer(plugin, task -> {
+            boolean missing = false, changed = false;
+            for (Object[] c : CUBEES) {
+                PalType t = types.get("cubee_" + c[0]);
+                if (t == null || t.icon != null) continue;
+                ItemStack it = com.ch.play.IA.stack("ch_cubees:icon_" + c[0]);
+                if (it == null) {
+                    missing = true;
+                    continue;
+                }
+                ItemMeta m = it.getItemMeta();
+                if (m != null) {
+                    m.displayName(Text.c(t.name));
+                    it.setItemMeta(m);
+                }
+                t.icon = it;
+                changed = true;
+            }
+            if (changed) saveTypes();
+            if (!missing || ++tries[0] >= 20) task.cancel();
+        }, 200L, 600L);
     }
 
     public void saveTypes() {

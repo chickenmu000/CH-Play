@@ -131,6 +131,7 @@ public final class CHPlay extends JavaPlugin {
         // 2단계 펠
         pals = new PalRegistry(this);
         pals.load();
+        pals.fillCubeeIcons();
         traits = new com.ch.play.pal.Traits(this);
         traits.load();
         fatigue = new com.ch.play.pal.FatigueService(this);
