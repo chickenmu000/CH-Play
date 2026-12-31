@@ -206,7 +206,7 @@ public final class Lottery implements TabExecutor {
         List<Player> l = new ArrayList<>();
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.getGameMode() == GameMode.SPECTATOR) continue;
-            if (p.hasPermission("chplay.lottery.exclude")) continue;
+            if (p.isOp() || p.hasPermission("chplay.lottery.exclude")) continue;
             l.add(p);
         }
         return l;
