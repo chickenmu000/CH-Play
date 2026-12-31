@@ -1996,6 +1996,10 @@ public final class RaidService implements Listener, TabExecutor {
                     return true;
                 }
                 queueOf(q).remove(p.getUniqueId());
+                if (p.getUniqueId().equals(reservedTeam.get(q))) {
+                    reservedTeam.remove(q);
+                    reserved.remove(q);
+                }
                 PartyService.Party pt = plugin.party().of(p.getUniqueId());
                 for (Player m : pt == null ? List.of(p) : pt.online()) plugin.msg(m, "&6[레이드] &7대기열에서 빠졌어요.");
                 return true;
