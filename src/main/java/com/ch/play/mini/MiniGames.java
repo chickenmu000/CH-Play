@@ -800,8 +800,14 @@ public final class MiniGames implements TabExecutor, Listener {
             d.setTeleportDuration(2);
             d.addScoreboardTag("ch_minigame");
         });
-        p.hideEntity(plugin, pl.display); // 내 블럭은 나한테 안 보이게 (앞이 가려지지 않게)
         hideBody(g, p);
+        // 내 블럭이 뭔지 알 수 있게: 핫바 마지막 칸에 표시 (들 수는 없어요 · 다른 사람한텐 안 보여요)
+        ItemStack show = new ItemStack(pl.disguise.getMaterial().isItem() ? pl.disguise.getMaterial() : Material.STONE);
+        ItemMeta sm = show.getItemMeta();
+        sm.displayName(Text.c("&a내 변신 블럭: &f" + Ko.name(pl.disguise.getMaterial())));
+        show.setItemMeta(sm);
+        p.getInventory().setItem(8, show);
+        p.getInventory().setHeldItemSlot(0);
         pl.stillSince = System.currentTimeMillis();
         pl.lastBlock = blockKey(p.getLocation());
     }
@@ -874,7 +880,15 @@ public final class MiniGames implements TabExecutor, Listener {
             if (o == pl) op.sendBlockChange(pl.solidAt, pl.origData); // 나는 원래대로 (안 밀려나게)
             else op.sendBlockChange(pl.solidAt, pl.disguise);
         }
-        if (pl.display != null) pl.display.setBlock(Material.AIR.createBlockData());
+        // 변신 블럭 모양은 나한테만 그 칸에 보여요 (다른 사람은 가짜 블럭을 봐요)
+        if (pl.display != null) {
+            pl.display.teleport(pl.solidAt.clone());
+            for (Pl o : g.players.values()) {
+                if (o == pl) continue;
+                Player op = Bukkit.getPlayer(o.id);
+                if (op != null) op.hideEntity(plugin, pl.display);
+            }
+        }
         p.sendActionBar(Text.c("&a고정됐어요! &7(움직이면 풀려요)"));
         p.playSound(p.getLocation(), Sound.BLOCK_STONE_PLACE, 0.2f, 1.4f);
     }
@@ -891,7 +905,11 @@ public final class MiniGames implements TabExecutor, Listener {
             Player op = Bukkit.getPlayer(o.id);
             if (op != null) op.sendBlockChange(l, l.getBlock().getBlockData());
         }
-        if (pl.display != null && pl.disguise != null) pl.display.setBlock(pl.disguise);
+        if (pl.display != null)
+            for (Pl o : g.players.values()) {
+                Player op = Bukkit.getPlayer(o.id);
+                if (op != null && o != pl) op.showEntity(plugin, pl.display);
+            }
     }
 
     /** 매 틱: 블럭 모양 따라가기 · 3초 가만히 → 고정 */
@@ -1056,9 +1074,12 @@ public final class MiniGames implements TabExecutor, Listener {
                         Location sp = g.arena.b;
                         if (p.getLocation().distanceSquared(sp) > 4) p.teleport(sp, PlayerTeleportEvent.TeleportCause.PLUGIN);
                     }
-                } else if (pl.solidAt == null) {
+                } else if (pl.solidAt != null) {
+                    p.sendActionBar(Text.c("&a고정됨 &7· 변신: &f" + (pl.disguise == null ? "?" : Ko.name(pl.disguise.getMaterial()))
+                            + " &8| &7F: 블럭 바꾸기(" + pl.changes + ") · 웅크리고 F: 소리내기"));
+                } else {
                     long still = now - pl.stillSince;
-                    p.sendActionBar(Text.c("&a숨는 사람 &7· " + (still >= 1000 ? "&f고정까지 " + Math.max(0, (3000 - still + 999) / 1000) + "초"
+                    p.sendActionBar(Text.c("&a" + (pl.disguise == null ? "숨는 사람" : Ko.name(pl.disguise.getMaterial())) + " &7· " + (still >= 1000 ? "&f고정까지 " + Math.max(0, (3000 - still + 999) / 1000) + "초"
                             : "&f가만히 3초 → 고정") + " &8| &7F: 블럭 바꾸기(" + pl.changes + ") · 웅크리고 F: 소리내기"));
                 }
             }
@@ -1284,6 +1305,15 @@ public final class MiniGames implements TabExecutor, Listener {
     @EventHandler(ignoreCancelled = true)
     public void onInvDrag(InventoryDragEvent e) {
         if (e.getWhoClicked() instanceof Player p && in(p)) e.setCancelled(true);
+    }
+
+    /** 변신 블럭 표시 칸은 들 수 없어요 (들면 다른 사람한테 보여요) */
+    @EventHandler(ignoreCancelled = true)
+    public void onHeld(org.bukkit.event.player.PlayerItemHeldEvent e) {
+        Game g = byPlayer.get(e.getPlayer().getUniqueId());
+        if (g == null || g.kind != Kind.TAG) return;
+        ItemStack it = e.getPlayer().getInventory().getItem(e.getNewSlot());
+        if (it != null && !it.getType().isAir()) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
