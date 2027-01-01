@@ -272,7 +272,7 @@ public final class HiddenHeads implements TabExecutor, Listener {
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.2f, 1f);
             p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&6&l모두 찾았어요!"), Text.c("&f서버 " + order + "번째 완주")));
             for (Player o : Bukkit.getOnlinePlayers())
-                plugin.msg(o, "&6[이스터에그] &e" + p.getName() + "&f님이 숨은 머리 " + total + "개를 모두 찾았어요! &7(서버 " + order + "번째)");
+                plugin.msg(o, "&6[이스터에그] &e" + p.getName() + "&f님이 이스터에그 " + total + "개를 모두 찾았어요! &7(서버 " + order + "번째)");
             plugin.msg(p, "&6[이스터에그] &a완주 보상: &6" + Text.money(g) + "G &f+ 칭호 + 치장 선택쿠폰 &7(우편함 확인)");
         }
     }
@@ -297,7 +297,7 @@ public final class HiddenHeads implements TabExecutor, Listener {
         if (!admin || sub.isEmpty()) {
             if (s instanceof Player p) {
                 int n = count(p.getUniqueId()), total = heads.size();
-                plugin.msg(p, "&6[이스터에그] &f스폰 곳곳에 숨은 머리를 찾아 눌러 보세요! &e" + n + "/" + total + " 찾음");
+                plugin.msg(p, "&6[이스터에그] &f스폰 곳곳에 숨은 이스터에그를 찾아 눌러 보세요! &e" + n + "/" + total + " 찾음");
                 plugin.msg(p, "&7머리 하나마다 " + Text.money(perHeadGold()) + "G · 절반 찾으면 플라이 " + halfFlyMin()
                         + "분 · 모두 찾으면 " + Text.money(allGold()) + "G + 칭호 + 치장 선택쿠폰");
             }
@@ -367,7 +367,7 @@ public final class HiddenHeads implements TabExecutor, Listener {
                 found.remove(t.getUniqueId());
                 claimed.remove(t.getUniqueId());
                 save();
-                plugin.msg(s, "&a" + a[1] + " 님의 숨은 머리 기록을 지웠어요. &7(완주 순서 기록은 남아요)");
+                plugin.msg(s, "&a" + a[1] + " 님의 이스터에그 기록을 지웠어요. &7(완주 순서 기록은 남아요)");
             }
             default -> plugin.msg(s, "&8/숨은머리 표시 · 등록 · 삭제 · 목록 · 위치보기 · 초기화 <닉>");
         }
