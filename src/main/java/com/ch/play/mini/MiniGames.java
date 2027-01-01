@@ -718,6 +718,7 @@ public final class MiniGames implements TabExecutor, Listener {
             d.addScoreboardTag("ch_minigame");
         });
         p.hideEntity(plugin, pl.display); // 내 블럭은 나한테 안 보이게 (앞이 가려지지 않게)
+        hideBody(g, p);
         pl.stillSince = System.currentTimeMillis();
         pl.lastBlock = blockKey(p.getLocation());
     }
@@ -733,6 +734,40 @@ public final class MiniGames implements TabExecutor, Listener {
         if (p != null) {
             p.setInvisible(false);
             p.removePotionEffect(PotionEffectType.INVISIBILITY);
+            if (p.isOnline() && cosHidden.remove(p.getUniqueId())) cosmetics(p, false);
+        }
+    }
+
+    /** HMCCosmetics 로 치장을 숨긴 사람 */
+    private final Set<UUID> cosHidden = new HashSet<>();
+
+    /**
+     * 투명한 몸이 비쳐 보이지 않게:
+     *  - 같은 팀(이름표 숨김용 팀)이면 투명한 사람이 반투명하게 보여요 → 그 팀의 '같은 팀 투명 보기'를 꺼요
+     *  - 치장(모자 · 날개 등)은 투명해도 보여요 → 잠깐 숨겨요
+     */
+    private void hideBody(Game g, Player hider) {
+        java.util.Set<org.bukkit.scoreboard.Scoreboard> boards = new java.util.HashSet<>();
+        boards.add(Bukkit.getScoreboardManager().getMainScoreboard());
+        for (Pl o : g.players.values()) {
+            Player op = Bukkit.getPlayer(o.id);
+            if (op != null) boards.add(op.getScoreboard());
+        }
+        for (org.bukkit.scoreboard.Scoreboard sb : boards) {
+            try {
+                org.bukkit.scoreboard.Team t = sb.getEntryTeam(hider.getName());
+                if (t != null && t.canSeeFriendlyInvisibles()) t.setCanSeeFriendlyInvisibles(false);
+            } catch (Throwable ignored) {
+            }
+        }
+        if (cosHidden.add(hider.getUniqueId())) cosmetics(hider, true);
+    }
+
+    private void cosmetics(Player p, boolean hide) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("HMCCosmetics")) return;
+        try {
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "cosmetic " + (hide ? "hide " : "show ") + p.getName());
+        } catch (Throwable ignored) {
         }
     }
 
@@ -1274,6 +1309,7 @@ public final class MiniGames implements TabExecutor, Listener {
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline() && !in(p) && cosHidden.remove(p.getUniqueId())) cosmetics(p, false);
             if (p.isOnline() && !in(p) && restoreIfSaved(p))
                 plugin.msg(p, "&b[미니게임] &f게임 중에 나가서, 가방과 위치를 원래대로 돌려드렸어요.");
         }, 10L);
