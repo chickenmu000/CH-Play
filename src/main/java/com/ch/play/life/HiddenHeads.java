@@ -162,7 +162,7 @@ public final class HiddenHeads implements TabExecutor, Listener {
         if (!isHead(b.getType())) return;
         if (heads.add(key(b))) {
             save();
-            plugin.msg(e.getPlayer(), "&6[숨은 머리] &a등록했어요! &7(지금 " + heads.size() + "개)");
+            plugin.msg(e.getPlayer(), "&6[이스터에그] &a등록했어요! &7(지금 " + heads.size() + "개)");
             e.getPlayer().playSound(b.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.2f, 1.6f);
         }
     }
@@ -176,7 +176,7 @@ public final class HiddenHeads implements TabExecutor, Listener {
         if (p.hasPermission("chplay.admin") && p.isSneaking()) {
             heads.remove(k);
             save();
-            plugin.msg(p, "&6[숨은 머리] &c등록을 풀고 부쉈어요. &7(남은 " + heads.size() + "개)");
+            plugin.msg(p, "&6[이스터에그] &c등록을 풀고 부쉈어요. &7(남은 " + heads.size() + "개)");
             return;
         }
         e.setCancelled(true);
@@ -239,12 +239,12 @@ public final class HiddenHeads implements TabExecutor, Listener {
         p.spawnParticle(Particle.FIREWORK, c, 12, 0.2, 0.3, 0.2, 0.05);
         p.playSound(c, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.2f, 1.4f);
         p.playSound(c, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.2f, 1.2f + 0.8f * n / Math.max(1, total));
-        p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&6숨은 머리 발견!"), Text.c("&f" + n + " / " + total),
+        p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&6이스터에그 발견!"), Text.c("&f" + n + " / " + total),
                 net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(100), java.time.Duration.ofMillis(1500),
                         java.time.Duration.ofMillis(300))));
         long g = perHeadGold();
         if (g > 0) plugin.economy().deposit(p, g);
-        plugin.msg(p, "&6[숨은 머리] &f발견! &e" + n + "/" + total + (g > 0 ? " &6+" + Text.money(g) + "G" : ""));
+        plugin.msg(p, "&6[이스터에그] &f이스터에그 발견! &e" + n + "/" + total + (g > 0 ? " &6+" + Text.money(g) + "G" : ""));
         rewards(p, n, total);
         save();
     }
@@ -255,8 +255,8 @@ public final class HiddenHeads implements TabExecutor, Listener {
         if (total >= 2 && n >= half(total) && n < total && c.add("half")) {
             long min = halfFlyMin();
             if (min > 0 && plugin.fly() != null) {
-                com.ch.play.mail.MailService.give(p, "숨은 머리 절반 보상", plugin.fly().coupon(min * 60));
-                plugin.msg(p, "&6[숨은 머리] &f절반을 찾았어요! &b플라이 이용권 " + min + "분");
+                com.ch.play.mail.MailService.give(p, "이스터에그 절반 보상", plugin.fly().coupon(min * 60));
+                plugin.msg(p, "&6[이스터에그] &f절반을 찾았어요! &b플라이 이용권 " + min + "분");
             }
         }
         if (n >= total && total > 0 && c.add("all")) {
@@ -266,14 +266,14 @@ public final class HiddenHeads implements TabExecutor, Listener {
             long g = allGold();
             if (g > 0) plugin.economy().deposit(p, g);
             if (plugin.getConfig().getBoolean("hidden-heads.complete-coupon", true) && plugin.cosBox() != null)
-                com.ch.play.mail.MailService.give(p, "숨은 머리 완주 보상", plugin.cosBox().coupon(1));
+                com.ch.play.mail.MailService.give(p, "이스터에그 완주 보상", plugin.cosBox().coupon(1));
             grant(p, "hidden_all", plugin.getConfig().getString("hidden-heads.title", "&6[보물 사냥꾼]"));
             if (order <= 3) grant(p, "hidden_first", plugin.getConfig().getString("hidden-heads.first-title", "&d[전설의 탐험가]"));
             p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.2f, 1f);
             p.showTitle(net.kyori.adventure.title.Title.title(Text.c("&6&l모두 찾았어요!"), Text.c("&f서버 " + order + "번째 완주")));
             for (Player o : Bukkit.getOnlinePlayers())
-                plugin.msg(o, "&6[숨은 머리] &e" + p.getName() + "&f님이 숨은 머리 " + total + "개를 모두 찾았어요! &7(서버 " + order + "번째)");
-            plugin.msg(p, "&6[숨은 머리] &a완주 보상: &6" + Text.money(g) + "G &f+ 칭호 + 치장 선택쿠폰 &7(우편함 확인)");
+                plugin.msg(o, "&6[이스터에그] &e" + p.getName() + "&f님이 숨은 머리 " + total + "개를 모두 찾았어요! &7(서버 " + order + "번째)");
+            plugin.msg(p, "&6[이스터에그] &a완주 보상: &6" + Text.money(g) + "G &f+ 칭호 + 치장 선택쿠폰 &7(우편함 확인)");
         }
     }
 
@@ -281,10 +281,10 @@ public final class HiddenHeads implements TabExecutor, Listener {
         if (disp == null || disp.isBlank()) return;
         try {
             com.ch.rpgcore.CHRPGCore core = com.ch.rpgcore.CHRPGCore.get();
-            if (core != null && core.social() != null && core.social().grant(p.getUniqueId(), id, disp, "숨은 머리 찾기"))
-                plugin.msg(p, "&6[숨은 머리] &f칭호 " + disp + " &f을(를) 얻었어요!");
+            if (core != null && core.social() != null && core.social().grant(p.getUniqueId(), id, disp, "이스터에그 찾기"))
+                plugin.msg(p, "&6[이스터에그] &f칭호 " + disp + " &f을(를) 얻었어요!");
         } catch (Throwable t) {
-            plugin.getLogger().warning("[숨은 머리] 칭호 지급 실패: " + t);
+            plugin.getLogger().warning("[이스터에그] 칭호 지급 실패: " + t);
         }
     }
 
@@ -297,7 +297,7 @@ public final class HiddenHeads implements TabExecutor, Listener {
         if (!admin || sub.isEmpty()) {
             if (s instanceof Player p) {
                 int n = count(p.getUniqueId()), total = heads.size();
-                plugin.msg(p, "&6[숨은 머리] &f스폰 곳곳에 숨은 머리를 찾아 눌러 보세요! &e" + n + "/" + total + " 찾음");
+                plugin.msg(p, "&6[이스터에그] &f스폰 곳곳에 숨은 머리를 찾아 눌러 보세요! &e" + n + "/" + total + " 찾음");
                 plugin.msg(p, "&7머리 하나마다 " + Text.money(perHeadGold()) + "G · 절반 찾으면 플라이 " + halfFlyMin()
                         + "분 · 모두 찾으면 " + Text.money(allGold()) + "G + 칭호 + 치장 선택쿠폰");
             }
@@ -316,10 +316,10 @@ public final class HiddenHeads implements TabExecutor, Listener {
                 ItemMeta m = it.getItemMeta();
                 m.getPersistentDataContainer().set(markKey, PersistentDataType.BYTE, (byte) 1);
                 List<net.kyori.adventure.text.Component> lore = m.lore() == null ? new ArrayList<>() : new ArrayList<>(m.lore());
-                lore.add(Text.c("&6[숨은 머리] &7설치하면 자동 등록"));
+                lore.add(Text.c("&6[이스터에그] &7설치하면 자동 등록"));
                 m.lore(lore);
                 it.setItemMeta(m);
-                plugin.msg(p, "&6[숨은 머리] &a표시했어요. &7이 머리를 설치하면 바로 등록돼요. (" + it.getAmount() + "개)");
+                plugin.msg(p, "&6[이스터에그] &a표시했어요. &7이 머리를 설치하면 바로 등록돼요. (" + it.getAmount() + "개)");
             }
             case "등록", "삭제" -> {
                 if (p == null) return true;
@@ -334,7 +334,7 @@ public final class HiddenHeads implements TabExecutor, Listener {
                 save();
             }
             case "목록" -> {
-                plugin.msg(s, "&6[숨은 머리] &f" + heads.size() + "개 · 모두 찾은 사람 " + finishers.size() + "명");
+                plugin.msg(s, "&6[이스터에그] &f" + heads.size() + "개 · 모두 찾은 사람 " + finishers.size() + "명");
                 int i = 1;
                 for (String h : heads) plugin.msg(s, "&7" + (i++) + ". &f" + h.replace(",", " "));
             }
@@ -356,7 +356,7 @@ public final class HiddenHeads implements TabExecutor, Listener {
                         for (int yy = 0; yy < 6; yy++) p.spawnParticle(Particle.END_ROD, l.clone().add(0, yy * 0.6, 0), 1, 0, 0, 0, 0);
                     }
                 }, 0L, 20L);
-                plugin.msg(p, "&6[숨은 머리] &710초 동안 나한테만 위치가 빛나요.");
+                plugin.msg(p, "&6[이스터에그] &710초 동안 나한테만 위치가 빛나요.");
             }
             case "초기화" -> {
                 if (a.length < 2) {
