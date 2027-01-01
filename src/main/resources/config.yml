@@ -523,3 +523,13 @@ minigame:
 
 # /위키 가 여는 주소
 wiki-url: "https://chicken-5.gitbook.io/chicken-docs"
+
+# 숨은 머리 찾기 (/숨은머리)
+hidden-heads:
+  per-head-gold: 500
+  half-fly-minutes: 30
+  complete-gold: 20000
+  complete-coupon: true
+  title: "&6[보물 사냥꾼]"
+  # 서버 1~3번째로 다 찾은 사람
+  first-title: "&d[전설의 탐험가]"

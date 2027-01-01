@@ -420,6 +420,11 @@ public final class CHPlay extends JavaPlugin {
                     .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Text.c("&7" + url)))));
             return true;
         });
+        com.ch.play.life.HiddenHeads hidden = new com.ch.play.life.HiddenHeads(this);
+        hidden.load();
+        getServer().getPluginManager().registerEvents(hidden, this);
+        PluginCommand hiddenCmd = getCommand("숨은머리");
+        if (hiddenCmd != null) { hiddenCmd.setExecutor(hidden); hiddenCmd.setTabCompleter(hidden); }
         tips = new com.ch.play.life.TipService(this);
         tips.load();
         PluginCommand tipCmd = getCommand("팁관리");
