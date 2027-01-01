@@ -127,6 +127,7 @@ public final class MiniGames implements TabExecutor, Listener {
         org.bukkit.block.data.BlockData disguise;
         org.bukkit.entity.BlockDisplay display;
         Location solidAt;
+        org.bukkit.block.data.BlockData origData;
         long stillSince;
         String lastBlock = "";
         int changes = 3, taunts;
@@ -312,6 +313,7 @@ public final class MiniGames implements TabExecutor, Listener {
     }
 
     public void start() {
+        restoreBarriers();
         // 서버가 꺼졌을 때 게임 중이던 사람 (접속해 있으면 바로 돌려줘요)
         for (Player p : Bukkit.getOnlinePlayers()) restoreIfSaved(p);
     }
@@ -379,7 +381,87 @@ public final class MiniGames implements TabExecutor, Listener {
         return true;
     }
 
+    // ------------------------------------------------------------------ 숨바꼭질 배리어 (꺼져도 남지 않게 기록)
+
+    private File barrierFile() {
+        return new File(plugin.getDataFolder(), "minigame_barriers.yml");
+    }
+
+    private void rememberBarrier(Location l, org.bukkit.block.data.BlockData orig, boolean add) {
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(barrierFile());
+        String k = l.getWorld().getName() + "," + l.getBlockX() + "," + l.getBlockY() + "," + l.getBlockZ();
+        y.set(k.replace('.', '_'), add ? orig.getAsString() : null);
+        try {
+            y.save(barrierFile());
+        } catch (IOException ex) {
+            plugin.getLogger().warning("minigame_barriers.yml 저장 실패: " + ex.getMessage());
+        }
+    }
+
+    /** 서버가 게임 도중 꺼졌으면 남은 배리어를 원래 블럭으로 */
+    private void restoreBarriers() {
+        File f = barrierFile();
+        if (!f.exists()) return;
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
+        int n = 0;
+        for (String k : y.getKeys(false)) {
+            String[] a = k.split(",");
+            if (a.length != 4) continue;
+            org.bukkit.World w = Bukkit.getWorld(a[0]);
+            if (w == null) continue;
+            try {
+                org.bukkit.block.Block b = w.getBlockAt(Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
+                if (b.getType() == Material.BARRIER) {
+                    b.setBlockData(Bukkit.createBlockData(y.getString(k, "minecraft:air")), false);
+                    n++;
+                }
+            } catch (RuntimeException ignored) {
+            }
+        }
+        f.delete();
+        if (n > 0) plugin.getLogger().info("[미니게임] 숨바꼭질 배리어 " + n + "개를 원래대로 돌렸어요.");
+    }
+
+    // ------------------------------------------------------------------ 밀치기 없음 팀
+
+    private static final String MG_TEAM = "ch_minigame";
+    private final Map<UUID, String> prevTeam = new HashMap<>();
+
+    /** 게임 중: 서로 밀리지 않고 · 이름표 숨김 · 같은 팀 투명 비침 없음 */
+    private void joinNoPushTeam(Player p) {
+        try {
+            org.bukkit.scoreboard.Scoreboard sb = Bukkit.getScoreboardManager().getMainScoreboard();
+            org.bukkit.scoreboard.Team t = sb.getTeam(MG_TEAM);
+            if (t == null) {
+                t = sb.registerNewTeam(MG_TEAM);
+                t.setOption(org.bukkit.scoreboard.Team.Option.COLLISION_RULE, org.bukkit.scoreboard.Team.OptionStatus.NEVER);
+                t.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY, org.bukkit.scoreboard.Team.OptionStatus.NEVER);
+                t.setCanSeeFriendlyInvisibles(false);
+            }
+            org.bukkit.scoreboard.Team old = sb.getEntryTeam(p.getName());
+            if (old != null && !old.getName().equals(MG_TEAM)) prevTeam.put(p.getUniqueId(), old.getName());
+            t.addEntry(p.getName());
+            p.setCollidable(false);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void leaveNoPushTeam(Player p) {
+        try {
+            p.setCollidable(true);
+            org.bukkit.scoreboard.Scoreboard sb = Bukkit.getScoreboardManager().getMainScoreboard();
+            org.bukkit.scoreboard.Team t = sb.getTeam(MG_TEAM);
+            if (t == null || !t.hasEntry(p.getName())) return;
+            t.removeEntry(p.getName());
+            String prev = prevTeam.remove(p.getUniqueId());
+            org.bukkit.scoreboard.Team back = sb.getTeam(prev != null ? prev : "chrpg_nt");
+            if (back != null) back.addEntry(p.getName());
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void clearGameStuff(Player p) {
+        leaveNoPushTeam(p);
         p.removePotionEffect(PotionEffectType.SPEED);
         p.removePotionEffect(PotionEffectType.GLOWING);
         p.removePotionEffect(PotionEffectType.BLINDNESS);
@@ -620,6 +702,7 @@ public final class MiniGames implements TabExecutor, Listener {
             Pl pl = g.players.get(p.getUniqueId());
             p.teleport(g.spawn(pl), PlayerTeleportEvent.TeleportCause.PLUGIN);
             byPlayer.put(p.getUniqueId(), g);
+            joinNoPushTeam(p);
             refreshStats(p);
             gear(p, g, pl);
         }
@@ -778,12 +861,18 @@ public final class MiniGames implements TabExecutor, Listener {
     /** 가만히 있으면: 그 칸에 진짜 블럭처럼 (다른 사람 화면에만) */
     private void setSolid(Game g, Pl pl, Player p) {
         org.bukkit.block.Block feet = p.getLocation().getBlock();
-        if (!feet.isPassable() || feet.isLiquid()) return;
+        if (!feet.isPassable() || feet.isLiquid() || feet.getType() == Material.BARRIER) return;
+        for (Pl o : g.players.values()) if (o != pl && o.solidAt != null && o.solidAt.equals(feet.getLocation())) return;
         pl.solidAt = feet.getLocation();
+        pl.origData = feet.getBlockData();
+        // 서버에는 보이지 않는 벽(배리어)을 놓아서 올라서도 밀리지 않게, 다른 사람 화면엔 변신 블럭으로
+        rememberBarrier(pl.solidAt, pl.origData, true);
+        feet.setType(Material.BARRIER, false);
         for (Pl o : g.players.values()) {
-            if (o == pl) continue;
             Player op = Bukkit.getPlayer(o.id);
-            if (op != null) op.sendBlockChange(pl.solidAt, pl.disguise);
+            if (op == null) continue;
+            if (o == pl) op.sendBlockChange(pl.solidAt, pl.origData); // 나는 원래대로 (안 밀려나게)
+            else op.sendBlockChange(pl.solidAt, pl.disguise);
         }
         if (pl.display != null) pl.display.setBlock(Material.AIR.createBlockData());
         p.sendActionBar(Text.c("&a고정됐어요! &7(움직이면 풀려요)"));
@@ -794,6 +883,10 @@ public final class MiniGames implements TabExecutor, Listener {
         if (pl.solidAt == null) return;
         Location l = pl.solidAt;
         pl.solidAt = null;
+        if (l.getBlock().getType() == Material.BARRIER)
+            l.getBlock().setBlockData(pl.origData != null ? pl.origData : Material.AIR.createBlockData(), false);
+        rememberBarrier(l, null, false);
+        pl.origData = null;
         for (Pl o : g.players.values()) {
             Player op = Bukkit.getPlayer(o.id);
             if (op != null) op.sendBlockChange(l, l.getBlock().getBlockData());
