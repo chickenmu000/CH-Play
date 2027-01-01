@@ -6,7 +6,7 @@
 
     <groupId>com.ch</groupId>
     <artifactId>CH-Play</artifactId>
-    <version>3.18.3</version>
+    <version>3.19.0</version>
     <packaging>jar</packaging>
 
     <properties>

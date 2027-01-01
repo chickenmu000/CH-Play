@@ -1,11 +1,15 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '3.18.3'
+version: '3.19.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  팁관리:
+    description: 전체 채팅 팁 메시지 관리 (관리자)
+    usage: /팁관리 [목록|추가|삭제|시간|지금|리로드]
+    permission: chplay.admin
   미니게임:
     description: 미니게임 (눈싸움 · 숨바꼭질)
     usage: /미니게임 [만들기|초대 <닉>|참여 <번호>|나가기]

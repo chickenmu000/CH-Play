@@ -412,6 +412,10 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(fishMedals, this);
         PluginCommand medalCmd = getCommand("낚시메달");
         if (medalCmd != null) { medalCmd.setExecutor(fishMedals); medalCmd.setTabCompleter(fishMedals); }
+        tips = new com.ch.play.life.TipService(this);
+        tips.load();
+        PluginCommand tipCmd = getCommand("팁관리");
+        if (tipCmd != null) { tipCmd.setExecutor(tips); tipCmd.setTabCompleter(tips); }
         miniGames = new com.ch.play.mini.MiniGames(this);
         miniGames.load();
         getServer().getPluginManager().registerEvents(miniGames, this);
@@ -617,6 +621,7 @@ public final class CHPlay extends JavaPlugin {
         if (tech != null) tech.saveAll();
         if (daily != null) daily.saveAll();
         if (miniGames != null) miniGames.shutdown();
+        if (tips != null) tips.shutdown();
         if (fly != null) fly.shutdown();
         if (fishContest != null) fishContest.shutdown();
         if (lottery != null) lottery.shutdown();
@@ -729,6 +734,7 @@ public final class CHPlay extends JavaPlugin {
     public com.ch.play.mini.FishContest fishContest() { return fishContest; }
     private com.ch.play.mini.FishMedals fishMedals;
     private com.ch.play.mini.MiniGames miniGames;
+    private com.ch.play.life.TipService tips;
     public com.ch.play.mini.MiniGames miniGames() { return miniGames; }
     public com.ch.play.mini.FishMedals fishMedals() { return fishMedals; }
     public com.ch.play.life.FlyService fly() { return fly; }
