@@ -1,6 +1,7 @@
 package com.ch.play.mini;
 
 import com.ch.play.CHPlay;
+import com.ch.play.Ko;
 import com.ch.play.Text;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import net.kyori.adventure.bossbar.BossBar;
@@ -67,14 +68,17 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * 미니게임: 눈싸움(팀전 5분) · 술래잡기(감염형 3분).
+ * 미니게임: 눈싸움(팀전 5분) · 블럭 숨바꼭질(숨기 30초 + 찾기 4분, 들키면 술래).
  * /미니게임 에서 대기열에 들어가고, 정해진 인원이 모이면 30초 뒤 시작해요.
  * 들어갈 때 가방 · 위치 · 게임모드를 파일에 저장했다가 끝나면(튕겨도 다음 접속 때) 그대로 돌려줘요.
  */
 public final class MiniGames implements TabExecutor, Listener {
 
+    /** 숨바꼭질: 숨는 시간 (초) */
+    static final int HIDE_SEC = 30;
+
     enum Kind {
-        SNOW("눈싸움", Material.SNOWBALL, 300), TAG("술래잡기", Material.LEATHER_BOOTS, 180);
+        SNOW("눈싸움", Material.SNOWBALL, 300), TAG("숨바꼭질", Material.BRICKS, HIDE_SEC + 240);
 
         final String korean;
         final Material icon;
@@ -88,13 +92,14 @@ public final class MiniGames implements TabExecutor, Listener {
 
         static Kind of(String s) {
             for (Kind k : values()) if (k.korean.equals(s) || k.name().equalsIgnoreCase(s)) return k;
+            if (s != null && (s.equals("블럭숨바꼭질") || s.equals("술래잡기"))) return TAG;
             return null;
         }
     }
 
     /** 경기장 설정 */
     static final class Arena {
-        Location a, b; // 빨강 / 파랑 (눈싸움) · 도망자 / 술래 (술래잡기)
+        Location a, b; // 빨강 / 파랑 (눈싸움) · 숨는 사람 / 술래 (숨바꼭질)
         Location min, max;
 
         boolean ready() {
@@ -113,11 +118,19 @@ public final class MiniGames implements TabExecutor, Listener {
     static final class Pl {
         final UUID id;
         final String name;
-        int team; // 눈싸움: 1 빨강 · 2 파랑 / 술래잡기: 1 도망자 · 2 술래
+        int team; // 눈싸움: 1 빨강 · 2 파랑 / 숨바꼭질: 1 숨는 사람 · 2 술래
         int hits, hitTaken, catches;
         long outUntil;
         long caughtAt; // 잡힌 시각 (0 = 안 잡힘)
         boolean firstTagger;
+        // 숨바꼭질: 변신
+        org.bukkit.block.data.BlockData disguise;
+        org.bukkit.entity.BlockDisplay display;
+        Location solidAt;
+        long stillSince;
+        String lastBlock = "";
+        int changes = 3, taunts;
+        long tauntCd, penaltyCd;
 
         Pl(Player p) {
             this.id = p.getUniqueId();
@@ -130,8 +143,11 @@ public final class MiniGames implements TabExecutor, Listener {
         final Kind kind;
         final Arena arena;
         final Map<UUID, Pl> players = new LinkedHashMap<>();
-        long startAt, endAt;
+        long startAt, endAt, seekAt;
         int red, blue;
+        final List<org.bukkit.block.data.BlockData> pool = new ArrayList<>();
+        BukkitTask fast;
+        long nextChime;
         BossBar bar;
         BukkitTask task;
         boolean over;
@@ -339,6 +355,8 @@ public final class MiniGames implements TabExecutor, Listener {
         p.removePotionEffect(PotionEffectType.BLINDNESS);
         p.removePotionEffect(PotionEffectType.SLOWNESS);
         p.setGlowing(false);
+        p.removePotionEffect(PotionEffectType.INVISIBILITY);
+        p.setInvisible(false);
         p.getInventory().clear();
         refreshStats(p);
     }
@@ -446,6 +464,7 @@ public final class MiniGames implements TabExecutor, Listener {
             for (Pl pl : t.get(0)) pl.team = 1;
             for (Pl pl : t.get(1)) pl.team = 2;
         } else {
+            g.pool.addAll(samplePool(ar));
             for (Pl pl : all) pl.team = 1;
             List<Pl> sh = new ArrayList<>(all);
             java.util.Collections.shuffle(sh);
@@ -471,12 +490,22 @@ public final class MiniGames implements TabExecutor, Listener {
         }
         g.startAt = System.currentTimeMillis();
         g.endAt = g.startAt + k.seconds * 1000L;
+        g.seekAt = k == Kind.TAG ? g.startAt + HIDE_SEC * 1000L : g.startAt;
+        g.nextChime = g.seekAt + 30000L;
+        if (k == Kind.TAG) {
+            for (Pl pl : g.players.values()) {
+                Player p = Bukkit.getPlayer(pl.id);
+                if (p == null) continue;
+                if (pl.team == 2) p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, HIDE_SEC * 20, 0, false, false, false));
+            }
+            g.fast = Bukkit.getScheduler().runTaskTimer(plugin, () -> hiderTick(g), 1L, 1L);
+        }
         g.bar = BossBar.bossBar(Text.c(""), 1f, k == Kind.SNOW ? BossBar.Color.WHITE : BossBar.Color.RED, BossBar.Overlay.PROGRESS);
         for (Player p : ps) {
             p.showBossBar(g.bar);
             Pl pl = g.players.get(p.getUniqueId());
             String sub = k == Kind.SNOW ? (pl.team == 1 ? "&c빨강 팀" : "&9파랑 팀") + " &f· 눈덩이로 상대를 맞히세요"
-                    : pl.team == 2 ? "&c당신은 술래! &f도망자를 때려서 잡으세요" : "&a도망자 &f· " + k.seconds / 60 + "분 동안 살아남으세요";
+                    : pl.team == 2 ? "&c당신은 술래! &f" + HIDE_SEC + "초 뒤 블럭을 때려서 찾으세요" : "&a숨는 사람 &f· " + HIDE_SEC + "초 안에 숨으세요!";
             p.showTitle(Title.title(Text.c("&b&l" + k.korean + " 시작!"), Text.c(sub),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(500))));
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.2f, 1.2f);
@@ -493,8 +522,199 @@ public final class MiniGames implements TabExecutor, Listener {
             dress(p, c);
             p.getInventory().setItem(0, snowballs(16));
         } else if (pl.team == 2) {
+            undisguise(g, pl, p);
             dress(p, Color.fromRGB(0xD83A3A));
             p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 20 * 600, 0, false, false, true));
+        } else {
+            disguise(g, pl, p, null);
+        }
+    }
+
+    // ------------------------------------------------------------------ 숨바꼭질: 변신
+
+    /** 경기장 안 블럭을 훑어서 변신할 블럭 목록 (많이 쓰인 블럭일수록 자주) */
+    private List<org.bukkit.block.data.BlockData> samplePool(Arena ar) {
+        List<org.bukkit.block.data.BlockData> out = new ArrayList<>();
+        org.bukkit.World w = ar.min.getWorld();
+        int x1 = Math.min(ar.min.getBlockX(), ar.max.getBlockX()), x2 = Math.max(ar.min.getBlockX(), ar.max.getBlockX());
+        int y1 = Math.min(ar.min.getBlockY(), ar.max.getBlockY()), y2 = Math.max(ar.min.getBlockY(), ar.max.getBlockY());
+        int z1 = Math.min(ar.min.getBlockZ(), ar.max.getBlockZ()), z2 = Math.max(ar.min.getBlockZ(), ar.max.getBlockZ());
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        for (int i = 0; i < 3000 && out.size() < 300; i++) {
+            org.bukkit.block.Block b = w.getBlockAt(r.nextInt(x1, x2 + 1), r.nextInt(y1, y2 + 1), r.nextInt(z1, z2 + 1));
+            Material m = b.getType();
+            if (!m.isSolid() || !m.isOccluding() || m == Material.BEDROCK || m == Material.BARRIER || m.name().contains("COMMAND")) continue;
+            // 바깥에 드러난 블럭만 (땅속 돌 제외)
+            if (!b.getRelative(org.bukkit.block.BlockFace.UP).isPassable()) continue;
+            out.add(b.getBlockData());
+        }
+        if (out.isEmpty())
+            for (Material m : new Material[]{Material.OAK_PLANKS, Material.STONE_BRICKS, Material.HAY_BLOCK, Material.BOOKSHELF, Material.CRAFTING_TABLE})
+                out.add(m.createBlockData());
+        return out;
+    }
+
+    private org.bukkit.block.data.BlockData randomBlock(Game g, org.bukkit.block.data.BlockData not) {
+        if (g.pool.isEmpty()) return Material.OAK_PLANKS.createBlockData();
+        for (int i = 0; i < 20; i++) {
+            org.bukkit.block.data.BlockData b = g.pool.get(ThreadLocalRandom.current().nextInt(g.pool.size()));
+            if (not == null || b.getMaterial() != not.getMaterial()) return b;
+        }
+        return g.pool.get(0);
+    }
+
+    /** 블럭으로 변신 (몸은 투명, 블럭 모양이 따라다녀요) */
+    private void disguise(Game g, Pl pl, Player p, org.bukkit.block.data.BlockData with) {
+        unsolid(g, pl);
+        if (pl.display != null) pl.display.remove();
+        pl.disguise = with != null ? with : randomBlock(g, null);
+        p.setInvisible(true);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, 20 * 600, 0, false, false, false));
+        Location at = p.getLocation().clone();
+        at.setX(at.getX() - 0.5);
+        at.setZ(at.getZ() - 0.5);
+        at.setYaw(0);
+        at.setPitch(0);
+        org.bukkit.block.data.BlockData bd = pl.disguise;
+        pl.display = p.getWorld().spawn(at, org.bukkit.entity.BlockDisplay.class, d -> {
+            d.setBlock(bd);
+            d.setPersistent(false);
+            d.setTeleportDuration(2);
+            d.addScoreboardTag("ch_minigame");
+        });
+        p.hideEntity(plugin, pl.display); // 내 블럭은 나한테 안 보이게 (앞이 가려지지 않게)
+        pl.stillSince = System.currentTimeMillis();
+        pl.lastBlock = blockKey(p.getLocation());
+    }
+
+    /** 변신 풀기 */
+    private void undisguise(Game g, Pl pl, Player p) {
+        unsolid(g, pl);
+        if (pl.display != null) {
+            pl.display.remove();
+            pl.display = null;
+        }
+        pl.disguise = null;
+        if (p != null) {
+            p.setInvisible(false);
+            p.removePotionEffect(PotionEffectType.INVISIBILITY);
+        }
+    }
+
+    private static String blockKey(Location l) {
+        return l.getBlockX() + "," + l.getBlockY() + "," + l.getBlockZ();
+    }
+
+    /** 가만히 있으면: 그 칸에 진짜 블럭처럼 (다른 사람 화면에만) */
+    private void setSolid(Game g, Pl pl, Player p) {
+        org.bukkit.block.Block feet = p.getLocation().getBlock();
+        if (!feet.isPassable() || feet.isLiquid()) return;
+        pl.solidAt = feet.getLocation();
+        for (Pl o : g.players.values()) {
+            if (o == pl) continue;
+            Player op = Bukkit.getPlayer(o.id);
+            if (op != null) op.sendBlockChange(pl.solidAt, pl.disguise);
+        }
+        if (pl.display != null) pl.display.setBlock(Material.AIR.createBlockData());
+        p.sendActionBar(Text.c("&a고정됐어요! &7(움직이면 풀려요)"));
+        p.playSound(p.getLocation(), Sound.BLOCK_STONE_PLACE, 0.2f, 1.4f);
+    }
+
+    private void unsolid(Game g, Pl pl) {
+        if (pl.solidAt == null) return;
+        Location l = pl.solidAt;
+        pl.solidAt = null;
+        for (Pl o : g.players.values()) {
+            Player op = Bukkit.getPlayer(o.id);
+            if (op != null) op.sendBlockChange(l, l.getBlock().getBlockData());
+        }
+        if (pl.display != null && pl.disguise != null) pl.display.setBlock(pl.disguise);
+    }
+
+    /** 매 틱: 블럭 모양 따라가기 · 3초 가만히 → 고정 */
+    private void hiderTick(Game g) {
+        if (g.over) return;
+        long now = System.currentTimeMillis();
+        for (Pl pl : g.players.values()) {
+            if (pl.team != 1 || pl.disguise == null) continue;
+            Player p = Bukkit.getPlayer(pl.id);
+            if (p == null) continue;
+            String key = blockKey(p.getLocation());
+            if (!key.equals(pl.lastBlock)) {
+                pl.lastBlock = key;
+                pl.stillSince = now;
+                if (pl.solidAt != null) unsolid(g, pl);
+            }
+            if (pl.solidAt == null && pl.display != null && pl.display.isValid()) {
+                Location at = p.getLocation().clone();
+                at.setX(at.getX() - 0.5);
+                at.setZ(at.getZ() - 0.5);
+                at.setYaw(0);
+                at.setPitch(0);
+                pl.display.teleport(at);
+                if (now - pl.stillSince >= 3000 && p.isOnGround()) setSolid(g, pl, p);
+            }
+        }
+    }
+
+    /** 숨는 사람을 찾음 → 술래가 돼요 */
+    private void found(Game g, Pl hider, Pl seeker) {
+        Player v = Bukkit.getPlayer(hider.id), a = Bukkit.getPlayer(seeker.id);
+        hider.team = 2;
+        hider.caughtAt = System.currentTimeMillis();
+        seeker.catches++;
+        if (v != null) {
+            gear(v, g, hider);
+            v.showTitle(Title.title(Text.c("&c들켰어요!"), Text.c("&f이제 당신도 술래예요"),
+                    Title.Times.times(Duration.ZERO, Duration.ofMillis(2000), Duration.ofMillis(400))));
+            v.playSound(v.getLocation(), Sound.ENTITY_ZOMBIE_INFECT, 0.2f, 1.2f);
+            v.getWorld().spawnParticle(org.bukkit.Particle.CLOUD, v.getLocation().add(0, 0.5, 0), 15, 0.3, 0.3, 0.3, 0.02);
+        }
+        if (a != null) a.playSound(a.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.2f, 1.2f);
+        int left = (int) g.players.values().stream().filter(x -> x.team == 1).count();
+        for (Pl o : g.players.values())
+            msg(o.id, "&c[숨바꼭질] &f" + seeker.name + " &7→ &f" + hider.name + " 찾음! &7(남은 사람 " + left + "명)");
+    }
+
+    /** 술래가 팔을 휘두르면: 앞에 숨은 사람이 있는지 봐요 (블럭을 때리든 허공을 때리든) */
+    @EventHandler
+    public void onSwing(org.bukkit.event.player.PlayerAnimationEvent e) {
+        Player a = e.getPlayer();
+        Game g = byPlayer.get(a.getUniqueId());
+        if (g == null || g.kind != Kind.TAG || g.over) return;
+        Pl ap = g.players.get(a.getUniqueId());
+        long now = System.currentTimeMillis();
+        if (ap == null || ap.team != 2 || now < g.seekAt) return;
+        Location eye = a.getEyeLocation();
+        Vector dir = eye.getDirection();
+        double reach = 4.5;
+        var wall = a.getWorld().rayTraceBlocks(eye, dir, reach, org.bukkit.FluidCollisionMode.NEVER, true);
+        double wallDist = wall == null ? Double.MAX_VALUE : wall.getHitPosition().distance(eye.toVector());
+        Pl best = null;
+        double bestD = Double.MAX_VALUE;
+        for (Pl h : g.players.values()) {
+            if (h.team != 1) continue;
+            Player hp = Bukkit.getPlayer(h.id);
+            if (hp == null) continue;
+            org.bukkit.util.BoundingBox box = h.solidAt != null ? org.bukkit.util.BoundingBox.of(h.solidAt.getBlock())
+                    : hp.getBoundingBox().clone().expand(0.2);
+            var hit = box.rayTrace(eye.toVector(), dir, reach);
+            if (hit == null) continue;
+            double d = hit.getHitPosition().distance(eye.toVector());
+            if (d <= wallDist + 0.05 && d < bestD) {
+                best = h;
+                bestD = d;
+            }
+        }
+        if (best != null) {
+            found(g, best, ap);
+            return;
+        }
+        // 진짜 블럭을 잘못 때림 → 2초 느려져요
+        if (wall != null && wall.getHitBlock() != null && now > ap.penaltyCd) {
+            ap.penaltyCd = now + 1000;
+            a.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 1, false, false, true));
+            a.sendActionBar(Text.c("&7아무것도 없었어요... &8(2초 느려짐)"));
         }
     }
 
@@ -552,15 +772,32 @@ public final class MiniGames implements TabExecutor, Listener {
         } else {
             int runners = (int) g.players.values().stream().filter(pl -> pl.team == 1).count();
             int taggers = g.players.size() - runners;
-            g.bar.name(Text.c("&c술래잡기 &f" + time + "  &a도망자 " + runners + " &7· &c술래 " + taggers));
-            // 30초마다 도망자가 3초 동안 빛나요
-            long el = now - g.startAt;
-            boolean glow = el > 5000 && (el / 1000) % 30 < 3;
+            boolean hiding = now < g.seekAt;
+            String phase = hiding ? "&e숨는 시간 &f" + ((g.seekAt - now + 999) / 1000) + "초" : "&c찾는 시간 &f" + time;
+            g.bar.name(Text.c("&b숨바꼭질 " + phase + "  &a숨은 사람 " + runners + " &7· &c술래 " + taggers));
+            // 30초마다 숨은 사람한테서 작은 소리
+            if (!hiding && now >= g.nextChime) {
+                g.nextChime = now + 30000L;
+                for (Pl pl : g.players.values()) {
+                    if (pl.team != 1) continue;
+                    Player p = Bukkit.getPlayer(pl.id);
+                    if (p != null) p.getWorld().playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.4f, 1.6f);
+                }
+            }
             for (Pl pl : g.players.values()) {
                 Player p = Bukkit.getPlayer(pl.id);
                 if (p == null) continue;
-                p.setGlowing(glow && pl.team == 1);
-                p.sendActionBar(Text.c(pl.team == 2 ? "&c술래 &7· &f잡은 수 " + pl.catches : "&a도망자 &7· &f살아남으세요!"));
+                if (pl.team == 2) {
+                    p.sendActionBar(Text.c(hiding ? "&7숨는 중... 기다려 주세요" : "&c술래 &7· &f수상한 블럭을 때려 보세요 &7· 찾은 수 " + pl.catches));
+                    if (hiding && pl.firstTagger) {
+                        Location sp = g.arena.b;
+                        if (p.getLocation().distanceSquared(sp) > 4) p.teleport(sp, PlayerTeleportEvent.TeleportCause.PLUGIN);
+                    }
+                } else if (pl.solidAt == null) {
+                    long still = now - pl.stillSince;
+                    p.sendActionBar(Text.c("&a숨는 사람 &7· " + (still >= 1000 ? "&f고정까지 " + Math.max(0, (3000 - still + 999) / 1000) + "초"
+                            : "&f가만히 3초 → 고정") + " &8| &7F: 블럭 바꾸기(" + pl.changes + ") · 웅크리고 F: 소리내기"));
+                }
             }
             int r = MiniLogic.tagResult(runners, now >= g.endAt);
             if (r != 0) finish(g);
@@ -618,18 +855,8 @@ public final class MiniGames implements TabExecutor, Listener {
         if (g.kind != Kind.TAG || g.over || !(e.getAttacked() instanceof Player v) || byPlayer.get(v.getUniqueId()) != g) return;
         Pl ap = g.players.get(a.getUniqueId()), vp = g.players.get(v.getUniqueId());
         if (ap == null || vp == null || ap.team != 2 || vp.team != 1) return;
-        if (System.currentTimeMillis() - g.startAt < 3000) return; // 시작하자마자 잡기 방지
-        vp.team = 2;
-        vp.caughtAt = System.currentTimeMillis();
-        ap.catches++;
-        gear(v, g, vp);
-        v.setGlowing(false);
-        v.showTitle(Title.title(Text.c("&c잡혔어요!"), Text.c("&f이제 당신도 술래예요"),
-                Title.Times.times(Duration.ZERO, Duration.ofMillis(2000), Duration.ofMillis(400))));
-        v.playSound(v.getLocation(), Sound.ENTITY_ZOMBIE_INFECT, 0.2f, 1.2f);
-        a.playSound(a.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.2f, 1.2f);
-        int runners = (int) g.players.values().stream().filter(pl -> pl.team == 1).count();
-        for (Pl pl : g.players.values()) msg(pl.id, "&c[술래잡기] &f" + a.getName() + " &7→ &f" + v.getName() + " 잡음! &7(남은 도망자 " + runners + "명)");
+        if (System.currentTimeMillis() < g.seekAt) return;
+        found(g, vp, ap);
     }
 
     // ------------------------------------------------------------------ 끝
@@ -637,6 +864,8 @@ public final class MiniGames implements TabExecutor, Listener {
     private void finish(Game g) {
         if (g.over) return;
         g.over = true;
+        if (g.fast != null) g.fast.cancel();
+        for (Pl pl : g.players.values()) undisguise(g, pl, Bukkit.getPlayer(pl.id));
         long now = System.currentTimeMillis();
         Set<UUID> winners = new HashSet<>();
         Set<UUID> mvp = new HashSet<>();
@@ -651,13 +880,13 @@ public final class MiniGames implements TabExecutor, Listener {
             int runners = (int) g.players.values().stream().filter(pl -> pl.team == 1).count();
             int r = MiniLogic.tagResult(runners, true);
             if (r == 1) {
-                head = "&a도망자 승리! &7(" + runners + "명 생존)";
+                head = "&a숨는 사람 승리! &7(" + runners + "명 끝까지 안 들킴)";
                 for (Pl pl : g.players.values()) if (pl.team == 1) {
                     winners.add(pl.id);
                     mvp.add(pl.id);
                 }
             } else {
-                head = "&c술래 승리! &7(" + (now - g.startAt) / 1000 + "초 만에 전원 잡음)";
+                head = "&c술래 승리! &7(" + Math.max(0, now - g.seekAt) / 1000 + "초 만에 모두 찾음)";
                 for (Pl pl : g.players.values()) winners.add(pl.id);
                 int best = g.players.values().stream().mapToInt(pl -> pl.catches).max().orElse(0);
                 if (best > 0) g.players.values().stream().filter(pl -> pl.catches == best).forEach(pl -> mvp.add(pl.id));
@@ -672,13 +901,13 @@ public final class MiniGames implements TabExecutor, Listener {
                     Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(500))));
             p.playSound(p.getLocation(), win ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_PLAYER_LEVELUP, 0.2f, 1f);
             plugin.msg(p, "&b[" + g.kind.korean + "] " + head + (mvpNames.isEmpty() ? "" : " &7· &eMVP " + mvpNames));
-            reward(p, win, mvp.contains(pl.id));
+            reward(p, win, mvp.contains(pl.id), g.kind == Kind.TAG ? tauntGold() * Math.min(pl.taunts, 5) : 0);
         }
         // 3초 뒤 원래 자리로
         Bukkit.getScheduler().runTaskLater(plugin, () -> end(g, false), 60L);
     }
 
-    private void reward(Player p, boolean win, boolean isMvp) {
+    private void reward(Player p, boolean win, boolean isMvp, long bonus) {
         UUID id = p.getUniqueId();
         int n = playedToday(id);
         if (!MiniLogic.canReward(n, dailyLimit())) {
@@ -687,7 +916,7 @@ public final class MiniGames implements TabExecutor, Listener {
         }
         today.put(id, n + 1);
         saveDaily();
-        long gold = joinGold() + (win ? winGold() : 0);
+        long gold = joinGold() + (win ? winGold() : 0) + Math.max(0, bonus);
         if (gold > 0) plugin.economy().deposit(p, gold);
         StringBuilder sb = new StringBuilder("&a보상: &6" + Text.money(gold) + "G");
         if (isMvp && mvpFly() > 0 && plugin.fly() != null) {
@@ -701,6 +930,8 @@ public final class MiniGames implements TabExecutor, Listener {
     /** 판 정리 · 모두 돌려보내기 */
     private void end(Game g, boolean now) {
         if (g.task != null) g.task.cancel();
+        if (g.fast != null) g.fast.cancel();
+        for (Pl pl : g.players.values()) undisguise(g, pl, Bukkit.getPlayer(pl.id));
         g.over = true;
         games.remove(g.kind, g);
         for (Pl pl : g.players.values()) {
@@ -716,7 +947,9 @@ public final class MiniGames implements TabExecutor, Listener {
     private void leaveGame(Player p, boolean quit) {
         Game g = byPlayer.remove(p.getUniqueId());
         if (g == null) return;
-        Pl pl = g.players.remove(p.getUniqueId());
+        Pl pl = g.players.get(p.getUniqueId());
+        if (pl != null) undisguise(g, pl, p);
+        g.players.remove(p.getUniqueId());
         if (g.bar != null) p.hideBossBar(g.bar);
         if (!quit) restoreIfSaved(p);
         if (pl != null) for (Pl o : g.players.values()) msg(o.id, "&7[" + g.kind.korean + "] " + pl.name + " 님이 나갔어요.");
@@ -726,13 +959,14 @@ public final class MiniGames implements TabExecutor, Listener {
             boolean r = g.players.values().stream().anyMatch(x -> x.team == 1), b = g.players.values().stream().anyMatch(x -> x.team == 2);
             if (!r || !b) finish(g);
         } else if (g.players.values().stream().noneMatch(x -> x.team == 2) && !g.players.isEmpty()) {
-            // 술래가 다 나갔으면 도망자 중 한 명을 술래로
+            // 술래가 다 나갔으면 숨는 사람 중 한 명을 술래로
             Pl nt = g.players.values().iterator().next();
             nt.team = 2;
             Player np = Bukkit.getPlayer(nt.id);
             if (np != null) {
                 gear(np, g, nt);
                 np.showTitle(Title.title(Text.c("&c당신이 술래!"), Text.c("&f술래가 나가서 새 술래가 됐어요")));
+                msg(nt.id, "&c[숨바꼭질] &f술래가 모두 나가서 당신이 새 술래예요.");
             }
         }
         if (g.players.size() < 2 && !g.over) finish(g);
@@ -786,7 +1020,43 @@ public final class MiniGames implements TabExecutor, Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onSwap(PlayerSwapHandItemsEvent e) {
-        if (in(e.getPlayer())) e.setCancelled(true);
+        Player p = e.getPlayer();
+        Game g = byPlayer.get(p.getUniqueId());
+        if (g == null) return;
+        e.setCancelled(true);
+        if (g.kind != Kind.TAG || g.over) return;
+        Pl pl = g.players.get(p.getUniqueId());
+        if (pl == null || pl.team != 1) return;
+        long now = System.currentTimeMillis();
+        if (p.isSneaking()) {
+            // 소리내기: 위치가 들킬 수 있지만 보너스 골드
+            if (now < pl.tauntCd) {
+                p.sendActionBar(Text.c("&7소리내기는 " + ((pl.tauntCd - now + 999) / 1000) + "초 뒤에 다시 할 수 있어요"));
+                return;
+            }
+            if (now < g.seekAt) {
+                p.sendActionBar(Text.c("&7찾는 시간에만 소리낼 수 있어요"));
+                return;
+            }
+            pl.tauntCd = now + 15000;
+            pl.taunts++;
+            p.getWorld().playSound(p.getLocation(), Sound.ENTITY_CHICKEN_AMBIENT, 0.8f, 1.2f);
+            p.getWorld().spawnParticle(org.bukkit.Particle.NOTE, p.getLocation().add(0, 1.2, 0), 3, 0.2, 0.2, 0.2, 1);
+            p.sendActionBar(Text.c("&e꼬꼬! &7(소리내기 " + pl.taunts + "번 · 보너스 +" + Text.money(tauntGold() * Math.min(pl.taunts, 5)) + "G)"));
+            return;
+        }
+        if (pl.changes <= 0) {
+            p.sendActionBar(Text.c("&7블럭 바꾸기를 다 썼어요"));
+            return;
+        }
+        pl.changes--;
+        disguise(g, pl, p, randomBlock(g, pl.disguise));
+        p.sendActionBar(Text.c("&a" + Ko.name(pl.disguise.getMaterial()) + "&f(으)로 바꿨어요 &7(남은 " + pl.changes + "번)"));
+        p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.2f, 1f);
+    }
+
+    private long tauntGold() {
+        return Math.max(0, plugin.getConfig().getLong("minigame.taunt-gold", 200));
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -827,6 +1097,17 @@ public final class MiniGames implements TabExecutor, Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onMove(PlayerMoveEvent e) {
+        Game g0 = byPlayer.get(e.getPlayer().getUniqueId());
+        if (g0 != null && g0.kind == Kind.TAG && !g0.over && System.currentTimeMillis() < g0.seekAt && e.hasChangedPosition()) {
+            Pl pl0 = g0.players.get(e.getPlayer().getUniqueId());
+            if (pl0 != null && pl0.team == 2) {
+                Location to = e.getFrom().clone();
+                to.setYaw(e.getTo().getYaw());
+                to.setPitch(e.getTo().getPitch());
+                e.setTo(to);
+                return;
+            }
+        }
         if (!e.hasChangedBlock()) return;
         Game g = byPlayer.get(e.getPlayer().getUniqueId());
         if (g == null || g.over) return;
@@ -885,8 +1166,8 @@ public final class MiniGames implements TabExecutor, Listener {
                 lore.add("&7빨강 · 파랑 팀으로 나눠 눈덩이 싸움");
                 lore.add("&7많이 맞힌 팀이 승리 · 3번 맞으면 잠깐 아웃");
             } else {
-                lore.add("&7술래한테 맞으면 나도 술래!");
-                lore.add("&7" + k.seconds / 60 + "분 버티면 도망자 승리");
+                lore.add("&7블럭으로 변신해서 숨어요! 가만히 3초면 고정");
+                lore.add("&7들키면 나도 술래 · 4분 버티면 숨는 사람 승리");
             }
             lore.add("");
             lore.add("&f대기 " + queues.get(k).size() + "명 &7(최소 " + minPlayers() + " · 최대 " + maxPlayers() + ")");
@@ -958,7 +1239,7 @@ public final class MiniGames implements TabExecutor, Listener {
         if (k == null) {
             plugin.msg(s, "&b[미니게임 관리]");
             plugin.msg(s, "&7/미니게임관리 눈싸움 <빨강시작|파랑시작|범위1|범위2|정보|시작|종료>");
-            plugin.msg(s, "&7/미니게임관리 술래잡기 <도망자시작|술래시작|범위1|범위2|정보|시작|종료>");
+            plugin.msg(s, "&7/미니게임관리 숨바꼭질 <숨는사람시작|술래시작|범위1|범위2|정보|시작|종료>");
             plugin.msg(s, "&8범위1 · 범위2 = 경기장 양쪽 끝 모서리 (밖으로 나가면 시작 위치로 돌아와요)");
             return true;
         }
@@ -966,7 +1247,7 @@ public final class MiniGames implements TabExecutor, Listener {
         String sub = a.length > 1 ? a[1] : "정보";
         Player p = s instanceof Player pp ? pp : null;
         switch (sub) {
-            case "빨강시작", "도망자시작" -> {
+            case "빨강시작", "도망자시작", "숨는사람시작" -> {
                 if (p == null) return true;
                 ar.a = p.getLocation();
                 saveArenas();
@@ -1011,7 +1292,7 @@ public final class MiniGames implements TabExecutor, Listener {
             }
             default -> {
                 plugin.msg(s, "&b[" + k.korean + " 경기장]");
-                String[] nm = k == Kind.SNOW ? new String[]{"빨강시작", "파랑시작"} : new String[]{"도망자시작", "술래시작"};
+                String[] nm = k == Kind.SNOW ? new String[]{"빨강시작", "파랑시작"} : new String[]{"숨는사람시작", "술래시작"};
                 plugin.msg(s, "&7" + nm[0] + ": " + loc(ar.a) + " &7· " + nm[1] + ": " + loc(ar.b));
                 plugin.msg(s, "&7범위: " + loc(ar.min) + " &7~ " + loc(ar.max));
                 if (ar.ready() && (!ar.inside(ar.a) || !ar.inside(ar.b))) plugin.msg(s, "&c시작 위치가 범위 밖에 있어요! 범위를 다시 정해 주세요.");
@@ -1049,13 +1330,13 @@ public final class MiniGames implements TabExecutor, Listener {
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> out = new ArrayList<>();
         if (cmd.getName().equals("미니게임")) {
-            if (a.length == 1) out.addAll(List.of("눈싸움", "술래잡기", "나가기"));
+            if (a.length == 1) out.addAll(List.of("눈싸움", "숨바꼭질", "나가기"));
         } else if (s.hasPermission("chplay.admin")) {
-            if (a.length == 1) out.addAll(List.of("눈싸움", "술래잡기"));
+            if (a.length == 1) out.addAll(List.of("눈싸움", "숨바꼭질"));
             else if (a.length == 2) {
                 Kind k = Kind.of(a[0]);
                 if (k == Kind.SNOW) out.addAll(List.of("빨강시작", "파랑시작", "범위1", "범위2", "정보", "시작", "종료"));
-                else if (k == Kind.TAG) out.addAll(List.of("도망자시작", "술래시작", "범위1", "범위2", "정보", "시작", "종료"));
+                else if (k == Kind.TAG) out.addAll(List.of("숨는사람시작", "술래시작", "범위1", "범위2", "정보", "시작", "종료"));
             }
         }
         String cur = a.length == 0 ? "" : a[a.length - 1];
