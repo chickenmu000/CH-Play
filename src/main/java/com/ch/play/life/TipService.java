@@ -41,6 +41,32 @@ public final class TipService implements TabExecutor {
             "&f/칭호 &7에서 얻은 칭호를 달 수 있어요.",
             "&f/강화 &7로 무기와 방어구를 강하게 만들고 감정으로 옵션을 붙여 보세요.");
 
+    /** 잘 모를 만한 것들 (예전 tips.yml 에도 한 번 더해 줘요) */
+    private static final List<String> EXTRA = List.of(
+            "&7배경음악이 시끄러우면 &f/브금 &7으로 끌 수 있어요.",
+            "&7다른 사람 악기 소리가 거슬리면 &f/연주차단 &7으로 꺼 보세요.",
+            "&f/지휘자 &7를 정하면 지휘자가 연주할 때 다 같이 합주가 시작돼요!",
+            "&f/채팅모드 &7로 마을 · 파티 · 전체 채팅을 오갈 수 있어요.",
+            "&f/마을목록 &7에서 다른 사람 마을을 구경 갈 수 있어요.",
+            "&7가끔 나타나는 떠돌이 상인에게 &f/상인 &7으로 찾아가 보세요.",
+            "&7밤하늘에 유성우가 내리면 별똥별이 떨어진 자리에 &e별조각&7이 생겨요!",
+            "&f/도감 &7에서 펠을 모을수록 보상이 쌓여요.",
+            "&f/개척 &7레벨이 오르면 연구 포인트를 받아요. &f/연구소 &7에서 새 건물을 연구하세요.",
+            "&7개척 레벨 5마다 한 땅에 설치할 수 있는 작업장 수가 2개씩 늘어요.",
+            "&7음식통 하나를 같은 땅의 작업장 펠들이 모두 같이 써요.",
+            "&7교배장에 같은 종류 펠 두 마리와 &6황금 밀&7을 넣으면 펠 알이 나와요!",
+            "&7감정할 때 마음에 드는 옵션 줄은 잠가 두고 나머지만 다시 돌릴 수 있어요.",
+            "&7레이드 보스를 처음 잡으면 골드 3배와 심연 정수를 받아요!",
+            "&f/버스킹 &7으로 거리 공연을 열면 구경꾼이 박수와 팁을 줄 수 있어요.",
+            "&f/인기도 &7랭킹에서 가장 인기 있는 사람을 확인해 보세요.",
+            "&7친구에게 골드를 보내려면 &f/송금",
+            "&f/도구스킨 &7으로 곡괭이 · 무기 모양을 바꿀 수 있어요.",
+            "&f/별명 &7으로 한글 별명을 정하면 이름표에 보여요.",
+            "&f/장비이름 &7으로 손에 든 장비 이름을 바꿀 수 있어요.",
+            "&f/스탯 &7에서 지금 내 능력치를 한눈에 볼 수 있어요.",
+            "&7스킬창은 &fY키&7로 열려요. 스킬 이펙트 · 소리는 &f/설정 &7에서 조절해요.",
+            "&7연구소에서 '원격 작업장 확인'을 배우면 &f/작업장목록 &7으로 모든 작업장을 한 번에 봐요.");
+
     private static final Pattern CMD = Pattern.compile("/[^\\s&§]+");
 
     private final CHPlay plugin;
@@ -63,7 +89,10 @@ public final class TipService implements TabExecutor {
             y.set("interval-minutes", 10);
             y.set("random", false);
             y.set("prefix", "&e[팁] ");
-            y.set("tips", DEFAULTS);
+            List<String> all = new ArrayList<>(DEFAULTS);
+            all.addAll(EXTRA);
+            y.set("tips", all);
+            y.set("tips-v2", true);
             try {
                 y.save(file);
             } catch (IOException e) {
@@ -71,6 +100,17 @@ public final class TipService implements TabExecutor {
             }
         }
         YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        if (!y.getBoolean("tips-v2", false)) {
+            List<String> l = new ArrayList<>(y.getStringList("tips"));
+            for (String t : EXTRA) if (!l.contains(t)) l.add(t);
+            y.set("tips", l);
+            y.set("tips-v2", true);
+            try {
+                y.save(file);
+            } catch (IOException e) {
+                plugin.getLogger().warning("tips.yml 저장 실패: " + e.getMessage());
+            }
+        }
         minutes = Math.max(1, y.getInt("interval-minutes", 10));
         random = y.getBoolean("random", false);
         prefix = y.getString("prefix", "&e[팁] ");
