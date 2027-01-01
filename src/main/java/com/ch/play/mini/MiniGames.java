@@ -152,6 +152,9 @@ public final class MiniGames implements TabExecutor, Listener {
         BukkitTask task;
         boolean over;
 
+        Room room;
+        String mapKey = "";
+
         Game(Kind k, Arena a) {
             this.kind = k;
             this.arena = a;
@@ -162,12 +165,34 @@ public final class MiniGames implements TabExecutor, Listener {
         }
     }
 
+    /** 방: 방장이 게임 · 맵을 고르고 시작해요. 공개(채팅으로 홍보) · 비공개(초대만) */
+    static final class Room {
+        final int id;
+        UUID host;
+        Kind kind = Kind.SNOW;
+        String map = "";
+        boolean open = true;
+        final LinkedHashSet<UUID> members = new LinkedHashSet<>();
+        final Set<UUID> invited = new HashSet<>();
+        Game game;
+        long lastAd;
+
+        Room(int id, UUID host) {
+            this.id = id;
+            this.host = host;
+            members.add(host);
+        }
+    }
+
     private final CHPlay plugin;
     private final File arenaFile, saveFile, dayFile;
-    private final EnumMap<Kind, Arena> arenas = new EnumMap<>(Kind.class);
-    private final EnumMap<Kind, LinkedHashSet<UUID>> queues = new EnumMap<>(Kind.class);
-    private final EnumMap<Kind, Long> countdown = new EnumMap<>(Kind.class);
-    private final EnumMap<Kind, Game> games = new EnumMap<>(Kind.class);
+    /** 게임별 맵: 이름 → 경기장 */
+    private final EnumMap<Kind, LinkedHashMap<String, Arena>> maps = new EnumMap<>(Kind.class);
+    /** 쓰는 중인 맵 ("KIND:이름") */
+    private final Map<String, Game> busy = new HashMap<>();
+    private final Map<Integer, Room> rooms = new LinkedHashMap<>();
+    private final Map<UUID, Room> roomOf = new HashMap<>();
+    private int nextRoom = 1;
     /** 게임 중인 사람 → 판 */
     private final Map<UUID, Game> byPlayer = new HashMap<>();
     /** 오늘 보상 받은 판 수 */
@@ -180,25 +205,19 @@ public final class MiniGames implements TabExecutor, Listener {
         this.arenaFile = new File(plugin.getDataFolder(), "minigames.yml");
         this.saveFile = new File(plugin.getDataFolder(), "minigame_saves.yml");
         this.dayFile = new File(plugin.getDataFolder(), "minigame_daily.yml");
-        for (Kind k : Kind.values()) {
-            queues.put(k, new LinkedHashSet<>());
-            arenas.put(k, new Arena());
-        }
+        for (Kind k : Kind.values()) maps.put(k, new LinkedHashMap<>());
     }
 
     // ------------------------------------------------------------------ 설정값
 
     private int minPlayers() {
-        return Math.max(2, plugin.getConfig().getInt("minigame.min-players", 4));
+        return Math.max(2, plugin.getConfig().getInt("minigame.min-players", 2));
     }
 
     private int maxPlayers() {
         return Math.max(minPlayers(), plugin.getConfig().getInt("minigame.max-players", 12));
     }
 
-    private int countdownSec() {
-        return Math.max(5, plugin.getConfig().getInt("minigame.countdown", 30));
-    }
 
     private long winGold() {
         return Math.max(0, plugin.getConfig().getLong("minigame.win-gold", 3000));
@@ -221,15 +240,17 @@ public final class MiniGames implements TabExecutor, Listener {
     public void load() {
         YamlConfiguration y = YamlConfiguration.loadConfiguration(arenaFile);
         for (Kind k : Kind.values()) {
-            Arena a = new Arena();
+            LinkedHashMap<String, Arena> m = new LinkedHashMap<>();
             ConfigurationSection s = y.getConfigurationSection(k.name());
             if (s != null) {
-                a.a = s.getLocation("a");
-                a.b = s.getLocation("b");
-                a.min = s.getLocation("min");
-                a.max = s.getLocation("max");
+                ConfigurationSection ms = s.getConfigurationSection("maps");
+                if (ms != null) {
+                    for (String name : ms.getKeys(false)) m.put(name, readArena(ms.getConfigurationSection(name)));
+                } else if (s.contains("a") || s.contains("min")) {
+                    m.put("기본", readArena(s)); // 예전 한 개짜리 경기장
+                }
             }
-            arenas.put(k, a);
+            maps.put(k, m);
         }
         YamlConfiguration d = YamlConfiguration.loadConfiguration(dayFile);
         todayKey = d.getString("day", "");
@@ -243,15 +264,26 @@ public final class MiniGames implements TabExecutor, Listener {
         }
     }
 
+    private static Arena readArena(ConfigurationSection s) {
+        Arena a = new Arena();
+        if (s == null) return a;
+        a.a = s.getLocation("a");
+        a.b = s.getLocation("b");
+        a.min = s.getLocation("min");
+        a.max = s.getLocation("max");
+        return a;
+    }
+
     private void saveArenas() {
         YamlConfiguration y = new YamlConfiguration();
-        for (Map.Entry<Kind, Arena> e : arenas.entrySet()) {
-            String k = e.getKey().name();
-            y.set(k + ".a", e.getValue().a);
-            y.set(k + ".b", e.getValue().b);
-            y.set(k + ".min", e.getValue().min);
-            y.set(k + ".max", e.getValue().max);
-        }
+        for (Map.Entry<Kind, LinkedHashMap<String, Arena>> e : maps.entrySet())
+            for (Map.Entry<String, Arena> m : e.getValue().entrySet()) {
+                String k = e.getKey().name() + ".maps." + m.getKey();
+                y.set(k + ".a", m.getValue().a);
+                y.set(k + ".b", m.getValue().b);
+                y.set(k + ".min", m.getValue().min);
+                y.set(k + ".max", m.getValue().max);
+            }
         try {
             y.save(arenaFile);
         } catch (IOException ex) {
@@ -280,14 +312,12 @@ public final class MiniGames implements TabExecutor, Listener {
     }
 
     public void start() {
-        ticker = Bukkit.getScheduler().runTaskTimer(plugin, this::tickQueues, 20L, 20L);
         // 서버가 꺼졌을 때 게임 중이던 사람 (접속해 있으면 바로 돌려줘요)
         for (Player p : Bukkit.getOnlinePlayers()) restoreIfSaved(p);
     }
 
     public void shutdown() {
-        if (ticker != null) ticker.cancel();
-        for (Game g : new ArrayList<>(games.values())) end(g, true);
+        for (Game g : new ArrayList<>(busy.values())) end(g, true);
     }
 
     public boolean playing(Player p) {
@@ -368,91 +398,196 @@ public final class MiniGames implements TabExecutor, Listener {
         }
     }
 
-    // ------------------------------------------------------------------ 대기열
+    // ------------------------------------------------------------------ 방
 
-    private String canJoin(Player p, Kind k) {
-        if (!arenas.get(k).ready()) return "아직 " + k.korean + " 경기장이 준비되지 않았어요.";
+    private String canPlay(Player p) {
         if (playing(p)) return "이미 게임 중이에요.";
-        if (plugin.raids() != null && plugin.raids().inRaid(p.getUniqueId())) return "레이드 중에는 들어갈 수 없어요.";
-        if (p.getGameMode() == GameMode.SPECTATOR || p.isDead()) return "지금은 들어갈 수 없어요.";
+        if (plugin.raids() != null && plugin.raids().inRaid(p.getUniqueId())) return "레이드 중에는 할 수 없어요.";
+        if (p.getGameMode() == GameMode.SPECTATOR || p.isDead()) return "지금은 할 수 없어요.";
         return null;
     }
 
-    public void join(Player p, Kind k) {
-        String why = canJoin(p, k);
+    private List<String> readyMaps(Kind k) {
+        List<String> l = new ArrayList<>();
+        for (Map.Entry<String, Arena> e : maps.get(k).entrySet()) if (e.getValue().ready()) l.add(e.getKey());
+        return l;
+    }
+
+    private static String mapKey(Kind k, String map) {
+        return k.name() + ":" + map;
+    }
+
+    public void createRoom(Player p) {
+        String why = canPlay(p);
         if (why != null) {
             plugin.msg(p, "&b[미니게임] &c" + why);
             return;
         }
-        for (Kind o : Kind.values()) if (o != k) queues.get(o).remove(p.getUniqueId());
-        if (!queues.get(k).add(p.getUniqueId())) {
-            plugin.msg(p, "&b[미니게임] &7이미 " + k.korean + " 대기 중이에요. &8(/미니게임 나가기)");
+        leaveRoom(p, false);
+        Room r = new Room(nextRoom++, p.getUniqueId());
+        List<String> ms = readyMaps(Kind.SNOW);
+        if (ms.isEmpty() && !readyMaps(Kind.TAG).isEmpty()) r.kind = Kind.TAG;
+        List<String> m2 = readyMaps(r.kind);
+        r.map = m2.isEmpty() ? "" : m2.get(0);
+        rooms.put(r.id, r);
+        roomOf.put(p.getUniqueId(), r);
+        plugin.msg(p, "&b[미니게임] &f" + r.id + "번 방을 만들었어요. &7게임 · 맵 · 공개 여부를 고르고 &f시작&7을 누르세요.");
+        advertise(r, true);
+        openRoom(p, r);
+    }
+
+    public void joinRoom(Player p, int id) {
+        Room r = rooms.get(id);
+        if (r == null) {
+            plugin.msg(p, "&b[미니게임] &c없어진 방이에요.");
             return;
         }
-        int n = queues.get(k).size();
-        plugin.msg(p, "&b[미니게임] &f" + k.korean + " 대기열에 들어갔어요. &7(" + n + "/" + minPlayers() + "명"
-                + (games.containsKey(k) ? " · 지금 판이 끝나면 시작" : "") + ")");
-        for (UUID u : queues.get(k)) {
-            Player q = Bukkit.getPlayer(u);
-            if (q != null && q != p) q.sendActionBar(Text.c("&b" + p.getName() + "&f님이 " + k.korean + " 대기열에 들어왔어요 &7(" + n + "명)"));
+        if (r.members.contains(p.getUniqueId())) {
+            openRoom(p, r);
+            return;
         }
-        if (n == minPlayers() && !games.containsKey(k))
-            broadcastAll("&b[미니게임] &f" + k.korean + " 인원이 모였어요! &7" + countdownSec() + "초 뒤 시작 · 같이 하려면 &f/미니게임");
+        if (!r.open && !r.invited.contains(p.getUniqueId())) {
+            plugin.msg(p, "&b[미니게임] &c비공개 방이에요. 방장에게 초대를 받아야 들어갈 수 있어요.");
+            return;
+        }
+        if (r.game != null) {
+            plugin.msg(p, "&b[미니게임] &c지금 게임 중인 방이에요. 끝나고 다시 눌러 주세요.");
+            return;
+        }
+        if (r.members.size() >= maxPlayers()) {
+            plugin.msg(p, "&b[미니게임] &c방이 꽉 찼어요. (" + maxPlayers() + "명)");
+            return;
+        }
+        String why = canPlay(p);
+        if (why != null) {
+            plugin.msg(p, "&b[미니게임] &c" + why);
+            return;
+        }
+        leaveRoom(p, false);
+        r.members.add(p.getUniqueId());
+        r.invited.remove(p.getUniqueId());
+        roomOf.put(p.getUniqueId(), r);
+        for (UUID u : r.members) msg(u, "&b[미니게임] &f" + p.getName() + " 님이 " + r.id + "번 방에 들어왔어요. &7(" + r.members.size() + "명)");
+        openRoom(p, r);
+        refreshRoomViews(r);
     }
 
-    public void leaveQueue(Player p) {
-        boolean any = false;
-        for (Kind k : Kind.values()) any |= queues.get(k).remove(p.getUniqueId());
-        if (any) plugin.msg(p, "&b[미니게임] &7대기열에서 나왔어요.");
+    /** 방 나가기 (방장이면 다음 사람이 방장, 아무도 없으면 방 닫기) */
+    public void leaveRoom(Player p, boolean tell) {
+        Room r = roomOf.remove(p.getUniqueId());
+        if (r == null) return;
+        if (r.game != null && in(p)) leaveGame(p, false);
+        r.members.remove(p.getUniqueId());
+        if (tell) plugin.msg(p, "&b[미니게임] &7" + r.id + "번 방에서 나왔어요.");
+        if (r.members.isEmpty()) {
+            rooms.remove(r.id);
+            return;
+        }
+        if (p.getUniqueId().equals(r.host)) {
+            r.host = r.members.iterator().next();
+            msg(r.host, "&b[미니게임] &f방장이 나가서 당신이 새 방장이에요.");
+        }
+        for (UUID u : r.members) msg(u, "&7[미니게임] " + p.getName() + " 님이 방을 나갔어요. (" + r.members.size() + "명)");
+        refreshRoomViews(r);
     }
 
-    private void tickQueues() {
-        for (Kind k : Kind.values()) {
-            LinkedHashSet<UUID> q = queues.get(k);
-            q.removeIf(u -> {
-                Player p = Bukkit.getPlayer(u);
-                return p == null || canJoin(p, k) != null;
-            });
-            if (games.containsKey(k) || q.size() < minPlayers()) {
-                if (countdown.remove(k) != null && !games.containsKey(k))
-                    for (UUID u : q) msg(u, "&b[미니게임] &7인원이 모자라서 시작을 멈췄어요. &8(" + q.size() + "/" + minPlayers() + ")");
+    /** 공개 방: 전체 채팅에 "누르면 참여" 메시지 */
+    private void advertise(Room r, boolean quiet) {
+        if (!r.open) return;
+        long now = System.currentTimeMillis();
+        if (now - r.lastAd < 30000) {
+            if (!quiet) msg(r.host, "&7홍보는 " + ((30000 - (now - r.lastAd) + 999) / 1000) + "초 뒤에 다시 할 수 있어요.");
+            return;
+        }
+        r.lastAd = now;
+        Player h = Bukkit.getPlayer(r.host);
+        String host = h == null ? "?" : h.getName();
+        net.kyori.adventure.text.Component join = Text.c("&a&l[참여하기]")
+                .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/미니게임 참여 " + r.id))
+                .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Text.c("&f눌러서 " + r.id + "번 방 들어가기")));
+        net.kyori.adventure.text.Component line = Text.c("&b[미니게임] &f" + host + " 님의 &e" + r.kind.korean + " &f방"
+                + (r.map.isEmpty() ? "" : " &7(맵 " + r.map + ")") + " &7" + r.members.size() + "/" + maxPlayers() + "명 ").append(join);
+        for (Player p : Bukkit.getOnlinePlayers()) if (!r.members.contains(p.getUniqueId())) p.sendMessage(line);
+    }
+
+    private void invite(Player host, String name) {
+        Room r = roomOf.get(host.getUniqueId());
+        if (r == null || !r.host.equals(host.getUniqueId())) {
+            plugin.msg(host, "&b[미니게임] &c방장만 초대할 수 있어요.");
+            return;
+        }
+        Player t = Bukkit.getPlayerExact(name);
+        if (t == null) {
+            plugin.msg(host, "&b[미니게임] &c" + name + " 님은 접속해 있지 않아요.");
+            return;
+        }
+        if (r.members.contains(t.getUniqueId())) {
+            plugin.msg(host, "&b[미니게임] &7이미 방에 있어요.");
+            return;
+        }
+        r.invited.add(t.getUniqueId());
+        net.kyori.adventure.text.Component yes = Text.c("&a&l[수락]")
+                .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/미니게임 참여 " + r.id))
+                .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Text.c("&f눌러서 들어가기")));
+        t.sendMessage(Text.c("&b[미니게임] &f" + host.getName() + " 님이 &e" + r.kind.korean + " &f방에 초대했어요! ").append(yes));
+        t.playSound(t.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.2f, 1.4f);
+        plugin.msg(host, "&b[미니게임] &f" + t.getName() + " 님을 초대했어요.");
+    }
+
+    private void kick(Player host, Room r, UUID target) {
+        if (!r.host.equals(host.getUniqueId()) || target.equals(r.host) || r.game != null) return;
+        if (!r.members.remove(target)) return;
+        roomOf.remove(target);
+        r.invited.remove(target);
+        msg(target, "&b[미니게임] &c" + r.id + "번 방에서 내보내졌어요.");
+        for (UUID u : r.members) msg(u, "&7[미니게임] 한 명이 방에서 내보내졌어요. (" + r.members.size() + "명)");
+        refreshRoomViews(r);
+    }
+
+    /** 방장 시작 */
+    private void startRoom(Player host, Room r) {
+        if (!r.host.equals(host.getUniqueId())) return;
+        if (r.game != null) {
+            plugin.msg(host, "&c이미 게임 중이에요.");
+            return;
+        }
+        Arena ar = maps.get(r.kind).get(r.map);
+        if (ar == null || !ar.ready()) {
+            plugin.msg(host, "&b[미니게임] &c맵을 골라 주세요. &7(준비된 맵이 없으면 관리자에게 말해 주세요)");
+            return;
+        }
+        if (busy.containsKey(mapKey(r.kind, r.map))) {
+            plugin.msg(host, "&b[미니게임] &c다른 방이 그 맵에서 게임 중이에요. 다른 맵을 고르거나 잠깐 기다려 주세요.");
+            return;
+        }
+        List<Player> ps = new ArrayList<>();
+        for (UUID u : r.members) {
+            Player p = Bukkit.getPlayer(u);
+            if (p == null) continue;
+            String why = canPlay(p);
+            if (why != null) {
+                plugin.msg(host, "&c" + p.getName() + ": " + why);
                 continue;
             }
-            long now = System.currentTimeMillis();
-            Long at = countdown.get(k);
-            if (at == null) {
-                at = now + countdownSec() * 1000L;
-                countdown.put(k, at);
-            }
-            long left = (at - now + 999) / 1000;
-            for (UUID u : q) {
-                Player p = Bukkit.getPlayer(u);
-                if (p == null) continue;
-                p.sendActionBar(Text.c("&b" + k.korean + " &f" + left + "초 뒤 시작 &7(" + q.size() + "명 · 최대 " + maxPlayers() + ")"));
-                if (left <= 5) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.2f, 1.5f);
-            }
-            if (now >= at) {
-                countdown.remove(k);
-                begin(k);
-            }
+            ps.add(p);
         }
+        if (ps.size() < minPlayers()) {
+            plugin.msg(host, "&b[미니게임] &c" + minPlayers() + "명 이상 있어야 시작할 수 있어요. &7(지금 " + ps.size() + "명)");
+            return;
+        }
+        for (Player p : ps) p.closeInventory();
+        begin(r, ar, ps);
     }
 
     // ------------------------------------------------------------------ 시작
 
-    private void begin(Kind k) {
-        Arena ar = arenas.get(k);
-        List<Player> ps = new ArrayList<>();
-        for (UUID u : new ArrayList<>(queues.get(k))) {
-            if (ps.size() >= maxPlayers()) break;
-            Player p = Bukkit.getPlayer(u);
-            if (p != null && canJoin(p, k) == null) ps.add(p);
-        }
-        if (ps.size() < minPlayers() || !ar.ready()) return;
-        for (Player p : ps) queues.get(k).remove(p.getUniqueId());
-
+    private void begin(Room room, Arena ar, List<Player> ps) {
+        Kind k = room.kind;
         Game g = new Game(k, ar);
-        games.put(k, g);
+        g.room = room;
+        g.mapKey = mapKey(k, room.map);
+        room.game = g;
+        busy.put(g.mapKey, g);
         List<Pl> all = new ArrayList<>();
         for (Player p : ps) {
             Pl pl = new Pl(p);
@@ -933,7 +1068,8 @@ public final class MiniGames implements TabExecutor, Listener {
         if (g.fast != null) g.fast.cancel();
         for (Pl pl : g.players.values()) undisguise(g, pl, Bukkit.getPlayer(pl.id));
         g.over = true;
-        games.remove(g.kind, g);
+        busy.remove(g.mapKey, g);
+        if (g.room != null && g.room.game == g) g.room.game = null;
         for (Pl pl : g.players.values()) {
             byPlayer.remove(pl.id);
             Player p = Bukkit.getPlayer(pl.id);
@@ -942,6 +1078,10 @@ public final class MiniGames implements TabExecutor, Listener {
             restoreIfSaved(p);
         }
         if (now) plugin.getLogger().info("[미니게임] " + g.kind.korean + " 판을 정리했어요.");
+        else if (g.room != null && rooms.containsKey(g.room.id)) {
+            for (UUID u : g.room.members)
+                msg(u, "&b[미니게임] &7방으로 돌아왔어요. 한 판 더 하려면 &f/미니게임");
+        }
     }
 
     private void leaveGame(Player p, boolean quit) {
@@ -1120,7 +1260,6 @@ public final class MiniGames implements TabExecutor, Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
-        for (Kind k : Kind.values()) queues.get(k).remove(p.getUniqueId());
         if (in(p)) {
             Game g = byPlayer.get(p.getUniqueId());
             if (g != null && g.bar != null) p.hideBossBar(g.bar);
@@ -1128,6 +1267,7 @@ public final class MiniGames implements TabExecutor, Listener {
             p.getInventory().clear();
             leaveGame(p, true);
         }
+        leaveRoom(p, false);
     }
 
     @EventHandler
@@ -1143,6 +1283,9 @@ public final class MiniGames implements TabExecutor, Listener {
 
     private static final class Holder implements InventoryHolder {
         Inventory inv;
+        Room room; // null = 방 목록
+        final Map<Integer, UUID> heads = new HashMap<>();
+        final Map<Integer, Integer> roomSlots = new HashMap<>();
 
         @Override
         public Inventory getInventory() {
@@ -1150,55 +1293,159 @@ public final class MiniGames implements TabExecutor, Listener {
         }
     }
 
+    /** /미니게임: 내 방이 있으면 내 방, 없으면 방 목록 */
     public void open(Player p) {
+        Room mine = roomOf.get(p.getUniqueId());
+        if (mine != null) {
+            openRoom(p, mine);
+            return;
+        }
         Holder h = new Holder();
-        Inventory inv = Bukkit.createInventory(h, 27, Text.c("&8미니게임"));
+        Inventory inv = Bukkit.createInventory(h, 54, Text.c("&8미니게임 방 목록"));
         h.inv = inv;
         ItemStack pane = Text.item(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
-        for (int i = 0; i < 27; i++) inv.setItem(i, pane);
-        int[] slots = {11, 15};
-        Kind[] ks = Kind.values();
-        for (int i = 0; i < ks.length; i++) {
-            Kind k = ks[i];
-            boolean in = queues.get(k).contains(p.getUniqueId());
+        for (int i = 45; i < 54; i++) inv.setItem(i, pane);
+        int slot = 0;
+        for (Room r : rooms.values()) {
+            if (slot >= 45) break;
+            boolean canSee = r.open || r.invited.contains(p.getUniqueId());
+            if (!canSee) continue;
+            Player host = Bukkit.getPlayer(r.host);
             List<String> lore = new ArrayList<>();
-            if (k == Kind.SNOW) {
-                lore.add("&7빨강 · 파랑 팀으로 나눠 눈덩이 싸움");
-                lore.add("&7많이 맞힌 팀이 승리 · 3번 맞으면 잠깐 아웃");
-            } else {
-                lore.add("&7블럭으로 변신해서 숨어요! 가만히 3초면 고정");
-                lore.add("&7들키면 나도 술래 · 4분 버티면 숨는 사람 승리");
-            }
+            lore.add("&7방장: &f" + (host == null ? "?" : host.getName()));
+            lore.add("&7맵: &f" + (r.map.isEmpty() ? "없음" : r.map));
+            lore.add("&7인원: &f" + r.members.size() + "/" + maxPlayers());
+            lore.add(r.open ? "&a공개" : "&e비공개 &7(초대받음)");
             lore.add("");
-            lore.add("&f대기 " + queues.get(k).size() + "명 &7(최소 " + minPlayers() + " · 최대 " + maxPlayers() + ")");
-            if (games.containsKey(k)) lore.add("&e지금 " + games.get(k).players.size() + "명이 하는 중");
-            if (!arenas.get(k).ready()) lore.add("&c경기장 준비 중");
-            lore.add("&6보상: 참가 " + Text.money(joinGold()) + "G · 승리 +" + Text.money(winGold()) + "G · MVP 플라이 " + mvpFly() + "분");
-            lore.add("&8오늘 보상 " + playedToday(p.getUniqueId()) + "/" + dailyLimit() + "판");
-            lore.add("");
-            lore.add(in ? "&c클릭해서 대기열 나가기" : "&a클릭해서 대기열 들어가기");
-            ItemStack it = Text.item(k.icon, (in ? "&a✔ " : "&b") + k.korean, lore);
-            if (in) {
-                ItemMeta m = it.getItemMeta();
-                m.setEnchantmentGlintOverride(true);
-                it.setItemMeta(m);
-            }
-            inv.setItem(slots[i], it);
+            lore.add(r.game != null ? "&c게임 중" : "&a클릭해서 들어가기");
+            inv.setItem(slot, Text.item(r.kind.icon, "&b" + r.id + "번 방 &7· &f" + r.kind.korean, lore));
+            h.roomSlots.put(slot, r.id);
+            slot++;
         }
+        if (slot == 0) inv.setItem(22, Text.item(Material.GRAY_DYE, "&7열린 방이 없어요", List.of("&7아래에서 방을 만들어 보세요!")));
+        inv.setItem(49, Text.item(Material.EMERALD, "&a방 만들기", List.of("&7눈싸움 · 숨바꼭질 중 골라서 방을 만들어요",
+                "&6보상: 참가 " + Text.money(joinGold()) + "G · 승리 +" + Text.money(winGold()) + "G · MVP 플라이 " + mvpFly() + "분",
+                "&8오늘 보상 " + playedToday(p.getUniqueId()) + "/" + dailyLimit() + "판")));
         p.openInventory(inv);
+    }
+
+    private void openRoom(Player p, Room r) {
+        Holder h = new Holder();
+        h.room = r;
+        boolean host = r.host.equals(p.getUniqueId());
+        Inventory inv = Bukkit.createInventory(h, 54, Text.c("&8" + r.id + "번 방 · " + r.kind.korean));
+        h.inv = inv;
+        ItemStack pane = Text.item(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
+        for (int i = 0; i < 9; i++) inv.setItem(i, pane);
+        for (int i = 45; i < 54; i++) inv.setItem(i, pane);
+        String hostOnly = host ? "&e클릭해서 바꾸기" : "&8방장만 바꿀 수 있어요";
+        inv.setItem(1, Text.item(r.kind.icon, "&b게임: &f" + r.kind.korean, List.of(
+                r.kind == Kind.SNOW ? "&7팀을 나눠 눈덩이 싸움 (5분)" : "&7블럭으로 변신해서 숨기 (숨기 30초 + 찾기 4분)", "", hostOnly)));
+        List<String> ml = new ArrayList<>();
+        List<String> ready = readyMaps(r.kind);
+        if (ready.isEmpty()) ml.add("&c준비된 맵이 없어요 (관리자 설정 필요)");
+        for (String m : ready) ml.add((m.equals(r.map) ? "&a▶ " : "&7  ") + m + (busy.containsKey(mapKey(r.kind, m)) ? " &c(사용 중)" : ""));
+        ml.add("");
+        ml.add(hostOnly);
+        inv.setItem(3, Text.item(Material.FILLED_MAP, "&b맵: &f" + (r.map.isEmpty() ? "없음" : r.map), ml));
+        inv.setItem(5, Text.item(r.open ? Material.LIME_DYE : Material.GRAY_DYE, r.open ? "&a공개 방" : "&e비공개 방",
+                List.of(r.open ? "&7전체 채팅에 '참여하기'가 올라가요" : "&7초대한 사람만 들어올 수 있어요", "", hostOnly)));
+        inv.setItem(7, Text.item(Material.WRITABLE_BOOK, "&b초대하기", List.of("&7닉네임을 입력해서 초대해요", "&8/미니게임 초대 <닉>",
+                "", host ? "&e클릭해서 초대" : "&8방장만 초대할 수 있어요")));
+        int slot = 9;
+        for (UUID u : r.members) {
+            if (slot >= 45) break;
+            Player m = Bukkit.getPlayer(u);
+            String name = m == null ? "?" : m.getName();
+            ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+            org.bukkit.inventory.meta.SkullMeta sm = (org.bukkit.inventory.meta.SkullMeta) head.getItemMeta();
+            if (m != null) sm.setOwningPlayer(m);
+            sm.displayName(Text.c((u.equals(r.host) ? "&6★ " : "&f") + name));
+            List<net.kyori.adventure.text.Component> lo = new ArrayList<>();
+            lo.add(Text.c(u.equals(r.host) ? "&6방장" : "&7참가자"));
+            if (host && !u.equals(r.host) && r.game == null) lo.add(Text.c("&c클릭해서 내보내기"));
+            sm.lore(lo);
+            head.setItemMeta(sm);
+            inv.setItem(slot, head);
+            h.heads.put(slot, u);
+            slot++;
+        }
+        if (r.game != null) inv.setItem(49, Text.item(Material.CLOCK, "&e게임 중...", List.of("&7끝나면 이 방으로 돌아와요")));
+        else if (host) inv.setItem(49, Text.item(Material.LIME_CONCRETE, "&a&l시작", List.of("&7" + minPlayers() + "명 이상이면 시작할 수 있어요",
+                "&7지금 " + r.members.size() + "명")));
+        else inv.setItem(49, Text.item(Material.YELLOW_CONCRETE, "&e방장이 시작하기를 기다리는 중", List.of("&7지금 " + r.members.size() + "명")));
+        if (r.open && host) inv.setItem(47, Text.item(Material.BELL, "&b다시 홍보하기", List.of("&7전체 채팅에 참여 메시지를 다시 올려요", "&830초마다")));
+        inv.setItem(51, Text.item(Material.BARRIER, "&c방 나가기", List.of()));
+        p.openInventory(inv);
+    }
+
+    private void refreshRoomViews(Room r) {
+        for (UUID u : r.members) {
+            Player p = Bukkit.getPlayer(u);
+            if (p != null && p.getOpenInventory().getTopInventory().getHolder() instanceof Holder h && h.room == r) openRoom(p, r);
+        }
     }
 
     @EventHandler
     public void onGuiClick(InventoryClickEvent e) {
-        if (!(e.getInventory().getHolder() instanceof Holder)) return;
+        if (!(e.getInventory().getHolder() instanceof Holder h)) return;
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != e.getInventory()) return;
-        Kind k = e.getRawSlot() == 11 ? Kind.SNOW : e.getRawSlot() == 15 ? Kind.TAG : null;
-        if (k == null) return;
-        if (queues.get(k).contains(p.getUniqueId())) leaveQueue(p);
-        else join(p, k);
+        int slot = e.getRawSlot();
         p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.2f, 1f);
-        open(p);
+        if (h.room == null) {
+            if (slot == 49) createRoom(p);
+            else if (h.roomSlots.containsKey(slot)) joinRoom(p, h.roomSlots.get(slot));
+            return;
+        }
+        Room r = h.room;
+        if (!rooms.containsKey(r.id) || !r.members.contains(p.getUniqueId())) {
+            p.closeInventory();
+            return;
+        }
+        boolean host = r.host.equals(p.getUniqueId());
+        switch (slot) {
+            case 1 -> {
+                if (!host || r.game != null) return;
+                r.kind = r.kind == Kind.SNOW ? Kind.TAG : Kind.SNOW;
+                List<String> ms = readyMaps(r.kind);
+                r.map = ms.isEmpty() ? "" : ms.get(0);
+                refreshRoomViews(r);
+            }
+            case 3 -> {
+                if (!host || r.game != null) return;
+                List<String> ms = readyMaps(r.kind);
+                if (ms.isEmpty()) return;
+                int i = ms.indexOf(r.map);
+                r.map = ms.get((i + 1) % ms.size());
+                refreshRoomViews(r);
+            }
+            case 5 -> {
+                if (!host) return;
+                r.open = !r.open;
+                if (r.open) advertise(r, true);
+                refreshRoomViews(r);
+            }
+            case 7 -> {
+                if (!host) return;
+                plugin.chat().ask(p, "&b[미니게임] &f초대할 사람의 닉네임을 입력하세요.", name -> invite(p, name.trim()),
+                        () -> { if (rooms.containsKey(r.id) && r.members.contains(p.getUniqueId())) openRoom(p, r); });
+            }
+            case 47 -> {
+                if (host) advertise(r, false);
+            }
+            case 49 -> {
+                if (host) startRoom(p, r);
+            }
+            case 51 -> {
+                leaveRoom(p, true);
+                p.closeInventory();
+            }
+            default -> {
+                UUID t = h.heads.get(slot);
+                if (t != null && host) kick(p, r, t);
+            }
+        }
     }
 
     @EventHandler
@@ -1212,21 +1459,28 @@ public final class MiniGames implements TabExecutor, Listener {
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
         if (cmd.getName().equals("미니게임관리")) return admin(s, a);
         if (!(s instanceof Player p)) return true;
-        if (a.length > 0 && a[0].equals("나가기")) {
-            if (in(p)) {
-                leaveGame(p, false);
-                plugin.msg(p, "&b[미니게임] &7게임에서 나왔어요. 보상은 없어요.");
-            } else leaveQueue(p);
-            return true;
-        }
-        if (a.length > 0) {
-            Kind k = Kind.of(a[0]);
-            if (k != null) {
-                join(p, k);
-                return true;
+        String sub = a.length > 0 ? a[0] : "";
+        switch (sub) {
+            case "나가기" -> {
+                if (in(p)) {
+                    leaveGame(p, false);
+                    plugin.msg(p, "&b[미니게임] &7게임에서 나왔어요. 보상은 없어요.");
+                } else leaveRoom(p, true);
             }
+            case "참여" -> {
+                try {
+                    joinRoom(p, Integer.parseInt(a[1]));
+                } catch (RuntimeException ex) {
+                    plugin.msg(p, "&7/미니게임 참여 <방 번호>");
+                }
+            }
+            case "초대" -> {
+                if (a.length < 2) plugin.msg(p, "&7/미니게임 초대 <닉네임>");
+                else invite(p, a[1]);
+            }
+            case "만들기" -> createRoom(p);
+            default -> open(p);
         }
-        open(p);
         return true;
     }
 
@@ -1237,80 +1491,79 @@ public final class MiniGames implements TabExecutor, Listener {
         }
         Kind k = a.length > 0 ? Kind.of(a[0]) : null;
         if (k == null) {
-            plugin.msg(s, "&b[미니게임 관리]");
-            plugin.msg(s, "&7/미니게임관리 눈싸움 <빨강시작|파랑시작|범위1|범위2|정보|시작|종료>");
-            plugin.msg(s, "&7/미니게임관리 숨바꼭질 <숨는사람시작|술래시작|범위1|범위2|정보|시작|종료>");
+            plugin.msg(s, "&b[미니게임 관리] &7맵은 게임마다 여러 개 만들 수 있어요");
+            plugin.msg(s, "&7/미니게임관리 눈싸움 <맵이름> <빨강시작|파랑시작|범위1|범위2|정보|삭제>");
+            plugin.msg(s, "&7/미니게임관리 숨바꼭질 <맵이름> <숨는사람시작|술래시작|범위1|범위2|정보|삭제>");
+            plugin.msg(s, "&7/미니게임관리 <게임> 목록 &8- 맵 목록");
             plugin.msg(s, "&8범위1 · 범위2 = 경기장 양쪽 끝 모서리 (밖으로 나가면 시작 위치로 돌아와요)");
             return true;
         }
-        Arena ar = arenas.get(k);
-        String sub = a.length > 1 ? a[1] : "정보";
+        LinkedHashMap<String, Arena> ms = maps.get(k);
+        if (a.length < 2 || a[1].equals("목록")) {
+            plugin.msg(s, "&b[" + k.korean + " 맵] &7" + ms.size() + "개");
+            for (Map.Entry<String, Arena> e : ms.entrySet())
+                plugin.msg(s, "&7- &f" + e.getKey() + " " + (e.getValue().ready() ? "&a준비 완료" : "&c설정 중")
+                        + (busy.containsKey(mapKey(k, e.getKey())) ? " &e(게임 중)" : ""));
+            return true;
+        }
+        String name = a[1];
+        if (name.contains(".") || name.contains(":") || name.length() > 16) {
+            plugin.msg(s, "&c맵 이름은 16자 이하, 점(.)과 콜론(:) 없이 정해 주세요.");
+            return true;
+        }
+        String sub = a.length > 2 ? a[2] : "정보";
         Player p = s instanceof Player pp ? pp : null;
+        if (sub.equals("삭제")) {
+            if (busy.containsKey(mapKey(k, name))) plugin.msg(s, "&c지금 게임 중인 맵이에요.");
+            else if (ms.remove(name) != null) {
+                saveArenas();
+                for (Room r : rooms.values()) if (r.kind == k && r.map.equals(name)) r.map = "";
+                plugin.msg(s, "&a" + k.korean + " 맵 " + name + " 을(를) 지웠어요.");
+            } else plugin.msg(s, "&c그런 맵이 없어요.");
+            return true;
+        }
+        Arena ar = ms.get(name);
+        boolean isNew = ar == null;
+        if (ar == null) ar = new Arena();
         switch (sub) {
             case "빨강시작", "도망자시작", "숨는사람시작" -> {
                 if (p == null) return true;
                 ar.a = p.getLocation();
-                saveArenas();
-                plugin.msg(s, "&a" + k.korean + " " + sub + " 위치를 여기로 정했어요.");
+                plugin.msg(s, "&a" + k.korean + " [" + name + "] " + sub + " 위치를 여기로 정했어요.");
             }
             case "파랑시작", "술래시작" -> {
                 if (p == null) return true;
                 ar.b = p.getLocation();
-                saveArenas();
-                plugin.msg(s, "&a" + k.korean + " " + sub + " 위치를 여기로 정했어요.");
+                plugin.msg(s, "&a" + k.korean + " [" + name + "] " + sub + " 위치를 여기로 정했어요.");
             }
             case "범위1" -> {
                 if (p == null) return true;
                 ar.min = p.getLocation().getBlock().getLocation();
-                saveArenas();
-                plugin.msg(s, "&a" + k.korean + " 경기장 모서리 1을 여기로 정했어요.");
+                plugin.msg(s, "&a" + k.korean + " [" + name + "] 모서리 1을 여기로 정했어요.");
             }
             case "범위2" -> {
                 if (p == null) return true;
                 ar.max = p.getLocation().getBlock().getLocation();
-                saveArenas();
-                plugin.msg(s, "&a" + k.korean + " 경기장 모서리 2를 여기로 정했어요.");
-            }
-            case "시작" -> {
-                if (games.containsKey(k)) plugin.msg(s, "&c이미 진행 중이에요.");
-                else if (queues.get(k).size() < 2) plugin.msg(s, "&c대기열에 2명 이상 있어야 해요.");
-                else {
-                    // 관리자 강제 시작: 지금 대기열 인원으로 (2명부터)
-                    countdown.remove(k);
-                    forceBegin(k);
-                    plugin.msg(s, games.containsKey(k) ? "&a" + k.korean + " 을(를) 바로 시작했어요." : "&c시작하지 못했어요. 경기장 설정을 확인해 주세요.");
-                }
-            }
-            case "종료" -> {
-                Game g = games.get(k);
-                if (g == null) plugin.msg(s, "&c진행 중인 판이 없어요.");
-                else {
-                    for (Pl pl : g.players.values()) msg(pl.id, "&b[미니게임] &7관리자가 판을 끝냈어요. 보상은 없어요.");
-                    g.over = true;
-                    end(g, true);
-                }
+                plugin.msg(s, "&a" + k.korean + " [" + name + "] 모서리 2를 여기로 정했어요.");
             }
             default -> {
-                plugin.msg(s, "&b[" + k.korean + " 경기장]");
+                if (isNew) {
+                    plugin.msg(s, "&c그런 맵이 없어요. &7위치를 하나 정하면 새 맵이 만들어져요.");
+                    return true;
+                }
+                plugin.msg(s, "&b[" + k.korean + " 맵: " + name + "]");
                 String[] nm = k == Kind.SNOW ? new String[]{"빨강시작", "파랑시작"} : new String[]{"숨는사람시작", "술래시작"};
                 plugin.msg(s, "&7" + nm[0] + ": " + loc(ar.a) + " &7· " + nm[1] + ": " + loc(ar.b));
                 plugin.msg(s, "&7범위: " + loc(ar.min) + " &7~ " + loc(ar.max));
                 if (ar.ready() && (!ar.inside(ar.a) || !ar.inside(ar.b))) plugin.msg(s, "&c시작 위치가 범위 밖에 있어요! 범위를 다시 정해 주세요.");
                 plugin.msg(s, ar.ready() ? "&a준비 완료" : "&c아직 준비 안 됨 (위치 4개를 모두 정해 주세요)");
+                return true;
             }
         }
+        ms.put(name, ar);
+        saveArenas();
+        if (ar.ready()) plugin.msg(s, ar.inside(ar.a) && ar.inside(ar.b) ? "&a이 맵은 준비 완료예요!" : "&c시작 위치가 범위 밖에 있어요! 확인해 주세요.");
         return true;
-    }
-
-    /** 관리자 시작: 최소 인원 무시 */
-    private void forceBegin(Kind k) {
-        int old = plugin.getConfig().getInt("minigame.min-players", 4);
-        plugin.getConfig().set("minigame.min-players", 2);
-        try {
-            begin(k);
-        } finally {
-            plugin.getConfig().set("minigame.min-players", old);
-        }
     }
 
     private static String loc(Location l) {
@@ -1322,21 +1575,21 @@ public final class MiniGames implements TabExecutor, Listener {
         if (p != null) plugin.msg(p, s);
     }
 
-    private void broadcastAll(String s) {
-        for (Player p : Bukkit.getOnlinePlayers()) plugin.msg(p, s);
-    }
-
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> out = new ArrayList<>();
         if (cmd.getName().equals("미니게임")) {
-            if (a.length == 1) out.addAll(List.of("눈싸움", "숨바꼭질", "나가기"));
+            if (a.length == 1) out.addAll(List.of("만들기", "초대", "참여", "나가기"));
+            else if (a.length == 2 && a[0].equals("초대")) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
         } else if (s.hasPermission("chplay.admin")) {
+            Kind k = a.length > 0 ? Kind.of(a[0]) : null;
             if (a.length == 1) out.addAll(List.of("눈싸움", "숨바꼭질"));
-            else if (a.length == 2) {
-                Kind k = Kind.of(a[0]);
-                if (k == Kind.SNOW) out.addAll(List.of("빨강시작", "파랑시작", "범위1", "범위2", "정보", "시작", "종료"));
-                else if (k == Kind.TAG) out.addAll(List.of("숨는사람시작", "술래시작", "범위1", "범위2", "정보", "시작", "종료"));
+            else if (a.length == 2 && k != null) {
+                out.add("목록");
+                out.addAll(maps.get(k).keySet());
+            } else if (a.length == 3 && k != null) {
+                if (k == Kind.SNOW) out.addAll(List.of("빨강시작", "파랑시작", "범위1", "범위2", "정보", "삭제"));
+                else out.addAll(List.of("숨는사람시작", "술래시작", "범위1", "범위2", "정보", "삭제"));
             }
         }
         String cur = a.length == 0 ? "" : a[a.length - 1];

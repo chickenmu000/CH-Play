@@ -510,9 +510,9 @@ lottery:
 
 # 미니게임 (눈싸움 · 블럭 숨바꼭질). 경기장은 /미니게임관리
 minigame:
-  min-players: 4
+  # 방에서 시작할 수 있는 최소 인원 · 방 최대 인원
+  min-players: 2
   max-players: 12
-  countdown: 30
   join-gold: 1000
   win-gold: 3000
   mvp-fly-minutes: 10
