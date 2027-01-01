@@ -1,11 +1,15 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '3.19.1'
+version: '3.19.2'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  위키:
+    description: 치킨월드 위키 링크
+    usage: /위키
+    aliases: [wiki, dnlzl]
   팁관리:
     description: 전체 채팅 팁 메시지 관리 (관리자)
     usage: /팁관리 [목록|추가|삭제|시간|지금|리로드]

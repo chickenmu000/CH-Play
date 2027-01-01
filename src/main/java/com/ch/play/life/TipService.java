@@ -65,7 +65,8 @@ public final class TipService implements TabExecutor {
             "&f/장비이름 &7으로 손에 든 장비 이름을 바꿀 수 있어요.",
             "&f/스탯 &7에서 지금 내 능력치를 한눈에 볼 수 있어요.",
             "&7스킬창은 &fY키&7로 열려요. 스킬 이펙트 · 소리는 &f/설정 &7에서 조절해요.",
-            "&7연구소에서 '원격 작업장 확인'을 배우면 &f/작업장목록 &7으로 모든 작업장을 한 번에 봐요.");
+            "&7연구소에서 '원격 작업장 확인'을 배우면 &f/작업장목록 &7으로 모든 작업장을 한 번에 봐요.",
+            "&7모르는 게 있으면 &f/위키 &7를 눌러 치킨월드 위키를 열어 보세요!");
 
     private static final Pattern CMD = Pattern.compile("/[^\\s&§]+");
 
@@ -92,7 +93,7 @@ public final class TipService implements TabExecutor {
             List<String> all = new ArrayList<>(DEFAULTS);
             all.addAll(EXTRA);
             y.set("tips", all);
-            y.set("tips-v2", true);
+            y.set("tips-v3", true);
             try {
                 y.save(file);
             } catch (IOException e) {
@@ -100,11 +101,11 @@ public final class TipService implements TabExecutor {
             }
         }
         YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
-        if (!y.getBoolean("tips-v2", false)) {
+        if (!y.getBoolean("tips-v3", false)) {
             List<String> l = new ArrayList<>(y.getStringList("tips"));
             for (String t : EXTRA) if (!l.contains(t)) l.add(t);
             y.set("tips", l);
-            y.set("tips-v2", true);
+            y.set("tips-v3", true);
             try {
                 y.save(file);
             } catch (IOException e) {

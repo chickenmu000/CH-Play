@@ -412,6 +412,14 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(fishMedals, this);
         PluginCommand medalCmd = getCommand("낚시메달");
         if (medalCmd != null) { medalCmd.setExecutor(fishMedals); medalCmd.setTabCompleter(fishMedals); }
+        PluginCommand wikiCmd = getCommand("위키");
+        if (wikiCmd != null) wikiCmd.setExecutor((sender, c, l, a) -> {
+            String url = getConfig().getString("wiki-url", "https://chicken-5.gitbook.io/chicken-docs");
+            sender.sendMessage(Text.c("&b[위키] &f치킨월드 위키 ").append(Text.c("&e&n여기를 눌러서 열기")
+                    .clickEvent(net.kyori.adventure.text.event.ClickEvent.openUrl(url))
+                    .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Text.c("&7" + url)))));
+            return true;
+        });
         tips = new com.ch.play.life.TipService(this);
         tips.load();
         PluginCommand tipCmd = getCommand("팁관리");

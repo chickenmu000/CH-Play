@@ -520,3 +520,6 @@ minigame:
   taunt-gold: 200
   # 하루에 보상 받는 판 수 (0 = 제한 없음)
   daily-reward-limit: 5
+
+# /위키 가 여는 주소
+wiki-url: "https://chicken-5.gitbook.io/chicken-docs"
