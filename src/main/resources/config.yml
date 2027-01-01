@@ -507,3 +507,14 @@ lottery:
   attend-fly-minutes: 30
   # 상품을 하나도 안 넣었을 때 주는 골드
   default-gold: 10000
+
+# 미니게임 (눈싸움 · 술래잡기). 경기장은 /미니게임관리
+minigame:
+  min-players: 4
+  max-players: 12
+  countdown: 30
+  join-gold: 1000
+  win-gold: 3000
+  mvp-fly-minutes: 10
+  # 하루에 보상 받는 판 수 (0 = 제한 없음)
+  daily-reward-limit: 5

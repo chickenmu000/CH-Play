@@ -166,11 +166,21 @@ public final class FlyService implements TabExecutor, Listener {
         if (was && feather) p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 100, 0, false, false, true));
     }
 
+    /** 미니게임 등에서 끄기 */
+    public void forceOff(Player p) {
+        if (on.contains(p.getUniqueId())) stop(p, false);
+        else if (managed(p)) {
+            p.setFlying(false);
+            p.setAllowFlight(false);
+        }
+    }
+
     // ------------------------------------------------------------------ 1초마다
 
     private void tick() {
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (!managed(p)) continue;
+            if (plugin.miniGames() != null && plugin.miniGames().playing(p)) continue;
             UUID id = p.getUniqueId();
             boolean zone = inZone(p);
             if (on.contains(id)) {

@@ -412,6 +412,19 @@ public final class CHPlay extends JavaPlugin {
         getServer().getPluginManager().registerEvents(fishMedals, this);
         PluginCommand medalCmd = getCommand("낚시메달");
         if (medalCmd != null) { medalCmd.setExecutor(fishMedals); medalCmd.setTabCompleter(fishMedals); }
+        miniGames = new com.ch.play.mini.MiniGames(this);
+        miniGames.load();
+        getServer().getPluginManager().registerEvents(miniGames, this);
+        for (String mg : new String[]{"미니게임", "미니게임관리"}) {
+            PluginCommand pc = getCommand(mg);
+            if (pc != null) { pc.setExecutor(miniGames); pc.setTabCompleter(miniGames); }
+        }
+        try {
+            com.ch.rpgcore.api.Suppress.set(pl -> miniGames.playing(pl));
+        } catch (Throwable t) {
+            getLogger().warning("CH-RPGcore 가 예전 버전이라 미니게임 중 스킬 막기가 꺼져 있어요: " + t);
+        }
+        miniGames.start();
         lottery = new com.ch.play.mini.Lottery(this);
         lottery.load();
         lottery.start();
@@ -603,6 +616,7 @@ public final class CHPlay extends JavaPlugin {
         }
         if (tech != null) tech.saveAll();
         if (daily != null) daily.saveAll();
+        if (miniGames != null) miniGames.shutdown();
         if (fly != null) fly.shutdown();
         if (fishContest != null) fishContest.shutdown();
         if (lottery != null) lottery.shutdown();
@@ -714,6 +728,8 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.mini.Lottery lottery;
     public com.ch.play.mini.FishContest fishContest() { return fishContest; }
     private com.ch.play.mini.FishMedals fishMedals;
+    private com.ch.play.mini.MiniGames miniGames;
+    public com.ch.play.mini.MiniGames miniGames() { return miniGames; }
     public com.ch.play.mini.FishMedals fishMedals() { return fishMedals; }
     public com.ch.play.life.FlyService fly() { return fly; }
     public com.ch.play.fish.FishService fishing() { return fishing; }

@@ -1,11 +1,18 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '3.15.0'
+version: '3.16.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  미니게임:
+    description: 미니게임 (눈싸움 · 술래잡기)
+    usage: /미니게임 [눈싸움|술래잡기|나가기]
+  미니게임관리:
+    description: 미니게임 경기장 설정 (관리자)
+    usage: /미니게임관리 <눈싸움|술래잡기> <...>
+    permission: chplay.admin
   낚시메달:
     description: 낚시 메달 교환소
     usage: /낚시메달
