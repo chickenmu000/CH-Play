@@ -50,12 +50,8 @@ public final class RecipeRegistry {
             }
             recipes.put(id, r);
         }
-        feedV1 = y.getBoolean("_feed-v1", false);
-        if (!feedV1) {
-            addFeeds();
-            feedV1 = true;
-            save();
-        }
+        feedV1 = true;
+        removeFeeds();
         if (!y.getBoolean("_golden-v1", false) || !f.exists()) {
             // 밀 · 빵 재료 → 황금 밀
             for (CraftRecipe r : recipes.values()) r.ingredients.replaceAll(it ->
@@ -108,6 +104,7 @@ public final class RecipeRegistry {
 
     /** 펠먹이 올리기: 중급(하급 제작대) · 고급(중급) · 최고급(상급) */
     private void addFeeds() {
+        if (true) return; // 펠먹이는 없앴어요
         Object[][] fs = {
                 {"중급펠먹이", 2, 1, 30, new ItemStack[]{Materials.palFeed(1, 3), Materials.goldenWheat(2)}},
                 {"고급펠먹이", 3, 2, 45, new ItemStack[]{Materials.palFeed(2, 3), new ItemStack(Material.GOLDEN_CARROT, 1)}},

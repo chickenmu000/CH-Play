@@ -93,10 +93,10 @@ public final class StationNet {
             String name = op != null && !op.nick.isEmpty() ? op.nick : pt == null ? w.type() : pt.name;
             int lv = svc.level(w, t);
             double h = st.hunger(w.pal());
-            String state = h <= 0 ? "배고파요! " + Materials.FEED_NAME[plugin.food().needTier(pt, op)] + " 먹이 이상" : op != null && op.sleeping ? "zZ 자는 중"
+            String state = h <= 0 ? "배고파요! 음식통에 황금 밀" : op != null && op.sleeping ? "zZ 자는 중"
                     : lv < t.level ? "레벨 부족" : st.full ? "보관함 가득" : st.blocked != null ? "쉬는 중" : ranch ? "목장에서 노는 중" : t.work.korean + " 중";
             String sub = (ranch && pt != null ? "생산: " + pt.ranchText() : t.work.korean + " Lv " + lv + " · 속도 x" + Text.money(StationService.speed(lv)))
-                    + " · 먹이 " + Materials.FEED_NAME[plugin.food().needTier(pt, op)] + "↑";
+                    + " · 먹이 황금 밀";
             workers.add(c(w.pal().toString()) + F + c(name) + F + c(pt == null ? "" : CaptureService.iconSpec(pt)) + F + c(sub)
                     + F + (int) Math.ceil(h) + F + (op == null ? 100 : com.ch.play.pal.FatigueService.stamina(op)) + F + c(state)
                     + F + (plugin.pets().boost(w.pal()) > 1 ? "1" : "0") + F + (plugin.cooking().buff(w.pal()) > 1 ? "1" : "0"));

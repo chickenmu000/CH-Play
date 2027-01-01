@@ -78,11 +78,7 @@ public final class ItemDbService implements Listener, TabExecutor {
                 () -> Materials.abyssEssence(1)))
             add.accept("재료", s);
         // 펠
-        add.accept("펠", () -> Materials.palFeedLow(1));
-        for (int t = 1; t <= 3; t++) {
-            int tt = t;
-            add.accept("펠", () -> Materials.palFeed(tt, 1));
-        }
+        add.accept("펠", () -> Materials.goldenWheat(1));
         if (plugin.pals() != null)
             plugin.pals().spheres().values().stream().sorted(Comparator.comparingInt(s -> s.tier))
                     .forEach(sp -> add.accept("펠", () -> plugin.pals().sphereItem(sp, 1)));

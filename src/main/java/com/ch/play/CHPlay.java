@@ -398,6 +398,7 @@ public final class CHPlay extends JavaPlugin {
         daily.load();
         daily.start();
         getServer().getPluginManager().registerEvents(daily, this);
+        getServer().getPluginManager().registerEvents(new com.ch.play.station.FeedCleanup(this), this);
         fly = new com.ch.play.life.FlyService(this);
         fly.load();
         fly.start();

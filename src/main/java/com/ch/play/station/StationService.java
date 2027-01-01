@@ -731,8 +731,7 @@ public final class StationService {
             if (t == null) state = "&c?";
             else if (lv < t.level) state = "&c" + t.work.korean + " 레벨이 부족해요";
             else if (h <= 0) {
-                int need = plugin.food().needTier(pt, op);
-                state = "&c배고파요! " + com.ch.play.station.Materials.FEED_NAME[need] + " 먹이 이상 필요";
+                state = "&c배고파요! &7음식통에 황금 밀을 넣어 주세요";
             }
             else if (op != null && op.sleeping) state = "&9" + ZZ[(int) ((System.currentTimeMillis() / 1000) % ZZ.length)] + " 자는 중";
             else if (st.full) state = "&c보관함이 가득 찼어요";

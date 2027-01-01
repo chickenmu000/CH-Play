@@ -103,7 +103,7 @@ public final class StationRegistry {
             StationType g = types.get(WorkType.GATHER.korean + "_" + StationType.tierName(1));
             if (g != null) {
                 g.products.removeIf(pr -> pr.item != null && pr.item.getType() == Material.SWEET_BERRIES && !pr.item.hasItemMeta());
-                g.products.add(0, new StationType.Product(Materials.palFeedLow(1), 100));
+                g.products.add(0, new StationType.Product(Materials.goldenWheat(1), 100));
             }
             feedV1 = true;
             save();
@@ -116,7 +116,7 @@ public final class StationRegistry {
                 if (g == null) continue;
                 Material old = tier == 2 ? Material.SWEET_BERRIES : Material.GLOW_BERRIES;
                 g.products.removeIf(pr -> pr.item != null && pr.item.getType() == old && !pr.item.hasItemMeta());
-                g.products.add(0, new StationType.Product(Materials.palFeed(tier, 1), 100));
+                g.products.add(0, new StationType.Product(Materials.goldenWheat(tier == 3 ? 2 : 1), 100));
             }
             feedV2 = true;
             save();
@@ -143,6 +143,16 @@ public final class StationRegistry {
                 lum.products.add(new StationType.Product(Materials.ancientWood(1), 10));
             save();
         }
+        // 3.15.0: 펠먹이 없앰 → 작업장이 만들던 펠먹이는 황금 밀로 (한 번만)
+        if (!y.getBoolean("_feed-off", false)) {
+            for (StationType t : types.values())
+                for (int i = 0; i < t.products.size(); i++) {
+                    StationType.Product pr = t.products.get(i);
+                    int ft = Materials.feedTier(pr.item);
+                    if (ft > 0) t.products.set(i, new StationType.Product(Materials.goldenWheat(ft >= 3 ? 2 : 1), pr.chance));
+                }
+            save();
+        }
         // 2.60.0: 모든 작업장 펠 5칸 (한 번만)
         if (!y.getBoolean("_slots-5", false)) {
             for (StationType t : types.values()) t.slots = 5;
@@ -155,6 +165,7 @@ public final class StationRegistry {
         y.set("_craft-added", true);
         y.set("_slots-5", true);
         y.set("_mat-v2", true);
+        y.set("_feed-off", true);
         y.set("_ranch-added", true);
         if (feedV1) y.set("_feed-v1", true);
         if (feedV2) y.set("_feed-v2", true);
@@ -217,12 +228,12 @@ public final class StationRegistry {
         def(WorkType.MINING, "채광장", 3, Material.RAW_IRON, 1, 60, Material.RAW_GOLD, 1, 30, Material.DIAMOND, 1, 5);
 
         def(WorkType.GATHER, "채집장", 1);
-        types.get(WorkType.GATHER.korean + "_" + StationType.tierName(1)).products.add(new StationType.Product(Materials.palFeedLow(1), 100));
+        types.get(WorkType.GATHER.korean + "_" + StationType.tierName(1)).products.add(new StationType.Product(Materials.goldenWheat(1), 100));
         feedV1 = true;
         def(WorkType.GATHER, "채집장", 2, Material.APPLE, 1, 40);
-        types.get(WorkType.GATHER.korean + "_" + StationType.tierName(2)).products.add(0, new StationType.Product(Materials.palFeed(2, 1), 100));
+        types.get(WorkType.GATHER.korean + "_" + StationType.tierName(2)).products.add(0, new StationType.Product(Materials.goldenWheat(1), 100));
         def(WorkType.GATHER, "채집장", 3, Material.APPLE, 1, 60, Material.HONEYCOMB, 1, 20);
-        types.get(WorkType.GATHER.korean + "_" + StationType.tierName(3)).products.add(0, new StationType.Product(Materials.palFeed(3, 1), 100));
+        types.get(WorkType.GATHER.korean + "_" + StationType.tierName(3)).products.add(0, new StationType.Product(Materials.goldenWheat(2), 100));
         feedV2 = true;
 
         def(WorkType.FARM, "농장", 1);

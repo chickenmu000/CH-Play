@@ -403,7 +403,7 @@ public final class BreedService implements Listener {
         int n = 0;
         for (ItemStack it : p.getInventory().getContents()) {
             String id = it == null ? null : Materials.idOf(it);
-            if (id != null && id.startsWith("pal_feed")) n += it.getAmount();
+            if ("golden_wheat".equals(id)) n += it.getAmount();
         }
         return n;
     }
@@ -413,7 +413,7 @@ public final class BreedService implements Listener {
         for (int i = 0; i < inv.length && need > 0; i++) {
             ItemStack it = inv[i];
             String id = it == null ? null : Materials.idOf(it);
-            if (id == null || !id.startsWith("pal_feed")) continue;
+            if (!"golden_wheat".equals(id)) continue;
             int take = Math.min(need, it.getAmount());
             it.setAmount(it.getAmount() - take);
             p.getInventory().setItem(i, it.getAmount() <= 0 ? null : it);
@@ -441,7 +441,7 @@ public final class BreedService implements Listener {
         }
         int need = plugin.getConfig().getInt("breed.feed", 2);
         if (feedCount(p) < need) {
-            modMsg(p, "&c펠먹이가 " + need + "개 필요해요.");
+            modMsg(p, "&c황금 밀이 " + need + "개 필요해요.");
             return;
         }
         takeFeed(p, need);
@@ -620,7 +620,7 @@ public final class BreedService implements Listener {
                     : palIcon(b, List.of("", "&e클릭: 다시 고르기")));
             int need = plugin.getConfig().getInt("breed.feed", 2);
             int have = feedCount(viewer);
-            inv.setItem(14, Text.item(Material.WHEAT, (have >= need ? "&a" : "&c") + "펠먹이 " + need + "개", List.of("&7가방에서 자동으로 가져가요", "&7가진 수: &f" + have)));
+            inv.setItem(14, Text.item(Material.WHEAT, (have >= need ? "&a" : "&c") + "황금 밀 " + need + "개", List.of("&7가방에서 자동으로 가져가요", "&7가진 수: &f" + have)));
             boolean ok = a != null && b != null && a.type.equals(b.type) && have >= need;
             String time = "";
             if (a != null) {

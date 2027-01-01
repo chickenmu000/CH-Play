@@ -135,10 +135,9 @@ public final class Materials {
 
     public static ItemStack byId(String id, int n) {
         return switch (id) {
-            case "pal_feed_low", "하급펠먹이", "펠먹이" -> palFeed(1, n);
-            case "pal_feed_mid", "중급펠먹이" -> palFeed(2, n);
-            case "pal_feed_high", "고급펠먹이" -> palFeed(3, n);
-            case "pal_feed_best", "최고급펠먹이" -> palFeed(4, n);
+            // 펠먹이는 없앴어요: 예전 설정에 남아 있으면 황금 밀로
+            case "pal_feed_low", "하급펠먹이", "펠먹이", "pal_feed_mid", "중급펠먹이", "pal_feed_high", "고급펠먹이",
+                 "pal_feed_best", "최고급펠먹이" -> goldenWheat(n);
             case "tough_leather", "질긴가죽", "질긴_가죽" -> toughLeather(n);
             case "fiber", "섬유" -> fiber(n);
             case "steel", "강철" -> steel(n);
