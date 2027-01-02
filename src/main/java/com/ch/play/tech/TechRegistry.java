@@ -248,6 +248,7 @@ public final class TechRegistry {
         gatherOff = y.getBoolean("_gather-off-v1", false);
         ench1 = y.getBoolean("_enchant-v1", false);
         palGear1 = y.getBoolean("_palgear-v1", false);
+        gearLv2 = y.getBoolean("_gear-level-v2", false);
         breeder1 = y.getBoolean("_breeder-v1", false);
         rope1 = y.getBoolean("_rope-v1", false);
         matAdded = y.getBoolean("_mat-v1", false);
@@ -350,6 +351,7 @@ public final class TechRegistry {
         if (gatherOff) y.set("_gather-off-v1", true);
         if (ench1) y.set("_enchant-v1", true);
         if (palGear1) y.set("_palgear-v1", true);
+        if (gearLv2) y.set("_gear-level-v2", true);
         if (breeder1) y.set("_breeder-v1", true);
         if (rope1) y.set("_rope-v1", true);
         for (TechEntry e : entries.values()) {
@@ -473,6 +475,8 @@ public final class TechRegistry {
     private boolean benchAdded;
 
     private boolean palGear1;
+    /** 한 달 밸런스: 스피어 · 너클 해금 레벨 6 · 12 · 20 · 30 */
+    private boolean gearLv2;
     private boolean breeder1;
 
     private boolean rope1;
@@ -511,7 +515,7 @@ public final class TechRegistry {
     }
 
     /** 등급별: 필요 개척 레벨 · 연구 포인트 · 제작대 등급 */
-    private static final int[][] GEAR_TIER = {{1, 1, 1}, {8, 1, 1}, {16, 2, 2}, {25, 2, 2}, {35, 3, 3}};
+    private static final int[][] GEAR_TIER = {{1, 1, 1}, {6, 1, 1}, {12, 2, 2}, {20, 2, 2}, {30, 3, 3}};
 
     private static ItemStack[] sphereMats(int g) {
         return switch (g) {
@@ -605,6 +609,19 @@ public final class TechRegistry {
     public void postLoad() {
         campV1();
         palGearV1();
+        if (palGear1 && !gearLv2) {
+            gearLv2 = true;
+            int[] old = {1, 8, 16, 25, 35};
+            for (TechEntry e : entries.values()) {
+                if (!e.ref.startsWith("sphere:") && !e.ref.startsWith("knuckle:")) continue;
+                for (int g = 0; g < 5; g++)
+                    if (e.level == old[g]) {
+                        e.level = GEAR_TIER[g][0];
+                        break;
+                    }
+            }
+            save();
+        }
         if (!breeder1) {
             breeder1 = true;
             if (entries.values().stream().noneMatch(x -> x.ref.equals("pal_breeder"))) {

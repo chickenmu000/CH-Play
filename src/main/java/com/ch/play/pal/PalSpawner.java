@@ -22,7 +22,15 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class PalSpawner {
 
-    private static final double[] WEIGHT = {0, 50, 30, 12, 6, 2.5, 1};
+    private static final double[] DEFAULT_WEIGHT = {0, 45, 28, 14, 8, 4, 2};
+
+    /** 희귀도별 출현 가중치 (config pal.spawner.weights.1~6) · 유성우 밤엔 에픽 · 전설 × meteor-bonus */
+    private double weight(int rarity, boolean meteor) {
+        int r = Math.max(1, Math.min(6, rarity));
+        double w = plugin.getConfig().getDouble("pal.spawner.weights." + r, DEFAULT_WEIGHT[r]);
+        if (meteor && r >= 5) w *= plugin.getConfig().getDouble("pal.spawner.meteor-bonus", 3);
+        return Math.max(0, w);
+    }
 
     private final CHPlay plugin;
     private BukkitTask task;
@@ -73,7 +81,7 @@ public final class PalSpawner {
     }
 
     private boolean spawnNear(Player p) {
-        PalType t = pick();
+        PalType t = pick(plugin.meteor() != null && plugin.meteor().anyActive());
         if (t == null) return false;
         List<String> mobs = new ArrayList<>();
         for (String m : t.mobs()) if (Mythic.exists(m)) mobs.add(m);
@@ -84,7 +92,7 @@ public final class PalSpawner {
         return Mythic.spawn(mob, at) != null;
     }
 
-    private PalType pick() {
+    private PalType pick(boolean meteor) {
         List<PalType> list = new ArrayList<>();
         double sum = 0;
         Set<String> skip = new HashSet<>(plugin.getConfig().getStringList("pal.spawner.exclude"));
@@ -92,12 +100,12 @@ public final class PalSpawner {
         for (PalType t : plugin.pals().types().values()) {
             if (skip.contains(t.id) || t.mobs().isEmpty()) continue;
             list.add(t);
-            sum += WEIGHT[Math.max(1, Math.min(6, t.rarity))];
+            sum += weight(t.rarity, meteor);
         }
         if (list.isEmpty()) return null;
         double r = ThreadLocalRandom.current().nextDouble(sum);
         for (PalType t : list) {
-            r -= WEIGHT[Math.max(1, Math.min(6, t.rarity))];
+            r -= weight(t.rarity, meteor);
             if (r <= 0) return t;
         }
         return list.get(list.size() - 1);

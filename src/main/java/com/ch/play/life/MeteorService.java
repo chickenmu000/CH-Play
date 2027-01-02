@@ -122,6 +122,16 @@ public final class MeteorService implements Listener, TabExecutor {
         return t >= 13000 && t <= 22800;
     }
 
+    /** 어느 월드에서든 유성우가 내리는 중이면 (펠 출현 보너스용) */
+    public boolean anyActive() {
+        long now = System.currentTimeMillis();
+        for (var e : showerUntil.entrySet()) {
+            World w = org.bukkit.Bukkit.getWorld(e.getKey());
+            if (w != null && e.getValue() > now && night(w)) return true;
+        }
+        return false;
+    }
+
     public boolean active(World w) {
         Long u = showerUntil.get(w.getName());
         return u != null && u > System.currentTimeMillis() && night(w);

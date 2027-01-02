@@ -528,6 +528,10 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
         save();
     }
 
+    public boolean has(String id) {
+        return shops.containsKey(id);
+    }
+
     public void open(Player p, String id) {
         Shop sh = shops.get(id);
         if (sh == null) return;

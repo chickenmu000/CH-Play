@@ -85,9 +85,28 @@ public final class CHPlay extends JavaPlugin {
     private com.ch.play.life.SignService signs;
 
     @Override
+    /** 한 달 운영 밸런스 (한 번만 · 예전 기본값일 때만 바꿔요) */
+    private void balanceMonthV1() {
+        var c = getConfig();
+        if (c.getBoolean("_balance-month-v1", false)) return;
+        if (c.getDouble("pioneer.base", 100) == 100) c.set("pioneer.base", 60);
+        if (c.getDouble("pioneer.exponent", 2) == 2) c.set("pioneer.exponent", 1.4);
+        if (c.getDouble("cosbox.boxes.title.price", 20000) == 20000) c.set("cosbox.boxes.title.price", 10000);
+        for (String b : new String[]{"skin", "cosmetic", "toolskin"})
+            if (c.getDouble("cosbox.boxes." + b + ".price", 50000) == 50000) c.set("cosbox.boxes." + b + ".price", 30000);
+        c.set("_balance-month-v1", true);
+        saveConfig();
+        getLogger().info("한 달 밸런스를 적용했어요 (개척 곡선 · 치장 박스 가격).");
+    }
+
     public void onEnable() {
         instance = this;
         saveDefaultConfig();
+        balanceMonthV1();
+        EconStats.init(getDataFolder());
+        getServer().getScheduler().runTaskTimerAsynchronously(this, EconStats::save, 20L * 300, 20L * 300);
+        PluginCommand econCmd = getCommand("경제통계");
+        if (econCmd != null) { EconStats ec = new EconStats(); econCmd.setExecutor(ec); econCmd.setTabCompleter(ec); }
         plots = new PlotManager(this);
         plots.load();
         copies = new WorldCopies(this);
@@ -301,6 +320,12 @@ public final class CHPlay extends JavaPlugin {
         shop = new com.ch.play.shop.ShopService(this);
         shop.load();
         com.ch.play.shop.MusicArtShop.setup(this);
+        if (cosBox() != null) cosBox().setupCouponShop();
+        PluginCommand couponCmd = getCommand("치장쿠폰");
+        if (couponCmd != null) couponCmd.setExecutor((sender, c, l, a) -> {
+            if (sender instanceof org.bukkit.entity.Player pl && shop() != null) shop().open(pl, com.ch.play.cosbox.CosBoxService.COUPON_SHOP);
+            return true;
+        });
         getServer().getPluginManager().registerEvents(shop, this);
         getServer().getPluginManager().registerEvents(new com.ch.play.shop.NpcLinks(this), this);
         getServer().getPluginManager().registerEvents(new com.ch.play.shop.NpcAnchor(this), this);
@@ -647,6 +672,7 @@ public final class CHPlay extends JavaPlugin {
         if (daily != null) daily.saveAll();
         if (miniGames != null) miniGames.shutdown();
         if (tips != null) tips.shutdown();
+        EconStats.save();
         if (statues != null) statues.shutdown();
         if (tpsBar != null) tpsBar.shutdown();
         if (fly != null) fly.shutdown();

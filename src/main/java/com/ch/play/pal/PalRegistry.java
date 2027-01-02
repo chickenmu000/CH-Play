@@ -192,6 +192,21 @@ public final class PalRegistry {
         }
         ensureTraining();
         ensureCubees();
+        // 한 달 밸런스: 에픽 포획 ×1.25 · 전설 ×1.5 (한 번만, 큐비는 위에서 새 값)
+        File capFlag = new File(plugin.getDataFolder(), ".pals-capture-v2");
+        if (!capFlag.exists()) {
+            for (PalType t : types.values()) {
+                // 큐비는 예전 기본값(전설 4 · 에픽 8)일 때만 (새로 넣은 큐비는 이미 새 값)
+                if (t.id.startsWith("cubee_") && !(t.rarity == 6 && t.capture == 4.0) && !(t.rarity == 5 && t.capture == 8.0)) continue;
+                if (t.rarity == 6) t.capture = Math.round(t.capture * 1.5 * 10) / 10.0;
+                else if (t.rarity == 5) t.capture = Math.round(t.capture * 1.25 * 10) / 10.0;
+            }
+            saveTypes();
+            try {
+                capFlag.createNewFile();
+            } catch (java.io.IOException ignored) {
+            }
+        }
         if (!ranchV2) {
             ranchV2 = true;
             saveTypes();
@@ -302,9 +317,9 @@ public final class PalRegistry {
             {"arctic_witch", "&9얼음 마녀", 4, 15.0, "얼음 구멍 낚시와 물약 만들기", "낚시", 6, "제작", 4},
             {"meowgician", "&9냥법사", 4, 15.0, "마법 지팡이로 뚝딱뚝딱", "제작", 6, "채집", 4},
             {"skelly_warlock", "&9해골 술사", 4, 15.0, "해골 졸개를 부려 광석을 캐요", "채광", 6, "제작", 4},
-            {"wishing_teddy", "&d소원 곰돌이", 5, 8.0, "소원을 들어주는 곰 인형", "채집", 7, "농사", 6, "제작", 4},
-            {"gothic_hag", "&d늪지 마녀", 5, 8.0, "수상한 늪의 약초 농사꾼", "농사", 7, "제작", 6, "채집", 4},
-            {"soul_weaver", "&6영혼 직조자", 6, 4.0, "영혼의 실로 무엇이든 짜내요", "제작", 9, "채광", 7, "벌목", 7},
+            {"wishing_teddy", "&d소원 곰돌이", 5, 10.0, "소원을 들어주는 곰 인형", "채집", 7, "농사", 6, "제작", 4},
+            {"gothic_hag", "&d늪지 마녀", 5, 10.0, "수상한 늪의 약초 농사꾼", "농사", 7, "제작", 6, "채집", 4},
+            {"soul_weaver", "&6영혼 직조자", 6, 6.0, "영혼의 실로 무엇이든 짜내요", "제작", 9, "채광", 7, "벌목", 7},
     };
 
     /** 큐비 펠 8종을 처음 한 번 넣어요 (지운 펠은 다시 안 넣어요 · 직접 고친 값 유지) */

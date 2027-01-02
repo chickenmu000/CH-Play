@@ -871,10 +871,27 @@ public final class CosBoxService implements Listener, TabExecutor {
     }
 
     /** 고르는 화면 열기 */
+    public static final String COUPON_SHOP = "치장쿠폰";
+
+    public long couponPrice() {
+        return Math.max(0, plugin.getConfig().getLong("cosbox.coupon-price", 250000));
+    }
+
+    /** 판매소에 '치장 선택쿠폰' 구매 상점 만들기 (없을 때만) */
+    public void setupCouponShop() {
+        if (plugin.shop() == null) return;
+        plugin.shop().putBuyShopIfAbsent(COUPON_SHOP, "&8치장 쿠폰 상점", List.<Object[]>of(new Object[]{coupon(1), couponPrice()}));
+    }
+
     public void openPick(Player p) {
         if (pools.isEmpty()) load();
         if (coupons(p) <= 0) {
-            tell(p, "&c치장 선택쿠폰이 없어요.");
+            // 쿠폰이 없으면 골드로 사는 곳으로
+            if (plugin.shop() != null && plugin.shop().has(COUPON_SHOP)) {
+                if (Net.modded(p)) modView.remove(p.getUniqueId());
+                plugin.shop().open(p, COUPON_SHOP);
+                tell(p, "&e치장 선택쿠폰이 없어서 쿠폰 상점을 열었어요. &7(" + String.format("%,d", couponPrice()) + "G)");
+            } else tell(p, "&c치장 선택쿠폰이 없어요.");
             return;
         }
         if (Net.modded(p)) {
@@ -978,7 +995,7 @@ public final class CosBoxService implements Listener, TabExecutor {
                 inv.setItem(couponSlot, Text.item(Material.PAPER, "&e치장 선택쿠폰", List.of(
                         "&7원하는 치장을 하나 골라요 (안 가진 것만)",
                         "&7보유: &f" + coupons(p) + "장",
-                        "&8떠돌이 상인 · 이벤트에서 얻을 수 있어요",
+                        "&8골드로 살 수 있어요: " + String.format("%,d", couponPrice()) + "G &7(/치장쿠폰)",
                         "", "&e클릭 &f쿠폰 쓰기")));
             }
             inv.setItem(22, Text.item(Material.AMETHYST_SHARD, "&d내 조각: &f" + frag(p.getUniqueId()) + "개", List.of(

@@ -35,6 +35,7 @@ public final class Economy {
         try {
             if (V.balance(eco, p) < amount) return false;
             V.withdraw(eco, p, amount);
+            EconStats.record(false, amount);
             return true;
         } catch (Throwable t) {
             return false;
@@ -45,6 +46,7 @@ public final class Economy {
         if (amount <= 0 || eco == null) return false;
         try {
             V.deposit(eco, p, amount);
+            EconStats.record(true, amount);
             return true;
         } catch (Throwable t) {
             return false;
@@ -57,6 +59,7 @@ public final class Economy {
         if (amount <= 0 || eco == null) return false;
         try {
             V.depositOff(eco, p, amount);
+            EconStats.record(true, amount);
             return true;
         } catch (Throwable t) {
             return false;

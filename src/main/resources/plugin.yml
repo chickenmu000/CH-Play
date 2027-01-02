@@ -1,11 +1,18 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '3.22.0'
+version: '3.23.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  경제통계:
+    description: 어디서 골드가 얼마나 풀렸는지 (관리자)
+    usage: /경제통계 [일수]
+    permission: chplay.admin
+  치장쿠폰:
+    description: 치장 선택쿠폰 사기 (골드)
+    usage: /치장쿠폰
   tpsbar:
     description: 보스바에 TPS · MSPT · 핑 켜기 / 끄기
     usage: /tpsbar

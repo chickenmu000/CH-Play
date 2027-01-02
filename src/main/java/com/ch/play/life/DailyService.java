@@ -73,6 +73,17 @@ public final class DailyService implements Listener, TabExecutor {
     public void load() {
         if (!file().exists()) writeDefaults();
         YamlConfiguration y = YamlConfiguration.loadConfiguration(file());
+        // 한 달 밸런스: 의뢰 골드 2배 (한 번만)
+        if (!y.getBoolean("_gold-x2", false)) {
+            ConfigurationSection t2 = y.getConfigurationSection("tasks");
+            if (t2 != null) for (String id : t2.getKeys(false)) t2.set(id + ".gold", Math.round(t2.getDouble(id + ".gold", 0) * 2));
+            y.set("_gold-x2", true);
+            try {
+                y.save(file());
+            } catch (IOException e) {
+                plugin.getLogger().warning("daily.yml 저장 실패: " + e.getMessage());
+            }
+        }
         count = Math.max(1, Math.min(7, y.getInt("count", 3)));
         pool.clear();
         ConfigurationSection ts = y.getConfigurationSection("tasks");
