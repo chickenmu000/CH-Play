@@ -19,7 +19,7 @@ import java.util.Set;
 
 /**
  * 농사 규칙
- *  - 어느 월드에서든 괭이로 경작지를 못 만들어요 (config farm.no-tilling)
+ *  - 괭이로 경작지 만들기: 기본은 가능 (config farm.no-tilling: true 면 막아요)
  *  - 황금 밀은 빵 · 동물 먹이 · 퇴비로 못 써요 (펠 먹이 전용)
  */
 public final class FarmRules implements Listener {
@@ -48,7 +48,7 @@ public final class FarmRules implements Listener {
             return;
         }
         if (!Tag.ITEMS_HOES.isTagged(it.getType()) || !TILLABLE.contains(b.getType())) return;
-        if (!plugin.getConfig().getBoolean("farm.no-tilling", true)) return;
+        if (!plugin.getConfig().getBoolean("farm.no-tilling", false)) return;
         e.setCancelled(true);
         e.getPlayer().sendActionBar(com.ch.play.Text.c("&c이 서버에서는 경작지를 만들 수 없어요"));
     }
