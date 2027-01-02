@@ -98,11 +98,22 @@ public final class CHPlay extends JavaPlugin {
         getLogger().info("한 달 밸런스를 적용했어요 (개척 곡선 · 치장 박스 가격).");
     }
 
+    /** 레이드 4명 필수 (한 번만) */
+    private void raidFourV1() {
+        var c = getConfig();
+        if (c.getBoolean("_raid-four-v1", false)) return;
+        if (c.getInt("raid.min-party", 2) == 2) c.set("raid.min-party", 4);
+        if (!c.contains("raid.fail-alive")) c.set("raid.fail-alive", 2);
+        c.set("_raid-four-v1", true);
+        saveConfig();
+    }
+
     @Override
     public void onEnable() {
         instance = this;
         saveDefaultConfig();
         balanceMonthV1();
+        raidFourV1();
         EconStats.init(getDataFolder());
         getServer().getScheduler().runTaskTimerAsynchronously(this, EconStats::save, 20L * 300, 20L * 300);
         PluginCommand econCmd = getCommand("경제통계");

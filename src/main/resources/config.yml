@@ -364,7 +364,9 @@ raid:
   daily-limit: false
   daily-clears: 5
   # 최소 파티 인원 (최대 4명)
-  min-party: 2
+  # 입장 인원 (4명 필수) · fail-alive: 살아 있는 사람이 이 수 이하면 실패 (테스트 입장 제외)
+  min-party: 4
+  fail-alive: 2
   # 앞 단계를 클리어해야 다음 레이드 입장
   require-previous: true
   # 하루가 바뀌는 기준 시간대

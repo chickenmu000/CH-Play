@@ -33,7 +33,7 @@ import java.util.*;
 /**
  * 레이드
  *  - 입장 포탈에 들어가면 입장 화면(클라 모드): 보스 · 기대 보상 · 권장 장비 레벨 · 파티원 · [입장하기]
- *  - 파티 2~4명, 파티장이 입장. 15분 제한. 하루 5번 클리어 (실패는 안 셈)
+ *  - 파티 4명 필수, 파티장이 입장. 살아 있는 사람이 2명 이하가 되면 실패
  *  - 화면 위: 여러 줄 보스 체력바 + 남은 시간 · 오른쪽: 파티원 목록
  *  - 죽으면 살아 있는 파티원 관전, 모두 죽으면 실패
  *  - 보상: 골드 + 장비(관리자가 확률로 등록)
@@ -345,7 +345,7 @@ public final class RaidService implements Listener, TabExecutor {
     }
 
     int minParty() {
-        return plugin.getConfig().getInt("raid.min-party", 2);
+        return plugin.getConfig().getInt("raid.min-party", 4);
     }
 
     private String today() {
@@ -1268,6 +1268,12 @@ public final class RaidService implements Listener, TabExecutor {
             }
             if (!r.anyAlive()) {
                 finish(r, false, "파티가 전멸했어요", false);
+                continue;
+            }
+            // 살아 있는 사람이 fail-alive 명 이하면 실패 (일부러 죽어서 기믹을 쉽게 만드는 것 막기 · 테스트 입장은 제외)
+            int failAt = plugin.getConfig().getInt("raid.fail-alive", 2);
+            if (!r.test && failAt > 0 && r.members.size() > failAt && r.alive().size() <= failAt) {
+                finish(r, false, "살아 있는 파티원이 " + failAt + "명 이하예요", false);
                 continue;
             }
             // 관전: 살아 있는 사람에게 붙기
