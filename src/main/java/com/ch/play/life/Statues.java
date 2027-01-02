@@ -167,13 +167,26 @@ public final class Statues implements TabExecutor, Listener {
             for (Plot v : vs) out.add(new Row(v.owner, v.ownerName, v.name, v.likes));
         } else if (k == Kind.POPULAR) {
             if (plugin.popularity() == null) return out;
-            for (Object[] o : plugin.popularity().top(5)) out.add(new Row((UUID) o[0], (String) o[1], (String) o[1], (Integer) o[2]));
+            for (Object[] o : plugin.popularity().top(5)) out.add(new Row((UUID) o[0], (String) o[1], nick((UUID) o[0], (String) o[1]), (Integer) o[2]));
         } else {
             List<Map.Entry<UUID, Object[]>> l = new ArrayList<>(power.entrySet());
             l.sort((a, b) -> Long.compare((Long) b.getValue()[1], (Long) a.getValue()[1]));
             for (Map.Entry<UUID, Object[]> e : l) out.add(new Row(e.getKey(), (String) e.getValue()[0], (String) e.getValue()[0], (Long) e.getValue()[1]));
         }
         return out.size() > 5 ? new ArrayList<>(out.subList(0, 5)) : out;
+    }
+
+    /** 별명이 있으면 별명, 없으면 마크 닉네임 */
+    private String nick(UUID id, String fallback) {
+        try {
+            com.ch.rpgcore.CHRPGCore core = com.ch.rpgcore.CHRPGCore.get();
+            if (core != null && core.social() != null) {
+                String n = core.social().nick(id);
+                if (n != null && !n.isBlank()) return n;
+            }
+        } catch (Throwable ignored) {
+        }
+        return fallback;
     }
 
     /** 머리 위 글씨 */
