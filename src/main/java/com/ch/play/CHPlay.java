@@ -84,7 +84,6 @@ public final class CHPlay extends JavaPlugin {
 
     private com.ch.play.life.SignService signs;
 
-    @Override
     /** 한 달 운영 밸런스 (한 번만 · 예전 기본값일 때만 바꿔요) */
     private void balanceMonthV1() {
         var c = getConfig();
@@ -99,6 +98,7 @@ public final class CHPlay extends JavaPlugin {
         getLogger().info("한 달 밸런스를 적용했어요 (개척 곡선 · 치장 박스 가격).");
     }
 
+    @Override
     public void onEnable() {
         instance = this;
         saveDefaultConfig();
