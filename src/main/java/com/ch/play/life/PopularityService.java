@@ -101,6 +101,21 @@ public final class PopularityService implements Listener, TabExecutor {
         return "&7♥ 0";
     }
 
+    /** 인기도 높은 순 (0 이하는 빼요): [uuid, 이름, 점수] */
+    public java.util.List<Object[]> top(int n) {
+        java.util.List<Map.Entry<UUID, Integer>> l = new java.util.ArrayList<>(score.entrySet());
+        l.removeIf(e -> e.getValue() <= 0);
+        l.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        for (int i = 0; i < Math.min(n, l.size()); i++) {
+            UUID id = l.get(i).getKey();
+            String nm = names.get(id);
+            if (nm == null) nm = org.bukkit.Bukkit.getOfflinePlayer(id).getName();
+            out.add(new Object[]{id, nm == null ? "?" : nm, l.get(i).getValue()});
+        }
+        return out;
+    }
+
     public int rank(UUID id) {
         int s = score(id), r = 1;
         for (int v : score.values()) if (v > s) r++;

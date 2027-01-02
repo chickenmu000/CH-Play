@@ -1,13 +1,13 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '3.21.0'
+version: '3.21.1'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
   동상:
-    description: 랭킹 동상 (좋아요 · 전투력) 관리
+    description: 랭킹 동상 (좋아요 · 전투력 · 인기도) 관리
     usage: /동상 <설치|삭제|갱신>
     permission: chplay.admin
   숨은머리:

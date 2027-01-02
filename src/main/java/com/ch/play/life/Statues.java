@@ -34,13 +34,14 @@ import java.util.UUID;
 /**
  * 랭킹 동상: 1위의 스킨을 입은 NPC + 머리 위 1 ~ 5위
  *  - 좋아요: 마을 누적 좋아요 · 1위 마을 이장 스킨
+ *  - 인기도: 플레이어 인기도 · 1위 스킨
  *  - 전투력: 플레이어 전투력 (레이드 기준, 접속했을 때 기록) · 1위 스킨
  *  /동상 설치 <좋아요|전투력> · 삭제 <종류> · 갱신
  */
 public final class Statues implements TabExecutor, Listener {
 
     public enum Kind {
-        LIKES("좋아요", "&d♥ 마을 좋아요 랭킹"), POWER("전투력", "&6⚔ 전투력 랭킹");
+        LIKES("좋아요", "&d♥ 마을 좋아요 랭킹"), POWER("전투력", "&6⚔ 전투력 랭킹"), POPULAR("인기도", "&e★ 인기도 랭킹");
 
         final String korean, title;
 
@@ -164,6 +165,9 @@ public final class Statues implements TabExecutor, Listener {
             vs.removeIf(v -> v.likes <= 0);
             vs.sort((a, b) -> Integer.compare(b.likes, a.likes));
             for (Plot v : vs) out.add(new Row(v.owner, v.ownerName, v.name, v.likes));
+        } else if (k == Kind.POPULAR) {
+            if (plugin.popularity() == null) return out;
+            for (Object[] o : plugin.popularity().top(5)) out.add(new Row((UUID) o[0], (String) o[1], (String) o[1], (Integer) o[2]));
         } else {
             List<Map.Entry<UUID, Object[]>> l = new ArrayList<>(power.entrySet());
             l.sort((a, b) -> Long.compare((Long) b.getValue()[1], (Long) a.getValue()[1]));
@@ -180,7 +184,7 @@ public final class Statues implements TabExecutor, Listener {
             b.append("\n");
             if (i < rows.size()) {
                 Row r = rows.get(i);
-                String v = k == Kind.LIKES ? r.value() + "개" : String.format("%,d", r.value());
+                String v = k == Kind.LIKES ? r.value() + "개" : k == Kind.POPULAR ? "♥ " + r.value() : String.format("%,d", r.value());
                 b.append(col[i]).append(i + 1).append("위 &7: &f").append(r.label()).append(" &7: &e").append(v);
             } else b.append(col[i]).append(i + 1).append("위 &7: &8-");
         }
@@ -302,7 +306,7 @@ public final class Statues implements TabExecutor, Listener {
         switch (sub) {
             case "설치" -> {
                 if (!(s instanceof Player p) || k == null) {
-                    plugin.msg(s, "&7/동상 설치 <좋아요|전투력> &8- 서 있는 자리 · 보는 방향으로");
+                    plugin.msg(s, "&7/동상 설치 <좋아요|전투력|인기도> &8- 서 있는 자리 · 보는 방향으로");
                     return true;
                 }
                 Location l = p.getLocation().getBlock().getLocation().add(0.5, 0, 0.5);
@@ -317,7 +321,7 @@ public final class Statues implements TabExecutor, Listener {
             }
             case "삭제" -> {
                 if (k == null) {
-                    plugin.msg(s, "&7/동상 삭제 <좋아요|전투력>");
+                    plugin.msg(s, "&7/동상 삭제 <좋아요|전투력|인기도>");
                     return true;
                 }
                 despawn(k);
@@ -335,7 +339,7 @@ public final class Statues implements TabExecutor, Listener {
                 plugin.msg(s, "&a동상을 새로 고쳤어요.");
             }
             default -> {
-                plugin.msg(s, "&e[동상] &7/동상 설치 <좋아요|전투력> · 삭제 <종류> · 갱신");
+                plugin.msg(s, "&e[동상] &7/동상 설치 <좋아요|전투력|인기도> · 삭제 <종류> · 갱신");
                 plugin.msg(s, "&81분마다 자동으로 새로 고쳐요. 전투력은 접속한 사람만 기록돼요 (운영진 제외).");
             }
         }
@@ -346,7 +350,7 @@ public final class Statues implements TabExecutor, Listener {
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         if (!s.hasPermission("chplay.admin")) return List.of();
         if (a.length == 1) return List.of("설치", "삭제", "갱신").stream().filter(x -> x.startsWith(a[0])).toList();
-        if (a.length == 2 && !a[0].equals("갱신")) return List.of("좋아요", "전투력").stream().filter(x -> x.startsWith(a[1])).toList();
+        if (a.length == 2 && !a[0].equals("갱신")) return List.of("좋아요", "전투력", "인기도").stream().filter(x -> x.startsWith(a[1])).toList();
         return List.of();
     }
 }
