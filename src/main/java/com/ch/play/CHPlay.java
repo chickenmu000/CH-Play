@@ -334,12 +334,7 @@ public final class CHPlay extends JavaPlugin {
         shop = new com.ch.play.shop.ShopService(this);
         shop.load();
         com.ch.play.shop.MusicArtShop.setup(this);
-        if (cosBox() != null) cosBox().setupCouponShop();
-        PluginCommand couponCmd = getCommand("치장쿠폰");
-        if (couponCmd != null) couponCmd.setExecutor((sender, c, l, a) -> {
-            if (sender instanceof org.bukkit.entity.Player pl && shop() != null) shop().open(pl, com.ch.play.cosbox.CosBoxService.COUPON_SHOP);
-            return true;
-        });
+        if (cosBox() != null) cosBox().removeCouponShop();
         getServer().getPluginManager().registerEvents(shop, this);
         getServer().getPluginManager().registerEvents(new com.ch.play.shop.NpcLinks(this), this);
         getServer().getPluginManager().registerEvents(new com.ch.play.shop.NpcAnchor(this), this);

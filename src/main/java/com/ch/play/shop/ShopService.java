@@ -532,6 +532,13 @@ public final class ShopService implements Listener, CommandExecutor, TabComplete
         return shops.containsKey(id);
     }
 
+    public void removeShop(String id) {
+        if (shops.remove(id) != null) {
+            dirty = true;
+            save();
+        }
+    }
+
     public void open(Player p, String id) {
         Shop sh = shops.get(id);
         if (sh == null) return;
