@@ -1,11 +1,16 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '3.21.4'
+version: '3.22.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  tpsbar:
+    description: 보스바에 TPS · MSPT · 핑 켜기 / 끄기
+    usage: /tpsbar
+    aliases: [tps바, 틱바]
+    permission: chplay.tpsbar
   동상:
     description: 랭킹 동상 (좋아요 · 전투력 · 인기도) 관리
     usage: /동상 <설치|삭제|갱신>
@@ -294,6 +299,9 @@ commands:
     description: 상점 열기 (NPC 연동 · /상점열기 <이름> [플레이어])
     usage: /상점열기 <이름> [플레이어]
 permissions:
+  chplay.tpsbar:
+    description: /tpsbar 사용
+    default: op
   chplay.lottery.exclude:
     description: 매일 추첨에서 빼기 (운영진용)
     default: false
