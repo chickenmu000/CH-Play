@@ -224,6 +224,8 @@ public final class Statues implements TabExecutor, Listener {
             t = boards.get(k);
             if (m == null || t == null) return;
         }
+        var mh = m.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        if (mh != null && m.getHealth() < mh.getValue()) m.setHealth(mh.getValue());
         List<Row> rows = rows(k);
         t.text(Text.c(board(k, rows)));
         UUID top = rows.isEmpty() ? null : rows.get(0).skin();
@@ -294,6 +296,37 @@ public final class Statues implements TabExecutor, Listener {
         if (m != null) m.remove();
         TextDisplay t = boards.remove(k);
         if (t != null) t.remove();
+    }
+
+    /** 동상은 절대 안 다쳐요 (스킬 · 몹 · 폭발 · 불 등 모두) */
+    @EventHandler(priority = org.bukkit.event.EventPriority.LOWEST)
+    public void onHurt(org.bukkit.event.entity.EntityDamageEvent e) {
+        if (!e.getEntity().getScoreboardTags().contains(TAG)) return;
+        e.setCancelled(true);
+        if (e.getEntity() instanceof org.bukkit.entity.LivingEntity le) {
+            le.setFireTicks(0);
+            var mh = le.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+            if (mh != null) le.setHealth(mh.getValue());
+        }
+    }
+
+    /** 혹시 쓰러지면 바로 다시 세워요 */
+    @EventHandler
+    public void onDeath(org.bukkit.event.entity.EntityDeathEvent e) {
+        if (!e.getEntity().getScoreboardTags().contains(TAG)) return;
+        e.getDrops().clear();
+        e.setDroppedExp(0);
+        for (Kind k : Kind.values())
+            if (e.getEntity().getScoreboardTags().contains(TAG + "_" + k.name()))
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    skinOf.remove(k);
+                    refresh(k);
+                }, 20L);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onTarget(org.bukkit.event.entity.EntityTargetEvent e) {
+        if (e.getTarget() != null && e.getTarget().getScoreboardTags().contains(TAG)) e.setCancelled(true);
     }
 
     @EventHandler
