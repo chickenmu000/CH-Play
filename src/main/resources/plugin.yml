@@ -1,11 +1,15 @@
 name: CH-Play
 main: com.ch.play.CHPlay
-version: '3.20.2'
+version: '3.21.0'
 api-version: '1.21'
 author: chickenmu000
 description: 마을 · 거주구역 · 펠 · 생활 콘텐츠
 softdepend: [Vault, CH-RPGcore, MythicMobs, ModelEngine, WorldGuard, Multiverse-Core, PlaceholderAPI, ItemsAdder]
 commands:
+  동상:
+    description: 랭킹 동상 (좋아요 · 전투력) 관리
+    usage: /동상 <설치|삭제|갱신>
+    permission: chplay.admin
   숨은머리:
     description: 스폰 숨은 머리 찾기 (관리자 표시 · 등록 · 삭제 · 목록 · 위치보기 · 초기화)
     usage: /숨은머리
