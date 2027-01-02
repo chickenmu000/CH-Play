@@ -90,9 +90,12 @@ public final class CHPlay extends JavaPlugin {
         if (c.getBoolean("_balance-month-v1", false)) return;
         if (c.getDouble("pioneer.base", 100) == 100) c.set("pioneer.base", 60);
         if (c.getDouble("pioneer.exponent", 2) == 2) c.set("pioneer.exponent", 1.4);
-        if (c.getDouble("cosbox.boxes.title.price", 20000) == 20000) c.set("cosbox.boxes.title.price", 10000);
+        // 박스가 config 에 적혀 있을 때만 (없으면 기본 박스가 이미 새 가격)
+        if (c.isConfigurationSection("cosbox.boxes.title") && c.getDouble("cosbox.boxes.title.price", 20000) == 20000)
+            c.set("cosbox.boxes.title.price", 10000);
         for (String b : new String[]{"skin", "cosmetic", "toolskin"})
-            if (c.getDouble("cosbox.boxes." + b + ".price", 50000) == 50000) c.set("cosbox.boxes." + b + ".price", 30000);
+            if (c.isConfigurationSection("cosbox.boxes." + b) && c.getDouble("cosbox.boxes." + b + ".price", 50000) == 50000)
+                c.set("cosbox.boxes." + b + ".price", 30000);
         c.set("_balance-month-v1", true);
         saveConfig();
         getLogger().info("한 달 밸런스를 적용했어요 (개척 곡선 · 치장 박스 가격).");

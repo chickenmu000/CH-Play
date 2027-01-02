@@ -122,14 +122,18 @@ public final class CosBoxService implements Listener, TabExecutor {
             if (b == null) continue;
             Box x = new Box();
             x.id = id;
-            x.name = b.getString("name", id);
-            Material m = Material.matchMaterial(b.getString("icon", "CHEST"));
+            // 빠진 칸은 기본 박스 값으로 (가격만 적혀 있어도 이름 · 뽑기 목록이 그대로 나오게)
+            Box d = defaultBox(id);
+            x.name = b.getString("name", d != null ? d.name : id);
+            Material m = Material.matchMaterial(b.getString("icon", d != null ? d.icon.name() : "CHEST"));
             x.icon = m == null ? Material.CHEST : m;
-            x.price = b.getDouble("price", 50000);
-            x.frag = b.getInt("fragment-price", 20);
+            x.price = b.getDouble("price", d != null ? d.price : 50000);
+            x.frag = b.getInt("fragment-price", d != null ? d.frag : 20);
             x.pools = b.getStringList("pools");
+            if (x.pools.isEmpty() && d != null) x.pools = new ArrayList<>(d.pools);
             List<Double> ch = b.getDoubleList("chance");
             if (ch.size() == 3) x.chance = new double[]{ch.get(0), ch.get(1), ch.get(2)};
+            else if (d != null) x.chance = d.chance.clone();
             boxes.put(id, x);
         }
         if (boxes.isEmpty()) defaultBoxes();
@@ -143,10 +147,24 @@ public final class CosBoxService implements Listener, TabExecutor {
     }
 
     private void defaultBoxes() {
-        add("title", "&d칭호 박스", Material.CHEST, 20000, 8, List.of("title"), new double[]{70, 25, 5});
-        add("skin", "&c데미지 스킨 박스", Material.CHEST, 50000, 20, List.of("skin"), new double[]{70, 25, 5});
-        add("cosmetic", "&b코스메틱 박스", Material.CHEST, 50000, 20, List.of("cosmetic"), new double[]{70, 25, 5});
-        add("toolskin", "&a도구 스킨 박스", Material.CHEST, 50000, 20, List.of("toolskin"), new double[]{70, 25, 5});
+        for (String id : new String[]{"title", "skin", "cosmetic", "toolskin"}) boxes.put(id, defaultBox(id));
+    }
+
+    /** 기본 박스 (한 달 밸런스 가격) */
+    private static Box defaultBox(String id) {
+        Box x = new Box();
+        x.id = id;
+        x.icon = Material.CHEST;
+        x.chance = new double[]{70, 25, 5};
+        x.pools = new ArrayList<>(List.of(id));
+        switch (id) {
+            case "title" -> { x.name = "&d칭호 박스"; x.price = 10000; x.frag = 8; }
+            case "skin" -> { x.name = "&c데미지 스킨 박스"; x.price = 30000; x.frag = 20; }
+            case "cosmetic" -> { x.name = "&b코스메틱 박스"; x.price = 30000; x.frag = 20; }
+            case "toolskin" -> { x.name = "&a도구 스킨 박스"; x.price = 30000; x.frag = 20; }
+            default -> { return null; }
+        }
+        return x;
     }
 
     private void add(String id, String name, Material icon, double price, int frag, List<String> p, double[] ch) {
